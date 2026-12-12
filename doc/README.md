@@ -16,6 +16,7 @@ favorite spots in Da Nang.
 | [HOW_COMPOSE_TESTING_WORKS.md](HOW_COMPOSE_TESTING_WORKS.md) | The mechanism behind Compose UI tests: instrumentation, the semantics tree, synchronization and the virtual clock, input injection, assertions — with diagrams |
 | [GRADLE_COMPOSE_TEST_SETUP.md](GRADLE_COMPOSE_TEST_SETUP.md) | How to configure Gradle to build the Compose test APK (runner, dependencies, packaging, options), build the APKs, and run the tests with Gradle, `scripts\run_composet_test.bat`, adb, Android Studio or ATR; troubleshooting and a checklist for new apps |
 | [HOW_TO_RUN_TESTS.md](HOW_TO_RUN_TESTS.md) | Prerequisites, connecting the Pi, commands for running unit and UI tests, reading reports, troubleshooting |
+| [../robot-engine/README.md](../robot-engine/README.md) | **ComposeRobot:** run the Compose UI tests through Robot Framework in one `robot` run (Robot tags/filters, report and log with each test's video, screenshots and logcat) |
 
 ## Quick start
 

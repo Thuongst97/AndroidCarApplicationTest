@@ -1,0 +1,5 @@
+# Compose UI tests from the androidTest APK, as Robot Framework tests.
+# Parsed by robot-engine/ComposeRobot (run: scripts/run-robot.sh or scripts\run-robot.ps1).
+# One Robot suite per test class, one Robot test per test method; tags from atr.yml `tags:`.
+config: ../atr.yml
+name: Compose UI
