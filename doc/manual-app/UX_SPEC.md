@@ -112,7 +112,7 @@ Every interactive element gets a `Modifier.testTag`. Icon-only buttons also get 
 |---|---|
 | Rail | `rail`, `rail_home`, `rail_search`, `rail_saved` |
 | Home | `home_screen`, `theme_toggle`, `featured_pager`, `featured_card_<id>`, `featured_dot_<n>`, `category_<id>` |
-| Category | `category_screen`, `back`, `filter_chip_<all\|basics\|advanced\|video>`, `feature_list`, `feature_card_<id>`, `bookmark_<id>`, `empty_state`, `snackbar` |
+| Category | `category_screen`, `back`, `category_title`, `category_count`, `filter_chip_<all\|basics\|advanced\|video>`, `feature_list`, `feature_card_<id>`, `bookmark_<id>`, `empty_state`, `show_all`, `snackbar`, `snackbar_undo` |
 | Guide | `guide_screen`, `step_pager`, `step_<n>`, `step_progress`, `prev_button`, `next_button`, `try_it_button`, `guide_bookmark` |
 | Sunroof | `sim_sunroof`, `sunroof_pad`, `sunroof_status`, `sim_goal`, `sim_success` |
 | Ambient | `sim_ambient`, `hue_slider`, `brightness_slider`, `ambient_preview`, `ambient_value` |

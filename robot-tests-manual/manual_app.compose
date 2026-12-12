@@ -1,0 +1,4 @@
+# Compose UI tests of the Manual sample app (module :manual), as Robot Framework tests.
+# Run:  SUITES=robot-tests-manual NAME=Manual scripts/run-robot.sh   (PowerShell: $env:SUITES="robot-tests-manual")
+config: ../manual/atr.yml
+name: Manual App
