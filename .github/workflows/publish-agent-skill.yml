@@ -1,11 +1,20 @@
-# Publishes agent-skill/ to npm when a tag like skill-v1.0.0 is pushed (or when run by hand).
-# Needs the repository secret NPM_TOKEN (npm "Automation" or granular token with publish rights).
+# Tests agent-skill/ and publishes it to npm when its package.json version is not on npm yet.
+# Release a new version: bump "version" in agent-skill/package.json (and the version comment in
+# SKILL.md), then push to main. Needs the repository secret NPM_TOKEN (granular token, publish rights).
 name: Publish agent skill to npm
 
 on:
   push:
+    branches: [main, claude/project-thread-y6dcjy]
     tags: ["skill-v*"]
+    paths:
+      - "agent-skill/**"
+      - ".github/workflows/publish-agent-skill.yml"
   workflow_dispatch:
+
+concurrency:
+  group: publish-agent-skill
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -27,6 +36,24 @@ jobs:
           python-version: "3.12"
       - run: pip install -r skill/figma-compose-tdd/engine/requirements.txt Pillow
       - run: npm test
-      - run: npm publish --access public --provenance
+      - name: Check whether this version is already on npm
+        id: check
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "$NAME@$VERSION is already published; nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Repository secret NPM_TOKEN is missing. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
