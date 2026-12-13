@@ -20,7 +20,7 @@ def compare(actual: Image.Image, reference: Image.Image, tolerance: int):
     mask = Image.eval(diff, lambda v: 255 if v > tolerance else 0)
     r, g, b = mask.split()
     mask = ImageChops.lighter(ImageChops.lighter(r, g), b)
-    differing = sum(1 for v in mask.getdata() if v)
+    differing = mask.histogram()[255]
     score = 100.0 * differing / (reference.width * reference.height)
     overlay = Image.blend(reference, Image.new("RGB", reference.size, (0, 0, 0)), 0.6)
     overlay.paste((255, 40, 40), mask=mask)

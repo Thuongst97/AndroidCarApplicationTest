@@ -63,7 +63,10 @@ Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
 ## Phase 5: Verify UI against Figma
 1. Export the Figma frames once to `doc/<app>/figma/<nn-name>.png` (same size as the device,
    e.g. 800×480 at 1x).
-2. Capture the same screens on the emulator (`adb exec-out screencap -p`) in the same state.
+2. Capture the same screens in the same state. Use the tests' own evidence screenshots
+   (`-e evidenceScreenshots true`, pulled from `/sdcard/Android/data/<app>/files/test-screenshots/evidence/`):
+   they are drawn by Compose, so they work on a headless emulator where `adb screencap` returns black.
+   A whole-app test (e.g. `NavigationTest`) gives the screen with the rail, matching the Figma frame.
 3. `python scripts/ui-diff.py --actual <shots> --reference doc/<app>/figma --out ui-diff --threshold 8`
 4. Fix layout differences above the threshold; attach `ui-diff/report.md` and the diff images.
 
@@ -73,5 +76,8 @@ review; the feature is done when they approve.
 
 ## Emulator notes (cloud container)
 No KVM: `ANDROID_I_WANT_MY_TCG=yes emulator -avd atd -no-window -accel off`, image
-`system-images;android-30;aosp_atd;x86_64`. Then `wm size 800x480`, `wm density 160`,
-animations off. Expect ~5 s per test.
+`system-images;android-30;aosp_atd;x86_64`. Set the real screen in the AVD's `config.ini`
+(`hw.lcd.width=800`, `hw.lcd.height=480`, `hw.lcd.density=160`): `wm size` cannot go past twice the
+physical width. Animations off. Expect ~5 s per test in one batch, ~30 s per test through the Robot
+engine (one instrumentation per test, with video). Under software CPU an occasional ANR
+(`keyDispatchingTimedOut`) is the emulator, not the app: re-run with `--rerunfailed` and merge with `rebot --merge`.
