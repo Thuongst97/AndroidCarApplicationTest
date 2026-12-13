@@ -1,0 +1,11 @@
+package __PACKAGE__.ui
+
+/**
+ * The test-tag contract = UX_SPEC §6, one tag per interactive element, named like the Figma layer.
+ * Locked together with the tests: do not edit after the owner approves the tests.
+ */
+object TestTags {
+__SCREEN_TAGS__
+    const val TITLE = "title"
+    fun item(id: String) = "item_$id"
+}

@@ -1,0 +1,38 @@
+{
+  "name": "figma-compose-tdd",
+  "version": "1.0.0",
+  "description": "GitHub Copilot agent skill (SKILL.md): Figma -> UX spec -> Compose UI tests (locked after review) -> implement until green -> Robot Framework run -> UI diff vs Figma -> report. Also works with Claude Code, Codex, Cursor.",
+  "keywords": [
+    "github-copilot",
+    "copilot",
+    "agent-skill",
+    "skill",
+    "claude-code",
+    "codex",
+    "cursor",
+    "figma",
+    "jetpack-compose",
+    "android",
+    "tdd",
+    "robot-framework"
+  ],
+  "license": "MIT",
+  "bin": {
+    "figma-compose-tdd": "bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "skill/",
+    "copilot/",
+    "!**/__pycache__/",
+    "!**/*.pyc",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test/cli.test.js"
+  }
+}
