@@ -1,0 +1,13 @@
+package __PACKAGE__
+
+import androidx.compose.runtime.Composable
+import __PACKAGE__.ui.TestTags
+// import __PACKAGE__.ui.screens.__Screen__Screen
+
+// One contract class per screen: 6 generic UI-standard checks (dark, light, max font, labels,
+// touch target, rotary) + the screen's required tags from UX_SPEC §6.
+
+class __Screen__ScreenContractTest : __APP__ScreenContract() {
+    override val requiredTags = listOf(TestTags.__SCREEN___SCREEN /* , TestTags.TITLE, ... */)
+    @Composable override fun Content() { /* __Screen__Screen(state = TestData.xxx, onOpen = {}) */ }
+}

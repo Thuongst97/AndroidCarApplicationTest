@@ -1,0 +1,36 @@
+{
+  "name": "figma-compose-tdd",
+  "version": "1.0.0",
+  "description": "Agent skill (SKILL.md) for AI coding agents: Figma -> UX spec -> Compose UI tests (locked after review) -> implement until green -> Robot Framework run -> UI diff vs Figma -> report.",
+  "keywords": [
+    "agent-skill",
+    "skill",
+    "claude-code",
+    "codex",
+    "copilot",
+    "cursor",
+    "figma",
+    "jetpack-compose",
+    "android",
+    "tdd",
+    "robot-framework"
+  ],
+  "license": "MIT",
+  "bin": {
+    "figma-compose-tdd": "bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "skill/",
+    "!**/__pycache__/",
+    "!**/*.pyc",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test/cli.test.js"
+  }
+}

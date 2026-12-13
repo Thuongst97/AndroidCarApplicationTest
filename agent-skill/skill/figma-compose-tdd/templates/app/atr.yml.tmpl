@@ -1,0 +1,32 @@
+# ComposeRobot configuration for module :__MODULE__ (read by <skill>/scripts/run-robot.sh).
+# Build:  ./gradlew :__MODULE__:assembleDebug :__MODULE__:assembleDebugAndroidTest
+# Run:    NAME="__APP__" <skill>/scripts/run-robot.sh robot-tests-__MODULE__   (ANDROID_SERIAL picks the device)
+
+name: "__APP__ Compose UI tests"
+
+device:
+  serial: "emulator-5554"             # override with ANDROID_SERIAL
+
+apks:                                 # paths are relative to this file
+  app: build/outputs/apk/debug/__MODULE__-debug.apk
+  test: build/outputs/apk/androidTest/debug/__MODULE__-debug-androidTest.apk
+install: true
+
+appPackage: __APP_ID__
+instrumentation: auto
+
+instrumentationArgs:
+  evidenceScreenshots: "true"         # passing tests save evidence/<Class>_<method>.png (used for the UI diff)
+
+tags:                                 # Robot tag -> annotation class (optional)
+  # Smoke: __PACKAGE__.Smoke
+
+execution:
+  retries: 1                          # a test passing on retry is tagged "flaky"
+  timeoutSeconds: 300
+
+artifacts:
+  video: always                       # always | on-failure | never
+  logcat: true
+  pullPaths:
+    - /sdcard/Android/data/__APP_ID__/files/test-screenshots

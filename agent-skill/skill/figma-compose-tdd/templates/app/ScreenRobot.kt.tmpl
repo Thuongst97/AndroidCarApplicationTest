@@ -1,0 +1,30 @@
+package __PACKAGE__.robots
+
+import __PACKAGE__.Calls
+import __PACKAGE__.TestData
+import __PACKAGE__.testing.AppComposeRule
+import __PACKAGE__.testing.BaseRobot
+import __PACKAGE__.ui.TestTags
+// import __PACKAGE__.ui.screens.__Screen__Screen
+import org.junit.Assert.assertEquals
+
+/** Robot for __Screen__Screen. Owns tags and gestures; tests only call verbs (tapX) and checks (assertX). */
+class __Screen__Robot(rule: AppComposeRule) : BaseRobot(rule) {
+    val opened = Calls<String>()
+
+    fun launch(darkTheme: Boolean = true) {
+        rule.setContent(darkTheme = darkTheme) {
+            // __Screen__Screen(state = TestData.xxx, onOpen = opened::invoke)
+        }
+    }
+
+    // ---- actions: one verb per user action ----
+    fun tapItem(id: String) = tap(TestTags.item(id))
+    // fun swipePagerLeft() { node(TestTags.PAGER).performTouchInput { swipeLeft() }; rule.observe() }
+
+    // ---- checks: each verifies one visible state ----
+    fun assertTitle(text: String) = assertText(TestTags.TITLE, text)
+    fun assertOpened(id: String) = assertEquals(id, opened.last())
+}
+
+fun AppComposeRule.__screen__(block: __Screen__Robot.() -> Unit) = __Screen__Robot(this).block()

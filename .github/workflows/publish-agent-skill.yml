@@ -1,0 +1,32 @@
+# Publishes agent-skill/ to npm when a tag like skill-v1.0.0 is pushed (or when run by hand).
+# Needs the repository secret NPM_TOKEN (npm "Automation" or granular token with publish rights).
+name: Publish agent skill to npm
+
+on:
+  push:
+    tags: ["skill-v*"]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    defaults:
+      run:
+        working-directory: agent-skill
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r skill/figma-compose-tdd/engine/requirements.txt Pillow
+      - run: npm test
+      - run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
