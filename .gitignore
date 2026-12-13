@@ -18,3 +18,6 @@ results/
 results-demo/
 test-run-report/
 test-run-report-bugs/
+atr-results-manual/
+ui-diff/
+__pycache__/

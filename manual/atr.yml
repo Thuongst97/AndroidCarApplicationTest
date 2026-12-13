@@ -1,0 +1,32 @@
+# ATR / ComposeRobot configuration for the Manual sample app (module :manual).
+# Build:  ./gradlew :manual:assembleDebug :manual:assembleDebugAndroidTest
+# Run:    SUITES=robot-tests-manual NAME=Manual scripts/run-robot.sh   (ANDROID_SERIAL picks the device)
+
+name: "Manual app Compose UI tests"
+
+device:
+  serial: "emulator-5554"             # 800x480 emulator; override with ANDROID_SERIAL
+
+apks:                                 # paths are relative to this file
+  app: build/outputs/apk/debug/manual-debug.apk
+  test: build/outputs/apk/androidTest/debug/manual-debug-androidTest.apk
+install: true
+
+appPackage: com.aurelia.manual
+instrumentation: auto
+
+instrumentationArgs:
+  evidenceScreenshots: "true"
+
+execution:
+  retries: 1
+  timeoutSeconds: 300
+
+artifacts:
+  video: always
+  logcat: true
+  pullPaths:
+    - /sdcard/Android/data/com.aurelia.manual/files/test-screenshots
+
+output:
+  dir: ../atr-results-manual

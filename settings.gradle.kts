@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PiDash"
 include(":app")
+include(":manual")

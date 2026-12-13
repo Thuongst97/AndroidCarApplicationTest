@@ -1,0 +1,28 @@
+{
+  "approvedBy": "ThuongNguyen",
+  "lockedAt": "2026-12-13T02:05:23+00:00",
+  "files": {
+    "manual/src/androidTest/java/com/aurelia/manual/CategoryTest.kt": "047ada28a18bd7651b5b9b5a9b73c5f6ee9b76953e4ff2534e8dac9a975138fe",
+    "manual/src/androidTest/java/com/aurelia/manual/GuideTest.kt": "09c548e399171ec44b8b9426cc30a3db6e69f95c72749e325d720f3955cc70e9",
+    "manual/src/androidTest/java/com/aurelia/manual/HomeTest.kt": "0d0d3e2dce5d19a7aa962cd74ecbed859daefb5fa64d8754af222eee52f6e288",
+    "manual/src/androidTest/java/com/aurelia/manual/ManualTestSupport.kt": "27d491423fa3b09c5e043587a0059bd1b1277cd5483c8e3d72b596c4df744e31",
+    "manual/src/androidTest/java/com/aurelia/manual/NavigationTest.kt": "63a460ac74dd9a856131edca02fb51ae652c0c52aa7c3e74cff90b2e18750d8c",
+    "manual/src/androidTest/java/com/aurelia/manual/ScreenContractTests.kt": "3553343cc682194ffe57a05181ee15f48de4dfe733c221b00d950f33a37f0751",
+    "manual/src/androidTest/java/com/aurelia/manual/SearchSavedTest.kt": "39d39d0b12a013c947cf8e8dd5cfda1070a801aaa489bb95e2a900ea2061e4c6",
+    "manual/src/androidTest/java/com/aurelia/manual/SimulatorTest.kt": "469f424a85676186b48e9d34d5788e05106ff9b6421817b3bc20bf643e1c2571",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/AppRobot.kt": "8bc2d854891548c88a734d6856b1033d7d8b759412ecfdee6c18debbd7270d2c",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/CategoryRobot.kt": "f5295412d22eaf1f67a0051c5ec4f5a992768580e7ccec4573995482615cd793",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/GuideRobot.kt": "699e8f043e088156c283273be3076a7937032ee0e7108e7bf5bf13f6f07e159a",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/HomeRobot.kt": "1570a67a6b47524e255225459507d804603349db682b826c5b6f2355b0a0e256",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/SearchSavedRobots.kt": "d492630b026f466fa3ad9e2fa0ee6d3485af33e6363afafc1e077fa804736e79",
+    "manual/src/androidTest/java/com/aurelia/manual/robots/SimulatorRobots.kt": "09f42a2312cf8cffaddd524a67c8373b6f67b358e66578a8420d386c220f78df",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/AppComposeRule.kt": "8cf8340f8cafe3b3d80218674a1e1e6e3f6ab1b63995b9b6ea79243922a66577",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/BaseRobot.kt": "d80bf653b5d40d4f73e23496fe659104d323dcf9cca7dadf3cfb640453f3d18a",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/ComposeTestConfig.kt": "9105b8bac1b5f013ddba37276ffcce59d6c45d4fc2bdc36ce1ae1af836569b4a",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/Matchers.kt": "eeb70d34bd6402dec163a9e2ac8e9bca14d3408d800f9d143b4dcf2f0431c661",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/ScreenContractTest.kt": "58353ee1cba904a4817994583981b94671955a6cfa57d7b081616c53718be68f",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/Screenshots.kt": "a16db2950e033b2c34827532736892607649626b76e9af1799acc2d52d6b6c34",
+    "manual/src/androidTest/java/com/aurelia/manual/testing/UiStandards.kt": "89f2d6cf9fcd9daa9592333d86b73a05149296259e9d9ca45daf5dfd59bef6bd",
+    "manual/src/main/java/com/aurelia/manual/ui/TestTags.kt": "da2bb88f4a3381c69649a48fe9c5e4d9d010201341094c0f0aadd04b1c279ee9"
+  }
+}
