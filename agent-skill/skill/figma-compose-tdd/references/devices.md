@@ -7,8 +7,8 @@
 | One class (fast loop) | `adb shell am instrument -w -r -e class <pkg>.<Class> <appId>.test/androidx.test.runner.AndroidJUnitRunner` | Phase 4 inner loop |
 | One test | `-e class <pkg>.<Class>#<method>` | re-run a failure |
 | Whole suite, batch | `./gradlew :<module>:connectedDebugAndroidTest` or `am instrument -w -r <appId>.test/…` | red run in Phase 3, final batch |
-| Robot Framework engine | `NAME=<App> <skill>/scripts/run-robot.sh robot-tests-<module>` | the reported run: one instrumentation per test, video, logcat, screenshots, flaky tag, `report.html`/`log.html` |
-| Re-run failures only | `<skill>/scripts/run-robot.sh --rerunfailed results/output.xml --output rerun.xml robot-tests-<module>` then `rebot --merge -d results results/output.xml results/rerun.xml` | emulator hiccups |
+| Robot Framework engine | `NAME=<App> .github/skills/figma-compose-tdd/scripts/run-robot.sh robot-tests-<module>` | the reported run: one instrumentation per test, video, logcat, screenshots, flaky tag, `report.html`/`log.html` |
+| Re-run failures only | `.github/skills/figma-compose-tdd/scripts/run-robot.sh --rerunfailed results/output.xml --output rerun.xml robot-tests-<module>` then `rebot --merge -d results results/output.xml results/rerun.xml` | emulator hiccups |
 
 Install APKs before `am instrument`: `./gradlew :<module>:installDebug :<module>:installDebugAndroidTest`.
 Turn animations off on the device: `adb shell settings put global {window_animation_scale,transition_animation_scale,animator_duration_scale} 0`.

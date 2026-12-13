@@ -1,8 +1,9 @@
 # figma-compose-tdd
 
-An **agent skill** for AI coding agents (Claude Code, OpenAI Codex, Cursor, GitHub Copilot,
-Windsurf, Gemini CLI and any tool that reads `SKILL.md` skills). It makes the agent build an
-Android Jetpack Compose feature from a Figma design, **test-first**, with two human gates:
+A **GitHub Copilot agent skill** (`SKILL.md`, Agent Skills format) that makes Copilot build an
+Android Jetpack Compose feature from a Figma design, **test-first**, with two human gates. It works
+in Copilot Chat agent mode (VS Code, Visual Studio), Copilot CLI and the Copilot cloud agent, and
+also in Claude Code, Codex, Cursor and other tools that read `SKILL.md`.
 
 ```
 Figma ─▶ 1 Plan (UX spec, tag contract, acceptance checks)
@@ -14,54 +15,69 @@ Figma ─▶ 1 Plan (UX spec, tag contract, acceptance checks)
       ─▶ 6 Report (RESULTS.md, PR)        ──▶ 🧑 owner's final review
 ```
 
-After the lock the agent may not change the tests (`test-lock.py check` fails the build if it does),
-so "green" means the app meets the spec the human approved, not tests bent to fit the code.
+After the lock the agent may not change the tests (`test-lock.py check` fails if it does), so
+"green" means the app meets the spec the human approved, not tests bent to fit the code.
 
-## Install
+## Install for GitHub Copilot
 
 ```bash
-cd <your Android project>
-npx figma-compose-tdd install            # Claude Code (.claude/skills) + .agents/skills, plus detected agents
+cd <your Android repository>
+npx figma-compose-tdd install        # → .github/skills/figma-compose-tdd/ + .github/instructions/
+git add .github && git commit -m "Add figma-compose-tdd Copilot skill"
 ```
+
+Committed in the repository, the skill reaches everyone on the team and the Copilot cloud agent.
+It installs two things:
+
+| Path | What |
+|---|---|
+| `.github/skills/figma-compose-tdd/` | the skill: `SKILL.md`, scripts, Robot engine, templates |
+| `.github/instructions/figma-compose-tdd-locked-tests.instructions.md` | Copilot custom instructions with `applyTo` on `src/androidTest/**`, `TestTags.kt`, `tests.lock.json`: Copilot keeps locked tests unchanged in every chat, not only when the skill runs |
+
+Other options:
 
 | Command | Installs into |
 |---|---|
-| `npx figma-compose-tdd install -a claude` | `.claude/skills/figma-compose-tdd` |
-| `npx figma-compose-tdd install -a agents` | `.agents/skills/…` (open Agent Skills folder: Codex, Cursor, Copilot, Gemini CLI, OpenCode, Amp…) |
-| `npx figma-compose-tdd install -a codex,cursor,copilot,windsurf,gemini` | each tool's own folder |
-| `npx figma-compose-tdd install -a all` | every folder above |
-| `npx figma-compose-tdd install -g -a claude` | your user folder (`~/.claude/skills`), for all projects |
-| `npx figma-compose-tdd install -d <skills folder>` | any other tool: give its skills folder |
+| `npx figma-compose-tdd install -g` | `~/.copilot/skills/` (personal, all repositories) |
+| `npx figma-compose-tdd install -a claude` / `-a agents` / `-a codex,cursor,windsurf,gemini` | those tools' folders |
+| `npx figma-compose-tdd install -d <skills folder>` | any other folder |
 | `npx figma-compose-tdd list` | where it is installed and which version |
 | `npx figma-compose-tdd install --force` | update to this version |
-| `npx figma-compose-tdd uninstall -a all` | remove (only folders that contain this skill) |
+| `npx figma-compose-tdd uninstall` | remove (only files that belong to this skill) |
 
-Commit the installed folder if the whole team should get the skill.
+Copilot also reads `.claude/skills` and `.agents/skills`; install into only one of them for Copilot,
+or the skill shows twice.
 
 Then, once per machine:
 
 ```bash
-pip install -r .claude/skills/figma-compose-tdd/engine/requirements.txt Pillow
-python .claude/skills/figma-compose-tdd/scripts/doctor.py
+pip install -r .github/skills/figma-compose-tdd/engine/requirements.txt Pillow
+python .github/skills/figma-compose-tdd/scripts/doctor.py
 ```
 
-Connect the **Figma MCP server** to your agent so it can read the design (without it, give the
-agent PNG exports of the frames and the token list).
+Add the **Figma MCP server** to Copilot (VS Code: *MCP: Add Server*, or `.vscode/mcp.json`; cloud
+agent: repository settings → Copilot → MCP) so it can read the design. Without it, give Copilot PNG
+exports of the frames and the token list.
 
 ## Use
 
-Ask your agent, for example:
+In Copilot Chat (**Agent** mode) or Copilot CLI:
 
-> Implement this Figma design test-first: https://www.figma.com/design/…  Module `app`, package `com.acme.shop`.
+> /figma-compose-tdd https://www.figma.com/design/…  module app, package com.acme.shop
 
-In Claude Code you can also type `/figma-compose-tdd <figma URL>`. The agent stops twice: to let
-you review and approve the tests (it then locks them), and for the final review of the report.
+or just "Implement this Figma design test-first: <URL>": Copilot picks the skill from its
+description. Copilot asks before running terminal commands; the skill does not pre-approve `shell`.
+It stops twice: for you to review and approve the tests (then it locks them), and for the final review.
+
+**Copilot cloud agent:** it runs in GitHub Actions without an Android emulator, so it can do phases
+1–3 (plan, stubs, tests) and the implementation, but the test runs need a device. Run phases 3–5 locally,
+or add an emulator to `.github/workflows/copilot-setup-steps.yml` (e.g. `reactivecircus/android-emulator-runner`).
 
 ## What is inside
 
 ```
 figma-compose-tdd/
-├── SKILL.md                     the workflow the agent follows (6 phases, 2 gates, rules)
+├── SKILL.md                     the workflow Copilot follows (6 phases, 2 gates, rules)
 ├── references/                  read by the agent when a phase needs it
 │   ├── figma.md                 reading Figma with few MCP calls, Figma → spec mapping
 │   ├── test-standard.md         rule / robot / contract layers, naming, gestures, timing, fixes
@@ -112,7 +128,7 @@ MIT
 
 ## Hướng dẫn nhanh (Tiếng Việt)
 
-1. Trong thư mục dự án Android: `npx figma-compose-tdd install` (hoặc `-a <tên tool>` / `-d <thư mục skills của tool công ty>`).
-2. Cài Python package: `pip install -r <thư mục skill>/engine/requirements.txt Pillow`, chạy `scripts/doctor.py`.
-3. Kết nối Figma MCP cho AI agent.
-4. Nhờ agent: "Implement this Figma design test-first: <link Figma>". Agent dừng 2 lần: để anh duyệt test (rồi khoá test) và để duyệt báo cáo cuối.
+1. Trong repo Android: `npx figma-compose-tdd install` → skill vào `.github/skills/figma-compose-tdd/`, kèm file instructions của Copilot giữ nguyên test đã khoá. Commit thư mục `.github` để cả team và Copilot cloud agent dùng được.
+2. Cài Python package: `pip install -r .github/skills/figma-compose-tdd/engine/requirements.txt Pillow`, chạy `python .github/skills/figma-compose-tdd/scripts/doctor.py`.
+3. Thêm Figma MCP server cho Copilot.
+4. Trong Copilot Chat (Agent mode): `/figma-compose-tdd <link Figma>`. Copilot dừng 2 lần: để duyệt test (rồi khoá test) và để duyệt báo cáo cuối.

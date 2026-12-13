@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Lock the reviewed Compose tests so the implementation phase cannot change them.
 
-  python <skill>/scripts/test-lock.py lock  --module app --approved-by "<reviewer>"   # after the human review
-  python <skill>/scripts/test-lock.py check --module app                              # before every green run / in CI
-  python <skill>/scripts/test-lock.py diff  --module app                              # list what changed
+  python .github/skills/figma-compose-tdd/scripts/test-lock.py lock  --module app --approved-by "<reviewer>"   # after the human review
+  python .github/skills/figma-compose-tdd/scripts/test-lock.py check --module app                              # before every green run / in CI
+  python .github/skills/figma-compose-tdd/scripts/test-lock.py diff  --module app                              # list what changed
 
 Run it from the project root (or pass --root). The lock covers <module>/src/androidTest/** and the
 test-tag contract (<module>/src/main/**/TestTags.kt), plus any --extra glob. It is written to

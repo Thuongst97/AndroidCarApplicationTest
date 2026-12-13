@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that this machine can run the workflow: Python packages, adb, a device, Gradle wrapper.
 
-  python <skill>/scripts/doctor.py
+  python .github/skills/figma-compose-tdd/scripts/doctor.py
 
 Prints one line per check and exits 1 if a required one fails. Fix hints are printed inline.
 """

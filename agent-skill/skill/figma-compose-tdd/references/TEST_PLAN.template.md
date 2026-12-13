@@ -23,4 +23,4 @@ rotary/D-pad reachability, required tags from §6.
 
 - [ ] Owner reviewed the list above
 - [ ] Changes requested: <…>
-- [ ] Approved and locked: `python <skill>/scripts/test-lock.py lock --module __MODULE__ --approved-by "<owner>"`
+- [ ] Approved and locked: `python .github/skills/figma-compose-tdd/scripts/test-lock.py lock --module __MODULE__ --approved-by "<owner>"`

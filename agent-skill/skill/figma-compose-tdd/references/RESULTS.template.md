@@ -2,7 +2,7 @@
 
 **Status: <n> / <n> locked tests pass. UI diff <x> % (limit <t> %).**
 
-`python <skill>/scripts/test-lock.py check --module __MODULE__` → `OK: <n> locked files unchanged (approved by <owner>).`
+`python .github/skills/figma-compose-tdd/scripts/test-lock.py check --module __MODULE__` → `OK: <n> locked files unchanged (approved by <owner>).`
 
 ## Test runs
 
@@ -15,7 +15,7 @@ Report: `results/report.html`, `results/log.html` (video, logcat, screenshots pe
 
 ## UI vs Figma
 
-`python <skill>/scripts/ui-diff.py --actual shots --reference __DOC__/figma --out ui-diff --threshold <t>`
+`python .github/skills/figma-compose-tdd/scripts/ui-diff.py --actual shots --reference __DOC__/figma --out ui-diff --threshold <t>`
 
 | Screen | Differing pixels | Limit | Result |
 |---|---|---|---|

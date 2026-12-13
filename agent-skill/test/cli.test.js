@@ -11,30 +11,44 @@ const run = (args, cwd) => execFileSync(process.execPath, [CLI, ...args], { cwd,
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fct-'));
 const py = process.env.PYTHON || 'python3';
 
-// install: defaults (claude + agents) and detected cursor
-fs.mkdirSync(path.join(tmp, '.cursor'));
+// install: default = GitHub Copilot (.github/skills + .github/instructions)
 let out = run(['install'], tmp);
-for (const dir of ['.claude/skills', '.agents/skills', '.cursor/skills']) {
-  const skill = path.join(tmp, dir, 'figma-compose-tdd');
-  assert.ok(fs.existsSync(path.join(skill, 'SKILL.md')), `SKILL.md in ${dir}`);
-  assert.ok(fs.existsSync(path.join(skill, 'engine/ComposeRobot/parser.py')), `engine in ${dir}`);
-  assert.ok(!fs.existsSync(path.join(skill, 'engine/ComposeRobot/__pycache__')), 'no pycache');
-}
-assert.match(run(['install'], tmp), /already installed/);
-assert.match(run(['install', '--force', '-a', 'claude'], tmp), /install /);
-assert.match(run(['list'], tmp), /claude .*installed v1/);
+const copilotSkill = path.join(tmp, '.github/skills/figma-compose-tdd');
+assert.ok(fs.existsSync(path.join(copilotSkill, 'SKILL.md')), 'SKILL.md in .github/skills');
+assert.ok(fs.existsSync(path.join(copilotSkill, 'engine/ComposeRobot/parser.py')), 'engine bundled');
+assert.ok(!fs.existsSync(path.join(copilotSkill, 'engine/ComposeRobot/__pycache__')), 'no pycache');
+const instr = path.join(tmp, '.github/instructions/figma-compose-tdd-locked-tests.instructions.md');
+assert.match(fs.readFileSync(instr, 'utf8'), /applyTo:/);
+assert.ok(!fs.existsSync(path.join(tmp, '.claude')) && !fs.existsSync(path.join(tmp, '.agents')), 'only Copilot by default (no duplicates)');
+assert.match(run(['install'], tmp), /already installed \(v1/);
+assert.match(run(['list'], tmp), /copilot .*installed v1/);
+run(['install', '-a', 'claude,cursor'], tmp);
+assert.ok(fs.existsSync(path.join(tmp, '.claude/skills/figma-compose-tdd/SKILL.md')));
+assert.ok(fs.existsSync(path.join(tmp, '.cursor/skills/figma-compose-tdd/SKILL.md')));
+// personal install goes to ~/.copilot/skills
+const fakeHome = path.join(tmp, 'home');
+execFileSync(process.execPath, [CLI, 'install', '-g'], { cwd: tmp, env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome } });
+assert.ok(fs.existsSync(path.join(fakeHome, '.copilot/skills/figma-compose-tdd/SKILL.md')));
 const custom = path.join(tmp, 'company-skills');
 run(['install', '--dir', custom], tmp);
 assert.ok(fs.existsSync(path.join(custom, 'figma-compose-tdd', 'SKILL.md')));
-// does not delete a foreign skill with the same name
-const foreign = path.join(tmp, '.github/skills/figma-compose-tdd');
+// does not touch a foreign skill with the same name
+const foreign = path.join(tmp, '.agents/skills/figma-compose-tdd');
 fs.mkdirSync(foreign, { recursive: true });
 fs.writeFileSync(path.join(foreign, 'SKILL.md'), '---\nname: other\n---\n');
-assert.match(run(['install', '-a', 'copilot', '--force'], tmp), /different skill/);
+assert.match(run(['install', '-a', 'agents', '--force'], tmp), /different skill/);
 run(['uninstall', '-a', 'all'], tmp);
-assert.ok(!fs.existsSync(path.join(tmp, '.claude/skills/figma-compose-tdd')));
+assert.ok(!fs.existsSync(copilotSkill) && !fs.existsSync(instr), 'uninstalled with instructions');
 assert.ok(fs.existsSync(path.join(foreign, 'SKILL.md')), 'foreign skill kept');
 assert.throws(() => run(['install', '-a', 'nope'], tmp));
+
+// SKILL.md follows the Copilot / Agent Skills frontmatter
+const md = fs.readFileSync(path.join(__dirname, '..', 'skill', 'figma-compose-tdd', 'SKILL.md'), 'utf8');
+const fm = md.match(/^---\n([\s\S]*?)\n---\n/)[1];
+const keys = fm.split('\n').filter((l) => /^[a-z-]+:/.test(l)).map((l) => l.split(':')[0]);
+assert.deepStrictEqual(keys.filter((k) => !['name', 'description', 'argument-hint', 'license'].includes(k)), [], 'only Copilot-supported keys');
+assert.match(fm, /^name: figma-compose-tdd$/m);
+assert.ok(fm.match(/^description: (.*)$/m)[1].length <= 1024);
 
 // scaffold + lock round trip in a fake project
 const skill = path.join(__dirname, '..', 'skill', 'figma-compose-tdd');
@@ -86,4 +100,4 @@ console.log('all tests passed');
 
 // SKILL.md version must match package.json
 const skillMd = fs.readFileSync(path.join(__dirname, '..', 'skill', 'figma-compose-tdd', 'SKILL.md'), 'utf8');
-assert.strictEqual(skillMd.match(/version:\s*"([^"]+)"/)[1], require('../package.json').version, 'bump SKILL.md metadata.version too');
+assert.strictEqual(skillMd.match(/figma-compose-tdd v(\S+) -->/)[1], require('../package.json').version, 'bump the version comment in SKILL.md too');

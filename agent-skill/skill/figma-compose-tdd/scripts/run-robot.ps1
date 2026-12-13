@@ -6,8 +6,8 @@
   Env: ANDROID_SERIAL (device), NAME (report title), OUTDIR (default results), PYTHON.
   Report: results\report.html, results\log.html
 .EXAMPLE
-  & <skill>\scripts\run-robot.ps1 robot-tests-app
-  & <skill>\scripts\run-robot.ps1 --include Smoke robot-tests-app
+  & .github\skills\figma-compose-tdd\scripts\run-robot.ps1 robot-tests-app
+  & .github\skills\figma-compose-tdd\scripts\run-robot.ps1 --include Smoke robot-tests-app
 #>
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$RobotArgs = @())
 $ErrorActionPreference = "Stop"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare app screenshots with the Figma reference frames.
 
-  python <skill>/scripts/ui-diff.py --actual shots/ --reference doc/<feature>/figma/ --out ui-diff/ [--threshold 8]
+  python .github/skills/figma-compose-tdd/scripts/ui-diff.py --actual shots/ --reference doc/<feature>/figma/ --out ui-diff/ [--threshold 8]
 
 Images are paired by file name (e.g. 01-home.png in both folders). Each pair is scaled to the
 reference size and compared per pixel; a pixel "differs" when any channel differs by more than

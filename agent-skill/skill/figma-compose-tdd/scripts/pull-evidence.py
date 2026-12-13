@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pull the screenshots the Compose tests saved on the device (evidence/, screens/, screenshots/).
 
-  python <skill>/scripts/pull-evidence.py --app-id com.acme.app --out shots/
-  python <skill>/scripts/pull-evidence.py --app-id com.acme.app --out shots/ --rename NavigationTest_home_opened=01-home
+  python .github/skills/figma-compose-tdd/scripts/pull-evidence.py --app-id com.acme.app --out shots/
+  python .github/skills/figma-compose-tdd/scripts/pull-evidence.py --app-id com.acme.app --out shots/ --rename NavigationTest_home_opened=01-home
 
 Tests save them with `-e evidenceScreenshots true` (passing tests) and always on failure, under
 /sdcard/Android/data/<app-id>/files/test-screenshots/. They are drawn by Compose (captureToImage),

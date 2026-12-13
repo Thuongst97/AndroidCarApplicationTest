@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add the test-first scaffolding for one feature/app to an Android project. Run from the project root.
 
-  python <skill>/scripts/scaffold.py --module app --package com.acme.app --app Acme [--app-id com.acme.app]
+  python .github/skills/figma-compose-tdd/scripts/scaffold.py --module app --package com.acme.app --app Acme [--app-id com.acme.app]
          [--min-touch 48] [--screen Home] [--doc doc/acme] [--force]
 
 Writes (never overwrites an existing file unless --force):

@@ -4,9 +4,9 @@
 #
 # Build the APKs first, e.g.:  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 # Examples:
-#   <skill>/scripts/run-robot.sh robot-tests-app                     # all Compose tests of the suite folder
-#   <skill>/scripts/run-robot.sh --include Smoke robot-tests-app     # only @Smoke tests
-#   <skill>/scripts/run-robot.sh --test "*bookmark*" robot-tests-app # by name
+#   .github/skills/figma-compose-tdd/scripts/run-robot.sh robot-tests-app                     # all Compose tests of the suite folder
+#   .github/skills/figma-compose-tdd/scripts/run-robot.sh --include Smoke robot-tests-app     # only @Smoke tests
+#   .github/skills/figma-compose-tdd/scripts/run-robot.sh --test "*bookmark*" robot-tests-app # by name
 #   robot --rerunfailed results/output.xml ...                       # any robot option works
 # Env: ANDROID_SERIAL (device), NAME (report title), OUTDIR (default results), PYTHON.
 # Report: $OUTDIR/report.html, $OUTDIR/log.html
