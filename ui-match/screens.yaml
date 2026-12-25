@@ -9,6 +9,9 @@ android:
   # Không dùng manual/src/androidTest, vì thư mục đó đã khóa (scripts/test-lock.py)
   test_source: manual/src/uiMatch/java
   test_package: com.aurelia.manual.uimatch
+  # Ảnh chụp không phụ thuộc cài đặt của device
+  locale: en-US
+  font_scale: 1.0
   unit_tests: [":manual:testDebugUnitTest"]
 screens:
   - id: home_default

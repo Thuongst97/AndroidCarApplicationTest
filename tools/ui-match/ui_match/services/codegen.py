@@ -102,6 +102,18 @@ def test_file(config: RepoConfig, group: str, screens: list[ScreenSpec]) -> str:
             imports.add(what)
         return name
 
+    fixed = []  # the same picture on every device, whatever its settings are
+    if config.locale:
+        imports |= {"androidx.compose.ui.test.Locales", "androidx.compose.ui.text.intl.LocaleList"}
+        fixed.append(f'Locales(LocaleList("{config.locale}"))')
+    if config.font_scale is not None:
+        imports.add("androidx.compose.ui.test.FontScale")
+        fixed.append(f"FontScale({float(config.font_scale)}f)")
+    if config.night is not None:
+        imports.add("androidx.compose.ui.test.DarkMode")
+        fixed.append(f"DarkMode({str(config.night).lower()})")
+    if fixed:
+        imports.add("androidx.compose.ui.test.DeviceConfigurationOverride")
     theme = use(config.theme) if config.theme else None
     tests = []
     for x in sorted(screens, key=lambda x: x.id):
@@ -113,8 +125,11 @@ def test_file(config: RepoConfig, group: str, screens: list[ScreenSpec]) -> str:
                 imports.add(x.prepare)
             prepare = f"        rule.{x.prepare.rpartition('.')[2]}()\n"
         # The Box gives an empty screen a size too: it must FAIL for its missing elements, not crash.
-        tests.append(f"    @Test\n    fun {x.id}() {{\n        rule.setContent {{\n"
-                     f"            Box(Modifier.fillMaxSize(), propagateMinConstraints = true) {{ {content} }}\n        }}\n{prepare}"
+        lines = [f"Box(Modifier.fillMaxSize(), propagateMinConstraints = true) {{ {content} }}"]
+        for setting in reversed(fixed):
+            lines = [f"DeviceConfigurationOverride(DeviceConfigurationOverride.{setting}) {{", *(f"    {line}" for line in lines), "}"]
+        shown = "".join(f"            {line}\n" for line in lines)
+        tests.append(f"    @Test\n    fun {x.id}() {{\n        rule.setContent {{\n{shown}        }}\n{prepare}"
                      f"        rule.captureForUiMatch(\"{x.id}\")\n    }}\n")
     return (f"{HEADER}package {config.test_package}\n\n" + "".join(f"import {i}\n" for i in sorted(imports)) +
             f"\n/** Chỉ chụp và ghi dữ liệu. Việc so với Figma do UI Match làm. */\n@RunWith(AndroidJUnit4::class)\n"

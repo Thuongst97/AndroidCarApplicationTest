@@ -4,7 +4,11 @@ package com.aurelia.manual.uimatch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +23,11 @@ class ManualAppFigmaTest {
     @Test
     fun ambient_default() {
         rule.setContent {
-            Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { AmbientDefault() }
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("en-US"))) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.0f)) {
+                    Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { AmbientDefault() }
+                }
+            }
         }
         rule.captureForUiMatch("ambient_default")
     }
@@ -27,7 +35,11 @@ class ManualAppFigmaTest {
     @Test
     fun home_default() {
         rule.setContent {
-            Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { HomeDefault() }
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("en-US"))) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.0f)) {
+                    Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { HomeDefault() }
+                }
+            }
         }
         rule.captureForUiMatch("home_default")
     }
@@ -35,7 +47,11 @@ class ManualAppFigmaTest {
     @Test
     fun sunroof_open() {
         rule.setContent {
-            Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { Sunroof() }
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("en-US"))) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.0f)) {
+                    Box(Modifier.fillMaxSize(), propagateMinConstraints = true) { Sunroof() }
+                }
+            }
         }
         rule.openSunroof()
         rule.captureForUiMatch("sunroof_open")

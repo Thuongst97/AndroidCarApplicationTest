@@ -14,6 +14,7 @@ from ..store import SCREEN_ID, UserError, text_of
 
 QUALIFIED = re.compile(r"[a-z]\w*(\.[A-Za-z_]\w*)+")
 METHOD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+LOCALE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 MODULE = re.compile(r"(:[\w-]+)+")
 
 
@@ -54,6 +55,10 @@ class RepoConfig:
     test_source: str
     test_package: str
     theme: str | None
+    # What a capture must not take from the device. None leaves it as the device has it.
+    locale: str | None = None
+    font_scale: float | None = None
+    night: bool | None = None
     unit_tests: list[str] = field(default_factory=list)
     screens: list[ScreenSpec] = field(default_factory=list)
 
@@ -154,7 +159,13 @@ def load_config(root: Path) -> RepoConfig:
     tasks = android.get("unit_tests") or []
     if not isinstance(tasks, list) or not all(isinstance(t, str) and MODULE.fullmatch(t) for t in tasks):
         raise UserError("screens.yaml: android.unit_tests phải là danh sách task Gradle, ví dụ [\":app:testDebugUnitTest\"].")
+    scale, night = android.get("font_scale"), android.get("night")
+    if scale is not None and (isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0.5 <= scale <= 3):
+        raise UserError("screens.yaml: android.font_scale phải là số từ 0.5 đến 3.")
+    if not isinstance(night, (bool, type(None))):
+        raise UserError("screens.yaml: android.night phải là true hoặc false.")
     return RepoConfig(root.resolve(), need(data, "project"), need(data, "figma_file", re.compile(r"\w+")), unit, module, package,
                       folder("main_source", f"{module_path}/src/main/java"), folder("test_source", f"{module_path}/src/androidTest/java"),
                       need(android, "test_package", QUALIFIED, optional=True, where="android.") or f"{package}.uimatch",
-                      need(android, "theme", QUALIFIED, optional=True, where="android."), tasks, screens)
+                      need(android, "theme", QUALIFIED, optional=True, where="android."),
+                      need(android, "locale", LOCALE, optional=True, where="android."), scale, night, tasks, screens)

@@ -5,6 +5,7 @@ import pytest
 from helpers import LAYERS, figma_frame, make_repo, moved, png, without
 
 from ui_match.services import approvals, codegen, pipeline, report, runner, workflow
+from ui_match.services.repo import load_config
 from ui_match.store import Store, UserError, latest_design
 
 TAGS = "app/src/main/java/com/example/climate/ui/ClimateTags.kt"
@@ -31,6 +32,28 @@ def test_gen_is_repeatable(flow):
     test = (flow.root / TEST).read_text(encoding="utf-8")
     assert "ClimateTheme { ClimateScreen(Fixtures.default) }" in test and 'captureForUiMatch("climate_default")' in test
     assert "import com.example.climate.Fixtures\n" in test
+
+
+@pytest.mark.parametrize("lines, words", [
+    ("  locale: 1", "locale"), ("  font_scale: big", "font_scale"), ("  night: 1", "night"), ('  locale: \'en")\'', "locale")])
+def test_wrong_capture_settings_are_refused(tmp_path, lines, words):
+    root = make_repo(tmp_path / "repo")
+    path = root / "ui-match/screens.yaml"
+    path.write_text(path.read_text(encoding="utf-8").replace("android:\n", f"android:\n{lines}\n"), encoding="utf-8")
+    with pytest.raises(UserError, match=words):
+        load_config(root)
+
+
+def test_captures_can_ignore_the_settings_of_the_device(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    config = load_config(root)
+    assert "DeviceConfigurationOverride" not in codegen.test_file(config, "Climate", config.screens)
+    config.locale, config.font_scale, config.night = "vi-VN", 1, True
+    text = codegen.test_file(config, "Climate", config.screens)
+    assert ('            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("vi-VN"))) {\n'
+            "                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.0f)) {\n"
+            "                    DeviceConfigurationOverride(DeviceConfigurationOverride.DarkMode(true)) {\n"
+            "                        Box(") in text
 
 
 def test_sync_without_a_change_keeps_git_quiet(flow):

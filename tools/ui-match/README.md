@@ -45,12 +45,18 @@ android:
   package: com.example.climate
   theme: com.example.climate.ui.theme.ClimateTheme   # không bắt buộc
   unit_tests: [":app:testDebugUnitTest"]             # không bắt buộc, verify sẽ chạy
+  locale: vi-VN                                      # ba dòng này không bắt buộc, cần Compose 1.7 trở lên
+  font_scale: 1.0
+  night: true
 screens:
   - id: climate_default             # tên screen, cũng là tên test
     figma_node: "12:345"            # node-id trong link của frame
     composable: com.example.climate.ui.ClimateScreen
     fixture: com.example.climate.Fixtures.default    # tham số truyền vào composable
 ```
+
+`locale`, `font_scale` và `night` cố định ngôn ngữ, cỡ chữ và chế độ tối khi chụp, nên cài đặt của device không làm
+đổi kết quả. Giờ và dữ liệu thì cố định trong fixture; phần không cố định được thì dùng vùng che.
 
 Màn hình cần nhiều hơn một tham số thì dùng `render` (một hàm `@Composable` trong source test) thay cho
 `fixture`. Cần thao tác trước khi chụp thì thêm `prepare` (hàm mở rộng của `ComposeContentTestRule`).

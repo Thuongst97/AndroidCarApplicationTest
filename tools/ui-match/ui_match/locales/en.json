@@ -481,6 +481,8 @@
   "{}: test bị dừng giữa chừng, chạy lại một lần. {}": "{}: the test was interrupted, running it once more. {}",
   "serial của device, cần khi có nhiều device, dùng được nhiều lần": "serial of the device, needed when there are several, can be repeated",
   "chạy cùng lúc trên mọi device đang kết nối": "run on every connected device at the same time",
-  "Có nhiều device, thêm --device hoặc --all-devices: {}.": "Several devices are connected, add --device or --all-devices: {}."
+  "Có nhiều device, thêm --device hoặc --all-devices: {}.": "Several devices are connected, add --device or --all-devices: {}.",
+  "screens.yaml: android.font_scale phải là số từ 0.5 đến 3.": "screens.yaml: android.font_scale must be a number from 0.5 to 3.",
+  "screens.yaml: android.night phải là true hoặc false.": "screens.yaml: android.night must be true or false."
  }
 }
