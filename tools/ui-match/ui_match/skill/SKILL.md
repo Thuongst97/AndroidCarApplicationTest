@@ -3,14 +3,15 @@ name: ui-match
 description: Build or check an Android Jetpack Compose screen from a Figma design, end to end. Reads the Figma frame, generates and writes the Compose tests, implements the UI, runs the tests on a connected device, compares the result with Figma and gives a report. Use when the user gives a Figma link and wants the screen built, tested or checked, or asks to run UI Match.
 ---
 
-# UI Match: Figma → tests → implementation → test run → report
+# UI Match full workflow: Figma → tests → implementation → test run → report
 
 Do the whole flow yourself with the `ui-match` command. It reads Figma, generates the tags and the
 capture tests, runs them on the device and scores the result. You write the behaviour tests and the UI
 code. It is the only source of design data and scores: do not read the frame another way, and do not
 judge by eye whether a screen matches.
 
-Run commands from the root of the app's repository. Add `--json` and read stdout; progress and hints go
+Run commands from the root of the app's repository, with the environment variable `UI_MATCH_LANG=en` so that
+every message is in English. Add `--json` and read stdout; progress and hints go
 to stderr. If `ui-match` is not found, use `python -m ui_match`. If that fails too, stop and say that UI
 Match is not installed.
 
@@ -44,7 +45,8 @@ A new screen needs a composable with its final signature and an empty body, so t
 
 `ui-match status --json`. When a screen says `confirm_mapping`, send one message with:
 
-- the request to run `ui-match serve`, open http://127.0.0.1:8000, choose **Ghép thành phần** (Mapping) and confirm;
+- the request to run `ui-match serve`, open http://127.0.0.1:8000, open the project, then the **Match elements** page (**EN** at the
+  bottom of the menu switches the language), check the pairs and confirm;
 - the list of behaviour tests, one line each, and what you assumed because Figma does not show it.
 
 Wait for the answer. Never confirm the mapping yourself. When no screen says `confirm_mapping`, do not

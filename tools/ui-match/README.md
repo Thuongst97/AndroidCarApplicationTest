@@ -1,138 +1,76 @@
 # UI Match
 
-So UI của app Android trên device với thiết kế Figma, rồi chỉ ra chính xác thành phần nào lệch và lệch
-bao nhiêu. Chạy trên máy của bạn, không gửi gì ra ngoài trừ lệnh đọc file Figma.
+Compares the UI of an Android app on a device with its Figma design, and says exactly which element differs and by how
+much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
-Có hai cách dùng:
+- **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
+- The skill for coding agents: [ui_match/skill/SKILL.md](ui_match/skill/SKILL.md)
+- The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skill/references/screens-yaml.md)
 
-| Cách | Cần gì | Kết quả |
-|---|---|---|
-| So nhanh bằng ảnh | Ảnh PNG xuất từ Figma, device nối ADB | Các vùng khác nhau |
-| Đầy đủ | Figma token, repo có Compose test | Số đo từng thành phần: vị trí, kích thước, chữ, màu |
+## Install
 
-## Cài đặt
-
-Cần Python 3.11 trở lên và `adb` trong PATH (hoặc đặt `ANDROID_HOME`).
+Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`).
 
 ```bash
-cd tools/ui-match
-python -m venv .venv
-.venv/bin/pip install -e .        # Windows: .venv\Scripts\pip install -e .
-.venv/bin/ui-match serve          # Windows: .venv\Scripts\ui-match serve
+pip install ui_match-0.2.1-py3-none-any.whl   # or, from this folder: pip install -e .
+ui-match token "https://www.figma.com/design/..."   # type the token yourself; it goes to the keyring of the PC
+ui-match doctor
+ui-match serve                                # http://127.0.0.1:8000
 ```
 
-Mở http://127.0.0.1:8000 và bấm **Xem dữ liệu mẫu** để xem thử khi chưa có device và token.
+The token only needs `file_content:read`. If `ui-match` is not found, use `python -m ui_match`.
 
-Đổi ngôn ngữ bằng nút **VI** và **EN** ở cuối menu bên trái; report HTML tải về cũng theo ngôn ngữ đang chọn.
-Với lệnh trong terminal thì đặt `UI_MATCH_LANG=en`. JSON không đổi theo ngôn ngữ.
+### Install the skill
 
-## So nhanh bằng ảnh
+Run it in the root of the app's repository:
 
-1. **Tạo project**, rồi ở trang **Thiết kế** chọn **Upload ảnh**.
-2. Mở màn hình cần kiểm tra trên device, vào **Chụp UI** và bấm chụp.
-3. **Chạy so sánh** và xem report.
-
-## Luồng đầy đủ với repo và skill
-
-Tạo `ui-match/screens.yaml` ở gốc repo:
-
-```yaml
-project: climate
-figma_file: AbC123                  # phần sau /design/ trong link Figma
-frame_unit: dp                      # hoặc px, khi đó điền density trong Cài đặt
-android:
-  module: ":app"
-  package: com.example.climate
-  theme: com.example.climate.ui.theme.ClimateTheme   # không bắt buộc
-  unit_tests: [":app:testDebugUnitTest"]             # không bắt buộc, verify sẽ chạy
-  locale: vi-VN                                      # ba dòng này không bắt buộc, cần Compose 1.7 trở lên
-  font_scale: 1.0
-  night: true
-screens:
-  - id: climate_default             # tên screen, cũng là tên test
-    figma_node: "12:345"            # node-id trong link của frame
-    composable: com.example.climate.ui.ClimateScreen
-    fixture: com.example.climate.Fixtures.default    # tham số truyền vào composable
-```
-
-`locale`, `font_scale` và `night` cố định ngôn ngữ, cỡ chữ và chế độ tối khi chụp, nên cài đặt của device không làm
-đổi kết quả. Giờ và dữ liệu thì cố định trong fixture; phần không cố định được thì dùng vùng che.
-
-Màn hình cần nhiều hơn một tham số thì dùng `render` (một hàm `@Composable` trong source test) thay cho
-`fixture`. Cần thao tác trước khi chụp thì thêm `prepare` (hàm mở rộng của `ComposeContentTestRule`).
-Mẫu thật: [`ui-match/screens.yaml`](../../ui-match/screens.yaml) và
-[`Fixtures.kt`](../../manual/src/uiMatch/java/com/aurelia/manual/uimatch/Fixtures.kt).
-
-| Bước | Lệnh hoặc nơi làm | Ai làm |
-|---|---|---|
-| 1. Đọc Figma | `ui-match sync` | skill |
-| 2. Sinh file tag và test | `ui-match gen` | skill |
-| 3. Xác nhận mapping | trang **Ghép thành phần** | người |
-| 4. Implement | theo `ui-match status` | skill |
-| 5. Chạy test và so | `ui-match run --build` | skill |
-| 6. Xem và duyệt lỗi | trang report | người |
-| 7. Kiểm tra lần cuối | `ui-match verify`, rồi bấm **Verify** | skill, sau đó người |
-
-Skill cho coding agent nằm ở [`ui_match/skill`](ui_match/skill/SKILL.md). Cài vào repo của app bằng
-`ui-match install-skill`:
-
-| Agent | Lệnh |
+| Agent | Command |
 |---|---|
-| Đọc `.agents/skills` | `ui-match install-skill` |
+| Reads `.agents/skills` | `ui-match install-skill` |
 | Claude Code, Codex, Copilot, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `copilot`, `cursor`, `gemini`) |
-| Có thư mục skill riêng | `ui-match install-skill --dir <thư mục>` |
-| Không có skill, chỉ đọc file hướng dẫn | `ui-match install-skill --agents-md` |
+| Has its own skills folder | `ui-match install-skill --dir <folder>` |
+| Has no skills, but reads `AGENTS.md` | `ui-match install-skill --agents-md` |
 
-Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0 PASS, 1 FAIL, 2 ERROR. ERROR là không
-so được (build lỗi, mất device, sai kích thước), không phải UI sai. Thêm `--out report/`
-để lưu file HTML và JSON.
+## Commands
 
-### Nhiều device
+| Command | Does |
+|---|---|
+| `sync` | Downloads the designs and writes the specs to the repository |
+| `gen` | Generates the tag files and the capture tests |
+| `status` | State and next step of each screen |
+| `changes` | What the designer changed since the verified version |
+| `run` | Runs the Compose tests, compares, creates a report |
+| `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
-Chọn nhiều device ở trang **Chạy so sánh**, hoặc dùng `--all-devices` (hay `--device A --device B`) với `run` và
-`verify`. Các device chạy cùng lúc, APK chỉ build một lần, và kết quả chung là kết quả xấu nhất. Trang so giữa các
-device mở từ **Báo cáo**. Với `--json`, chạy nhiều device trả về `{"result", "report_url", "runs": [...]}`, mỗi phần
-tử của `runs` có cùng định dạng như khi chạy một device; `--out` ghi mỗi device vào một thư mục con.
+`--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
+gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.
 
-Các device cần có cùng kích thước dp với frame, ví dụ 800 × 480 ở 160 dpi và 1600 × 960 ở 320 dpi. Khác kích thước
-thì device đó báo ERROR.
+With several devices, use `--all-devices` or repeat `--device <serial>`. They run at the same time after one build, and the worst result
+counts. The JSON is then `{"result", "report_url", "runs": [...]}`.
 
-Commit cả thư mục `ui-match/` và các file được sinh. Đồng nghiệp pull về rồi mở **Cài đặt**, bấm
-**Nạp lại từ repo**.
+Commit `ui-match/` and the generated files. After a colleague's change, press **Reload from repository** in Settings.
 
-### Tên layer trong Figma
+## How the score is made
 
-Layer tên `#btn_temp_up` sẽ thành tag `btn_temp_up`. Frame không có layer `#` nào thì mọi tên dạng
-`snake_case` được coi là tag. Đổi tên layer không làm đổi tag, vì tag gắn với node id trong lock file.
+- With a Figma spec it counts criteria: presence, x, y, width, height, text, font size, weight and colour. With only an image it counts
+  cells of 16 × 16 px. The two scores cannot be compared with each other.
+- PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
+- What cannot be measured is listed as not checked, and never counts as passed.
 
-## Kết quả được tính thế nào
+## Security and limits
 
-- Với spec Figma: đếm từng tiêu chí (có mặt, x, y, rộng, cao, chữ, cỡ chữ, độ đậm, màu). Với ảnh: đếm từng ô
-  16 × 16 px. Hai điểm số này không so với nhau được.
-- PASS khi điểm từ 95% trở lên và không còn lỗi mức Cao nào chưa duyệt. Ngưỡng đổi trong **Cài đặt**.
-- Tiêu chí không đo được thì ghi là không kiểm tra được, không tính là đạt.
-- `Chấp nhận` và `Báo nhầm` cần tên và lý do. Khi giá trị đo thay đổi thì lỗi mở lại.
+- The server only listens on `127.0.0.1` and refuses requests from other websites. Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
+- `verify` finds edits of files and settings. It cannot stop a program with full access to the PC that also edits the database, so a
+  person always approves last. Look at `ui-match/approvals.json` in code review.
+- A quick capture only reads the main display, without font sizes and colours.
+- An app that runs as another user than 0 (Android Automotive) needs `adb root`.
 
-`ui-match verify` báo FAIL khi file được sinh, spec, lock file, ngưỡng, vùng che hoặc mapping khác bản đã được
-người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị tắt.
-
-## Bảo mật và giới hạn
-
-- Token chỉ cần quyền `file_content:read`, được lưu trong kho mật khẩu của hệ điều hành. Máy không có kho
-  mật khẩu thì token chỉ nằm trong bộ nhớ đến khi tắt.
-- Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Thư mục `data/` không vào Git.
-- `verify` phát hiện việc sửa file và cấu hình. Nó không chặn được một chương trình có toàn quyền trên máy
-  và cố ý sửa cả database. Vì vậy bước cuối luôn là người duyệt, và `ui-match/approvals.json` nên được xem khi
-  review code.
-- Chụp qua uiautomator chỉ đọc được thành phần của màn hình chính, và không có cỡ chữ, màu chữ.
-- App chạy ở user khác 0 (Android Automotive) cần `adb root` để lấy ảnh từ test.
-
-## Phát triển
+## Development
 
 ```bash
-.venv/bin/pip install -e ".[test]"
-.venv/bin/pytest
+pip install -e ".[test]"
+python -m pytest
 ```
 
-Chữ trong code là tiếng Việt, bản tiếng Anh ở `ui_match/locales/en.json`. Thiếu bản dịch thì `tests/test_i18n.py` báo lỗi.
-Test dùng Figma giả và device giả, không cần mạng.
+The source text of the web app is Vietnamese, the English is in `ui_match/locales/en.json`; a test fails when a translation is missing. The tests use
+a fake Figma and a fake device.
