@@ -73,6 +73,28 @@ Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0
 so được (build lỗi, mất device, sai kích thước), không phải UI sai. Trong CI đặt biến `FIGMA_TOKEN` và thêm
 `--out report/` để lưu file HTML và JSON.
 
+### Nhiều device
+
+Chọn nhiều device ở trang **Chạy so sánh**, hoặc dùng `--all-devices` (hay `--device A --device B`) với `run` và
+`verify`. Các device chạy cùng lúc, APK chỉ build một lần, và kết quả chung là kết quả xấu nhất. Trang so giữa các
+device mở từ **Báo cáo**. Với `--json`, chạy nhiều device trả về `{"result", "report_url", "runs": [...]}`, mỗi phần
+tử của `runs` có cùng định dạng như khi chạy một device; `--out` ghi mỗi device vào một thư mục con.
+
+Các device cần có cùng kích thước dp với frame, ví dụ 800 × 480 ở 160 dpi và 1600 × 960 ở 320 dpi. Khác kích thước
+thì device đó báo ERROR.
+
+### Chạy mỗi đêm trong CI
+
+[`ui-match-nightly.yml`](../../.github/workflows/ui-match-nightly.yml) chạy lúc 1 giờ sáng giờ Việt Nam trên hai
+emulator, và khi pull request sửa app Manual. Workflow so với spec đã commit nên không cần token. Report HTML và
+JSON nằm trong artifact `ui-match-report`.
+
+- Job đỏ nghĩa là ERROR: công cụ không so được.
+- App khác thiết kế chỉ là cảnh báo. Khi các screen đã Verify, đặt biến repo `UI_MATCH_STRICT` là `true` để FAIL
+  cũng làm job đỏ.
+
+Lịch chỉ chạy sau khi workflow có trên nhánh `main`.
+
 Commit cả thư mục `ui-match/` và các file được sinh. Đồng nghiệp pull về rồi mở **Cài đặt**, bấm
 **Nạp lại từ repo**.
 

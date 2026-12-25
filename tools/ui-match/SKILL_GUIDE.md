@@ -25,7 +25,7 @@ progress and hints go to stderr.
 | state | Implement |
 |---|---|
 | `NEW` | Create the composable with its final signature and an empty body. Build and `ui-match run` once: it must **FAIL** with `presence` findings. ERROR (it does not build, the test crashes) or PASS is wrong: fix that first. Then implement from `ui-match/specs/<id>.json` and the PNG next to it. |
-| `PARTIAL` | Add only the `missing_tags`. |
+| `PARTIAL` | For each of the `missing_tags`, look for the component first. If the screen already has it, only add the tag. Write it only when it is not there. |
 | `CHANGED` | `ui-match changes --screen <id> --json` lists what the designer changed. Edit only those parts. |
 | `IMPLEMENTED` | Do not touch UI code. Run, then report. Fix findings only after the person agrees. |
 

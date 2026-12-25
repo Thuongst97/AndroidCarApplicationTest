@@ -47,7 +47,8 @@ def parser() -> argparse.ArgumentParser:
     for name, text in (("run", "chạy Compose test, so với Figma, tạo report"),
                        ("verify", "build sạch, chạy lại tất cả, kiểm tra không ai sửa file được sinh, ngưỡng hay vùng che")):
         c = command(name, text)
-        c.add_argument("--device", help=t("serial của device, cần khi có nhiều device"))
+        c.add_argument("--device", action="append", help=t("serial của device, cần khi có nhiều device, dùng được nhiều lần"))
+        c.add_argument("--all-devices", action="store_true", help=t("chạy cùng lúc trên mọi device đang kết nối"))
         c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
         if name == "run":
             c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
@@ -116,14 +117,17 @@ def do_changes(a, store, s, project, tools):
     return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã Verify."]
 
 
-def pick_device(wanted: str | None, serials: list[str]) -> str:
-    if wanted:
-        if wanted not in serials:
-            raise UserError(f"Không thấy device {wanted}. Đang có: {', '.join(serials) or 'không có device nào'}.")
-        return wanted
-    if len(serials) != 1:
-        raise UserError("Không có device nào đang kết nối." if not serials else f"Có nhiều device, thêm --device: {', '.join(serials)}.")
-    return serials[0]
+def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str]) -> list[str]:
+    for serial in wanted or ():
+        if serial not in serials:
+            raise UserError(f"Không thấy device {serial}. Đang có: {', '.join(serials) or 'không có device nào'}.")
+    if wanted and not everything:
+        return list(dict.fromkeys(wanted))
+    if not serials:
+        raise UserError("Không có device nào đang kết nối.")
+    if len(serials) > 1 and not everything:
+        raise UserError(f"Có nhiều device, thêm --device hoặc --all-devices: {', '.join(serials)}.")
+    return serials
 
 
 def do_run(a, store, s, project, tools):
@@ -135,23 +139,30 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    serial = pick_device(a.device, tools["serials"]()) if source == "compose" else None
-    run = runner.create_run(s, project, screens, kind=a.command if verify else "compare", source=source, serial=serial,
-                            build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
-    status = runner.Execution(store, run.id, echo=note, **tools["execution"]).execute()
+    serials = pick_devices(a.device, a.all_devices, tools["serials"]()) if source == "compose" else [None]
+    runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
+                               build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
+    s.commit()
+    status = runner.execute_all(store, runs, echo=note, **tools["execution"])
     s.expire_all()
-    s.refresh(run)
-    data = report.run_json(s, run)
-    if run.fix_round:
+    results = [report.run_json(s, run) for run in runs]
+    if getattr(a, "fix_round", 0) and len(runs) == 1:
         for x in screens:
             rounds = pipeline.fix_rounds(s, x)
             if len(rounds) > 1 and rounds[-1] >= rounds[-2] and rounds[-1]:
-                note(f"{x.name}: vòng {run.fix_round} không giảm lỗi ({rounds[-2]} thành {rounds[-1]}). Dừng sửa và để người xem.")
-    if a.out:
-        a.out.mkdir(parents=True, exist_ok=True)
-        (a.out / "report.html").write_text(report.standalone_html(store, s, run), encoding="utf-8")
-        (a.out / "report.json").write_text(text_of(data), encoding="utf-8")
-    lines = [f"{x['screen_id']}: {x['result']} {x['checks']['passed']}/{x['checks']['total']}" for x in data["screens"]]
+                note(f"{x.name}: vòng {a.fix_round} không giảm lỗi ({rounds[-2]} thành {rounds[-1]}). Dừng sửa và để người xem.")
+    lines = []
+    for run, data in zip(runs, results):
+        name = f"[{run.serial}] " if len(runs) > 1 else ""
+        lines += [f"{name}{x['screen_id']}: {x['result']} {x['checks']['passed']}/{x['checks']['total']}" for x in data["screens"]]
+        if a.out:
+            folder = a.out / "".join(c if c.isalnum() or c in "-." else "_" for c in run.serial) if len(runs) > 1 else a.out
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "report.html").write_text(report.standalone_html(store, s, run), encoding="utf-8")
+            (folder / "report.json").write_text(text_of(data), encoding="utf-8")
+    data = results[0] if len(runs) == 1 else {
+        "schema_version": 1, "result": status, "report_url": f"{report.BASE_URL}/batches/{runs[0].id}",
+        "runs": [{"device": run.serial, **x} for run, x in zip(runs, results)]}
     return data, [*lines, f"Kết quả: {status}", f"Report: {data['report_url']}"], EXIT.get(status, 2)
 
 

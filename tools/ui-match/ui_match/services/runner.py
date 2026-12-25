@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
 from sqlalchemy import text
@@ -25,7 +27,7 @@ EXPECTED = (UserError, DeviceError, FigmaError, normalize.SizeMismatch)
 
 
 def create_run(s: Session, project: Project, screens: list[Screen], *, kind="compare", source="existing", serial=None,
-               build=False, fix_round=0) -> Run:
+               build=False, fix_round=0, batch: int | None = None) -> Run:
     if not screens:
         raise UserError("Chưa chọn screen nào.")
     if source == "compose" and not serial:
@@ -35,13 +37,40 @@ def create_run(s: Session, project: Project, screens: list[Screen], *, kind="com
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
         if unknown:
             raise UserError(f"Chưa khai báo trong screens.yaml: {', '.join(unknown)}.")
-    run = Run(project_id=project.id, kind=kind, source=source, serial=serial, build=build, fix_round=fix_round)
+    run = Run(project_id=project.id, kind=kind, source=source, serial=serial, build=build, fix_round=fix_round, batch=batch)
     s.add(run)
     s.flush()
     for x in screens:
         s.add(RunScreen(run_id=run.id, screen_id=x.id, name=x.name, pass_percent=project.thresholds["pass_percent"]))
     s.commit()
     return run
+
+
+def create_batch(s: Session, project: Project, screens: list[Screen], serials: list[str], **options) -> list[Run]:
+    """One run per device. They work at the same time and are built once."""
+    first = create_run(s, project, screens, serial=serials[0], **options)
+    if len(serials) == 1:
+        return [first]
+    first.batch = first.id
+    s.add(first)
+    return [first, *(create_run(s, project, screens, serial=x, batch=first.id, **options) for x in serials[1:])]
+
+
+def execute_all(store: Store, runs: list[Run], echo=None, **options) -> str:
+    """Executes the runs next to each other and returns the worst result."""
+    def one(run: Run) -> str:
+        say = echo and (lambda text: echo(f"[{run.serial}] {text}" if len(runs) > 1 else text))
+        return Execution(store, run.id, echo=say, **options).execute()
+    with ThreadPoolExecutor(len(runs)) as pool:
+        return worst(list(pool.map(one, runs)))
+
+
+def worst(states: list[str]) -> str:
+    return next((x for x in ("RUNNING", "QUEUED", "CANCELLED", "ERROR", "FAIL") if x in states), "PASS")
+
+
+_repo_locks: dict[str, threading.Lock] = {}
+_builds: dict[tuple[str, int], str | None] = {}  # database and batch -> why its build failed, or None
 
 
 class Execution:
@@ -147,11 +176,18 @@ class Execution:
                 row.device, row.device_build = info.model, info.build
                 s.add(row)
                 s.commit()
-            built = run.build or run.kind == "verify"
-            if built:
-                self._build(config, clean=run.kind == "verify")
             user = device.current_user()
-            self._install(config, device, built)
+            # A clean build must not remove the APK that another device is installing.
+            lock = _repo_locks.setdefault(str(config.root), threading.Lock())
+            while not lock.acquire(timeout=0.5):
+                self.tick()
+            try:
+                built = run.build or run.kind == "verify"
+                if built:
+                    self._build_once(run, config)
+                self._install(config, device, built)
+            finally:
+                lock.release()
 
         for rs_id in ids:
             self.tick()
@@ -180,6 +216,22 @@ class Execution:
             for x in errors[:20]:
                 self.say(x, "error")
             raise UserError("Build không thành công. Xem log của run.")
+
+    def _build_once(self, run: Run, config: RepoConfig) -> None:
+        key = (str(self.store.engine.url), run.batch)
+        if key in _builds:
+            if why := _builds[key]:
+                raise UserError(why)
+            return
+        why = None
+        try:
+            self._build(config, clean=run.kind == "verify")
+        except UserError as e:
+            why = str(e)
+            raise
+        finally:
+            if run.batch:
+                _builds[key] = why
 
     def _build(self, config: RepoConfig, clean: bool) -> None:
         m = config.module

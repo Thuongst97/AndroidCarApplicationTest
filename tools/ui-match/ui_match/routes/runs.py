@@ -49,14 +49,32 @@ async def start(request: Request, project_id: int, s: S, store: St):
     serials = form.getlist("serial") if source == "compose" else [None]
     if not serials:
         raise UserError("Chưa chọn device để chạy Compose test.")
-    ids = []
-    for serial in serials:
-        run = runner.create_run(s, project, screens, kind=kind, source=source, serial=serial and str(serial), build=bool(form.get("build")))
+    runs = runner.create_batch(s, project, screens, [x and str(x) for x in dict.fromkeys(serials)], kind=kind, source=source, build=bool(form.get("build")))
+    s.commit()
+    for run in runs:
         request.app.state.jobs.start(run.id, run.serial)
-        ids.append(run.id)
     if wants_json(request):
-        return {"run_ids": ids}
-    return go(f"/runs/{ids[0]}" if len(ids) == 1 else f"/projects/{project.id}/reports")
+        return {"run_ids": [r.id for r in runs]}
+    return go(f"/runs/{runs[0].id}" if len(runs) == 1 else f"/batches/{runs[0].id}")
+
+
+@router.get("/batches/{batch}")
+def batch_page(request: Request, batch: int, s: S):
+    """The same screens on several devices, side by side."""
+    runs = s.exec(select(Run).where(Run.batch == batch).order_by(Run.id)).all()
+    if not runs:
+        raise HTTPException(404, t("Không tìm thấy."))
+    table: dict[str, list] = {}
+    for i, run in enumerate(runs):
+        for r in report.run_screens(s, run.id):
+            cells = table.setdefault(r.name, [None] * len(runs))
+            cells[i] = {"result": r.status, "error": r.error, "href": f"/runs/{run.id}/screens/{r.id}" if r.status in ("PASS", "FAIL") else f"/runs/{run.id}",
+                        "score": views.score(r.kind, r.passed, r.total, report.not_checked_count(r)) if r.kind else None}
+    states = [r.status for r in runs]
+    return page(request, "batch.html", project=find(s, Project, runs[0].project_id), page="reports", batch=batch, table=table.items(),
+                result=runner.worst(states), active=not all(r.finished for r in runs),
+                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "build": r.device_build,
+                       "violations": r.violations} for r in runs])
 
 
 def rows_of(s, run: Run) -> list[dict]:

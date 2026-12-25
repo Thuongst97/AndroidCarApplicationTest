@@ -78,6 +78,8 @@ class Run(SQLModel, table=True):
     source: str = "existing"  # compose | existing
     build: bool = False
     fix_round: int = 0
+    # Runs started together on several devices share the id of the first one.
+    batch: int | None = Field(default=None, index=True)
     serial: str | None = None
     device: str | None = None
     device_build: str | None = None

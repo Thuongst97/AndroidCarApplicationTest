@@ -201,7 +201,6 @@
   "Dùng ảnh chụp gần nhất của mỗi screen, không cần device.": "Uses the latest capture of each screen. No device needed.",
   "Build lại APK trước khi chạy": "Rebuild the APK first",
   "Build sạch, kiểm tra file được sinh, chạy mọi screen và cả các test có sẵn. Cần bước này trước khi duyệt VERIFIED.": "Clean build, checks the generated files, runs every screen and the existing tests. Needed before a screen can be VERIFIED.",
-  "Chọn nhiều device thì mỗi device có một run riêng.": "Each selected device gets its own run.",
   "Đổi ngưỡng hoặc phần bù thì cần có người xác nhận lại ở trang Pipeline trước khi Verify.": "After changing a threshold or an inset, a person has to confirm it on the Pipeline page before Verify.",
   "Ngưỡng": "Thresholds",
   "Frame Figma": "Figma frame",
@@ -232,7 +231,12 @@
   "Mức Vừa": "Medium",
   "Mức Thấp": "Low",
   "Đã chấp nhận hoặc báo nhầm": "Accepted or false alarm",
-  "Chi tiết từng screen": "Details of each screen"
+  "Chi tiết từng screen": "Details of each screen",
+  "Chọn nhiều device thì chạy cùng lúc, chỉ build một lần, và có bảng so giữa các device.": "Several devices run at the same time after one build, with a table that compares them.",
+  "Nhiều device, run {{ batch }}": "Several devices, run {{ batch }}",
+  "So giữa các device": "Compare devices",
+  "so giữa các device": "compare devices",
+  "Cả run": "Whole run"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -251,7 +255,6 @@
   "verify cần repo có ui-match/screens.yaml.": "verify needs a repository with ui-match/screens.yaml.",
   "Kết quả: {}": "Result: {}",
   "tên project, mặc định lấy từ ui-match/screens.yaml của repo hiện tại": "project name, default from ui-match/screens.yaml of the current repository",
-  "serial của device, cần khi có nhiều device": "serial of the device, needed when there are several",
   "ghi report HTML và JSON vào thư mục này": "write the HTML and JSON report to this folder",
   "Không tìm thấy project “{}”.": "Project “{}” not found.",
   "Không thấy ui-match/screens.yaml. Chạy trong repo của app, hoặc thêm --project.": "No ui-match/screens.yaml found. Run this in the app's repository, or add --project.",
@@ -260,7 +263,6 @@
   "Không có thay đổi so với bản đã Verify.": "No changes since the verified version.",
   "Không thấy device {}. Đang có: {}.": "Device {} not found. Connected: {}.",
   "Không có device nào đang kết nối.": "No device is connected.",
-  "Có nhiều device, thêm --device: {}.": "Several devices are connected, add --device: {}.",
   "chỉ làm screen này": "only this screen",
   "chỉ làm screen này, dùng được nhiều lần": "only this screen, can be repeated",
   "in JSON ra stdout": "print JSON to stdout",
@@ -476,6 +478,9 @@
   "Tên screen chỉ gồm chữ không dấu, số, gạch ngang và gạch dưới.": "A screen name can only have letters without accents, digits, hyphens and underscores.",
   "Manual (dữ liệu mẫu)": "Manual (sample)",
   "Ảnh chụp là {}×{} px nhưng JSON ghi {}×{} px.": "The capture is {}×{} px but its JSON says {}×{} px.",
-  "{}: test bị dừng giữa chừng, chạy lại một lần. {}": "{}: the test was interrupted, running it once more. {}"
+  "{}: test bị dừng giữa chừng, chạy lại một lần. {}": "{}: the test was interrupted, running it once more. {}",
+  "serial của device, cần khi có nhiều device, dùng được nhiều lần": "serial of the device, needed when there are several, can be repeated",
+  "chạy cùng lúc trên mọi device đang kết nối": "run on every connected device at the same time",
+  "Có nhiều device, thêm --device hoặc --all-devices: {}.": "Several devices are connected, add --device or --all-devices: {}."
  }
 }

@@ -161,6 +161,31 @@ def test_repo_flow_and_verify_button(web, store, tmp_path):
     assert web.compare(p, kind="verify", source="compose", serial="fake")[1]["result"] == "PASS"
 
 
+def test_several_devices_are_compared_in_one_table(web, tmp_path):
+    p = web.project(repo_dir=str(make_repo(tmp_path / "repo")))
+    web.post(f"/projects/{p}/designs/figma-sync", data={"node": "1:1", "screen_1:1": "climate_default"})
+    r = web.post(f"/projects/{p}/runs", data={"source": "compose", "build": "1", "serial": ["A1", "B2"]})
+    ids = r.json()["run_ids"]
+    web.jobs.wait()
+    page = web.get(f"/batches/{ids[0]}").text
+    assert "A1" in page and "B2" in page and page.count("/screens/") == 2 and "hx-trigger" not in page
+    assert f"/batches/{ids[0]}" in web.get(f"/projects/{p}/reports").text
+    assert len(web.calls) == 1
+    assert web.get("/batches/999").status_code == 404
+
+
+def test_a_database_of_an_older_version_opens(tmp_path):
+    import sqlite3
+
+    from ui_match.store import Store
+    Store(tmp_path / "old")
+    with sqlite3.connect(tmp_path / "old/ui-match.db") as c:
+        c.execute("DROP INDEX ix_run_batch")
+        c.execute("ALTER TABLE run DROP COLUMN batch")
+    with Store(tmp_path / "old").session() as s:
+        assert s.get(Run, 1) is None
+
+
 def test_bad_settings_are_refused(web):
     p = web.project(name="climate")
     assert web.post(f"/projects/{p}/settings", data={"position_dp": "abc"}).status_code == 400

@@ -37,7 +37,7 @@ def script_file(lang: str):
 
 def run_row(s, run: Run) -> dict:
     rows = run_screens(s, run.id)
-    return {"id": run.id, "kind": run.kind, "status": run.status, "result": run.status, "device": run.device, "when": when(run.created),
+    return {"id": run.id, "kind": run.kind, "batch": run.batch, "status": run.status, "result": run.status, "device": run.device, "when": when(run.created),
             "active": run.status in ("QUEUED", "RUNNING"),
             "pass": sum(r.status == "PASS" for r in rows), "fail": sum(r.status == "FAIL" for r in rows),
             "error": sum(r.status == "ERROR" for r in rows)}
