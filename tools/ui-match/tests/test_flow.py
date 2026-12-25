@@ -216,6 +216,17 @@ def test_a_broken_test_is_an_error(flow):
     assert run.status == "ERROR" and "IllegalStateException" in rs.error
 
 
+def test_an_interrupted_test_runs_once_more(flow):
+    from ui_match.services.device import TestRun
+    flow.ready()
+    real, left = flow.device.instrument, [TestRun({}, "Input dispatching timed out")]
+    flow.device.instrument = lambda *a, **k: left.pop() if left else real(*a, **k)
+    assert flow.run().status == "PASS"
+    flow.device.instrument = lambda *a, **k: TestRun({}, "Process crashed.")
+    run = flow.run()
+    assert run.status == "ERROR" and "Process crashed." in flow.result(run)[0].error
+
+
 def test_an_apk_older_than_the_code_is_an_error(flow):
     import os
     apk = flow.root / "app/build/outputs/apk/debug/app.apk"

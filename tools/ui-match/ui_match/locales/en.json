@@ -467,6 +467,7 @@
   "Không có screen “{}” trong project này.": "There is no screen “{}” in this project.",
   "Tên screen chỉ gồm chữ không dấu, số, gạch ngang và gạch dưới.": "A screen name can only have letters without accents, digits, hyphens and underscores.",
   "Manual (dữ liệu mẫu)": "Manual (sample)",
-  "Ảnh chụp là {}×{} px nhưng JSON ghi {}×{} px.": "The capture is {}×{} px but its JSON says {}×{} px."
+  "Ảnh chụp là {}×{} px nhưng JSON ghi {}×{} px.": "The capture is {}×{} px but its JSON says {}×{} px.",
+  "{}: test bị dừng giữa chừng, chạy lại một lần. {}": "{}: the test was interrupted, running it once more. {}"
  }
 }

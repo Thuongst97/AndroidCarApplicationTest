@@ -241,6 +241,9 @@ class Execution:
         s.commit()  # do not hold the database while the test runs
         device.clear_capture(config.package, user, screen.name)
         result: TestRun = device.instrument(f"{config.package}.test", user, **{"class": test})
+        if result.crash:  # a slow device can kill the app while it starts; a real crash happens again
+            self.say(f"{screen.name}: test bị dừng giữa chừng, chạy lại một lần. {result.crash[:200]}", "error")
+            result = device.instrument(f"{config.package}.test", user, **{"class": test})
         if result.problems:
             raise DeviceError(f"Test không chạy được. {result.problems[0]}")
         if result.crash or result.results.get(test, ("",))[0] != "PASS":
