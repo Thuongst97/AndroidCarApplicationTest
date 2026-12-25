@@ -1,0 +1,167 @@
+"""The steps shared by the CLI and the web app: open a repository, sync, gen, confirm."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image
+from sqlmodel import Session
+
+from ..models import Design, Project, Screen
+from ..store import Store, UserError, add_design, create_project, latest_design, parse_spec, project_by_name, read_json, \
+    screen_named, screens_of, spec_hash, text_of
+from . import approvals, codegen, figma
+from .repo import RepoConfig, load_config, write_if_changed
+
+
+def config_of(project: Project) -> RepoConfig | None:
+    return load_config(Path(project.repo_dir)) if project.repo_dir else None
+
+
+def open_repo(store: Store, s: Session, root: Path) -> Project:
+    """Creates or refreshes the project declared in ui-match/screens.yaml."""
+    config = load_config(root)
+    project = project_by_name(s, config.project)
+    if project and project.repo_dir and Path(project.repo_dir) != config.root:
+        raise UserError(f"Project “{config.project}” đang gắn với repo khác: {project.repo_dir}. "
+                        "Dùng --data để có database riêng cho repo này.")
+    first_time = project is None or project.repo_dir is None
+    project = project or create_project(s, config.project)
+    project.repo_dir, project.package, project.figma_file = str(config.root), config.package, config.figma_file
+    for x in config.screens:
+        screen_named(s, project.id, x.id, create=True).figma_node = x.figma_node
+    s.flush()
+    if first_time:
+        project.frame_unit = config.frame_unit
+        approvals.approve_settings(project, "mặc định")
+        import_repo(store, s, project)
+    s.add(project)
+    return project
+
+
+def import_repo(store: Store, s: Session, project: Project) -> None:
+    """Takes what is committed in ui-match/ as the truth: on a new machine, or after a git pull."""
+    config = config_of(project)
+    screens = screens_of(s, project.id)
+    if config.approvals_path.is_file():
+        approvals.load(project, screens, read_json(config.approvals_path))
+    for x in screens:
+        if not config.screen(x.name):
+            continue
+        spec = codegen.read_spec(config, x.name)
+        png = config.spec_path(x.name, "png")
+        last = latest_design(s, x.id)
+        if spec and png.is_file() and (not last or last.spec_hash != spec_hash(spec)):
+            add_design(store, s, x, png.read_bytes(), parse_spec(text_of(spec)), "figma")
+    project.lock_hash = config.lock_hash()
+
+
+def save_approvals(s: Session, project: Project) -> None:
+    config = config_of(project)
+    if config:
+        s.flush()
+        write_if_changed(config.approvals_path, text_of(approvals.export(project, screens_of(s, project.id))))
+
+
+def capture_scale(store: Store, s: Session, project: Project) -> float:
+    """Export images at the pixel size of the device, so that both images have the same detail."""
+    from ..store import latest_capture
+    captures = [c for x in screens_of(s, project.id) if (c := latest_capture(s, x.id))]
+    if project.frame_unit == "px":
+        return 1.0
+    return max((c.density_dpi for c in captures), default=160) / 160
+
+
+def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, chosen: dict[str, str],
+         file_key: str | None = None) -> list[Design]:
+    """`chosen`: screen name -> Figma node id. Downloads everything first: all frames, or nothing."""
+    key = file_key or project.figma_file
+    if not key:
+        raise UserError("Project chưa có link file Figma.")
+    if not chosen:
+        raise UserError("Chưa chọn frame nào.")
+    nodes = list(dict.fromkeys(chosen.values()))
+    frames = client.nodes(key, nodes)
+    images = client.images(key, nodes, capture_scale(store, s, project))
+    specs = {name: figma.to_spec(frames[node], name, key, project.frame_unit, project.density_dpi) for name, node in chosen.items()}
+    config = config_of(project)
+    designs = []
+    for name, node in chosen.items():
+        screen = screen_named(s, project.id, name, create=True)
+        screen.figma_node = node
+        spec = specs[name]
+        designs.append(add_design(store, s, screen, images[node], spec, "figma"))
+        if config and config.screen(name):
+            old = codegen.read_spec(config, name)
+            if not old or spec_hash(old) != spec_hash(spec):  # keeps Git quiet when nothing changed
+                write_if_changed(config.spec_path(name), text_of(spec))
+                config.spec_path(name, "png").write_bytes(images[node])
+    project.figma_file = key
+    s.add(project)
+    return designs
+
+
+def gen(s: Session, project: Project) -> list[str]:
+    config = config_of(project)
+    if not config:
+        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+    # Writing a new lock on top of an edited one would make the edit look legitimate.
+    if project.lock_hash != config.lock_hash():
+        raise UserError("ui-match.lock.json đã bị sửa ngoài UI Match. Khôi phục file từ Git, "
+                        "hoặc bấm “Nạp lại từ repo” trong Cài đặt nếu thay đổi này đến từ đồng nghiệp.")
+    _, changed = codegen.gen(config)
+    project.lock_hash = config.lock_hash()
+    s.add(project)
+    save_approvals(s, project)
+    return changed
+
+
+def confirm_mapping(s: Session, project: Project, screen: Screen, by: str, pairs: list[dict], masks: list[dict]) -> None:
+    """A person checked the pairs. `pairs`: design_id, node_id, capture_id, required, ignored, dynamic."""
+    by = by.strip()
+    if not by:
+        raise UserError("Nhập tên người xác nhận.")
+    screen.mapping = {p["design_id"]: {k: p[k] for k in ("capture_id", "required", "ignored", "dynamic")} for p in pairs}
+    screen.masks = masks
+    approvals.approve_screen(project, screen, by)
+    config = config_of(project)
+    if config and config.screen(screen.name) and (spec := codegen.read_spec(config, screen.name)):
+        gen(s, project)
+        lock = config.read_lock()
+        entry = lock["screens"][screen.name]
+        for node in codegen.removed_nodes(lock, screen.name, spec):
+            del entry["elements"][node]
+        required = {p["design_id"]: p["required"] and not p["ignored"] for p in pairs}
+        for e in entry["elements"].values():
+            e["confirmed"] = True
+            e["required"] = required.get(e["tag"], e["required"])
+        project.lock_hash = config.write_lock(lock)
+        s.add(project)
+        gen(s, project)  # drops the constants of deleted layers
+    s.add(screen)
+    s.add(project)
+    save_approvals(s, project)
+
+
+def screen_design(store: Store, project: Project, design: Design) -> dict | None:
+    """The spec of a design, with the tags of the lock file as element ids."""
+    if not design.has_spec:
+        return None
+    spec = read_json(store.design_file(design.id, "json"))
+    config = config_of(project)
+    return codegen.with_tags(spec, config.read_lock()) if config else spec
+
+
+def flags_of(screen: Screen, spec: dict, lock_elements: dict | None = None) -> dict[str, dict]:
+    """Tagged layers are required until a person says otherwise."""
+    required = {e["tag"]: e["required"] for e in (lock_elements or {}).values()}
+    flags = {}
+    for e in spec["elements"]:
+        saved = screen.mapping.get(e["id"], {})
+        flags[e["id"]] = {"required": saved.get("required", required.get(e["id"], codegen.is_tag(e["id"]))),
+                          "ignored": saved.get("ignored", False), "dynamic": saved.get("dynamic", False)}
+    return flags
+
+
+def image_size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as im:
+        return im.size

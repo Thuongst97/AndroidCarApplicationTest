@@ -1,0 +1,17 @@
+{% import "_macros.html" as m %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI Match · {{ project.title }} · run {{ run.id }}</title>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<main class="main" style="margin:0 auto;max-width:1384px">
+<div class="head"><div><h1>{{ project.title }}</h1><p>Report UI Match, run {{ run.id }}</p></div>{{ m.verdict(run.status, big=true) }}</div>
+{% include "_report_body.html" %}
+{% for s in screens %}<hr style="border:0;border-top:1px solid var(--line-strong);margin:48px 0">{% with findings = s.findings, not_checked = s.not_checked %}{% include "_screen_body.html" %}{% endwith %}{% endfor %}
+</main>
+<script>{{ js|safe }}</script>
+</body>
+</html>

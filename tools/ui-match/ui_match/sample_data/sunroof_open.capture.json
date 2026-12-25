@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "screen_id": "sunroof_open",
+  "source": "compose_test",
+  "app": {
+    "package": "com.aurelia.manual",
+    "version": "0.1"
+  },
+  "display": {
+    "width_px": 800,
+    "height_px": 480,
+    "density_dpi": 160
+  },
+  "elements": [
+    {
+      "id": "rail",
+      "text": "M",
+      "bounds_dp": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 480
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_home",
+      "text": "Home",
+      "bounds_dp": {
+        "x": 10,
+        "y": 69,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_search",
+      "text": "Search",
+      "bounds_dp": {
+        "x": 10,
+        "y": 165,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "rail_saved",
+      "text": "Saved",
+      "bounds_dp": {
+        "x": 10,
+        "y": 261,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_sunroof",
+      "text": null,
+      "bounds_dp": {
+        "x": 96,
+        "y": 0,
+        "w": 704,
+        "h": 480
+      },
+      "text_style": null
+    },
+    {
+      "id": "back",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 14,
+        "w": 64,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "sim_sunroof\/text_1",
+      "text": "Panoramic sunroof",
+      "bounds_dp": {
+        "x": 200,
+        "y": 22,
+        "w": 240,
+        "h": 33
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "sim_sunroof\/text_2",
+      "text": "Simulator · practise before you drive",
+      "bounds_dp": {
+        "x": 200,
+        "y": 55,
+        "w": 222,
+        "h": 16
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_goal",
+      "text": "Goal: open the sunroof fully",
+      "bounds_dp": {
+        "x": 120,
+        "y": 86,
+        "w": 224,
+        "h": 34
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "sunroof_status",
+      "text": "Sunroof open · 100%",
+      "bounds_dp": {
+        "x": 120,
+        "y": 441,
+        "w": 204,
+        "h": 25
+      },
+      "text_style": {
+        "font_size_sp": 22,
+        "font_weight": 500,
+        "color": "#6FBF8E"
+      }
+    },
+    {
+      "id": "sunroof_pad",
+      "text": "Swipe up to close",
+      "bounds_dp": {
+        "x": 456,
+        "y": 130,
+        "w": 320,
+        "h": 336
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_success",
+      "text": null,
+      "bounds_dp": {
+        "x": 472,
+        "y": 244,
+        "w": 288,
+        "h": 109
+      },
+      "text_style": null
+    },
+    {
+      "id": "sim_success\/text_1",
+      "text": "Goal reached",
+      "bounds_dp": {
+        "x": 534,
+        "y": 260,
+        "w": 131,
+        "h": 25
+      },
+      "text_style": {
+        "font_size_sp": 22,
+        "font_weight": 500,
+        "color": "#6FBF8E"
+      }
+    },
+    {
+      "id": "sim_success\/text_2",
+      "text": "You opened the sunroof fully. In the car, the same swipe works on the roof console.",
+      "bounds_dp": {
+        "x": 534,
+        "y": 285,
+        "w": 210,
+        "h": 52
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#F2EFEA"
+      }
+    }
+  ]
+}

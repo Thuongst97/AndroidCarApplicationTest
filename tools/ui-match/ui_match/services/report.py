@@ -1,0 +1,158 @@
+"""Report data for the web pages, the self-contained HTML file and the JSON for CI and the skill."""
+from __future__ import annotations
+
+import base64
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+
+from sqlmodel import Session, select
+
+from .. import views
+from ..i18n import environment, language, script
+from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
+from ..store import Store
+from . import runner
+from .compare_spec import CHECK_TEXT
+
+HERE = Path(__file__).resolve().parent.parent
+BASE_URL = os.environ.get("UI_MATCH_URL", "http://127.0.0.1:8000")
+SOURCE_TEXT = {"compose": "Lấy UI từ Compose test", "existing": "Dùng ảnh đã chụp"}
+
+
+def when(at: datetime | None) -> str:
+    """Stored in UTC, shown in the time zone of this PC."""
+    if at is None:
+        return ""
+    from datetime import timezone
+    return at.replace(tzinfo=timezone.utc).astimezone().strftime("%d/%m/%Y %H:%M")
+
+
+def not_checked_count(rs: RunScreen) -> int:
+    """`all` stands for one element that has no counterpart; masked cells carry their number."""
+    return sum(u.get("cells", 1) for u in rs.not_checked)
+
+
+def sorted_findings(s: Session, rs: RunScreen) -> list[Finding]:
+    def size(f: Finding) -> float:
+        if f.check == "region":
+            return f.weight
+        return abs(f.actual - f.expected) if isinstance(f.actual, (int, float)) and isinstance(f.expected, (int, float)) else 0
+    return sorted(runner.findings_of(s, rs.id), key=lambda f: (f.status in runner.SETTLED, views.SEVERITY_ORDER[f.severity], -size(f)))
+
+
+def finding_views(findings: list[Finding], rs: RunScreen) -> list[dict]:
+    seen, result = set(), []
+    for n, f in enumerate(findings, 1):
+        v = views.finding({**f.model_dump(), "reviewed_at": when(f.reviewed_at)}, n, rs.width, rs.height)
+        v["same_place"] = f.element_id in seen
+        seen.add(f.element_id)
+        result.append(v)
+    return result
+
+
+def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) -> dict:
+    findings = sorted_findings(s, rs)
+    design = s.get(Design, rs.design_id) if rs.design_id else None
+    capture = s.get(Capture, rs.capture_id) if rs.capture_id else None
+    screen = s.get(Screen, rs.screen_id)
+    has_images = rs.status in ("PASS", "FAIL")
+    open_findings = [f for f in findings if f.status not in runner.SETTLED]
+    project = s.get(Project, run.project_id)
+    needs_verify_run = bool(project.repo_dir) and run.kind != "verify"
+    verified = screen.verified if screen.verified.get("run_id") == run.id else None
+    hint = None
+    if rs.status == "FAIL":
+        hint = "Chưa Verify được: còn lỗi mức Cao chưa duyệt hoặc điểm dưới ngưỡng."
+    elif needs_verify_run:
+        hint = "Muốn Verify thì chạy ui-match verify trước."
+    elif run.status != "PASS":
+        hint = "Chưa Verify được vì run này chưa đạt."
+    elif design and not design.has_spec:
+        hint = "Chỉ Verify được screen có spec Figma."
+    return {
+        "id": rs.id, "screen_id": rs.name, "result": rs.status, "error": rs.error, "pass_percent": views.number(rs.pass_percent),
+        "score": views.score(rs.kind, rs.passed, rs.total, not_checked_count(rs)) if rs.kind else None,
+        "reviewed_score": views.score(rs.kind, runner.adjusted(rs, findings), rs.total, 0) if rs.kind else None,
+        **{f"{k}_url": image_url(rs, k) if has_images else None for k in ("design", "device", "diff")},
+        "design_label": f"Version {design.version}" if design else "",
+        "device_label": f"{capture.device or 'Device'}, {when(capture.created)}" if capture else "",
+        **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
+        "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
+        "findings": finding_views(findings, rs),
+        "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
+        "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
+        "href": f"/runs/{run.id}/screens/{rs.id}",
+    }
+
+
+def run_screens(s: Session, run_id: int) -> list[RunScreen]:
+    return list(s.exec(select(RunScreen).where(RunScreen.run_id == run_id).order_by(RunScreen.id)))
+
+
+def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
+    rows = run_screens(s, run.id)
+    screens = [screen_view(store, s, run, rs, image_url) for rs in rows]
+    order = {"FAIL": 0, "ERROR": 1, "CANCELLED": 2, "PASS": 3}
+    previous, changes = None, {"new": [], "remaining": [], "fixed": []}
+    for rs in rows:
+        if rs.status not in ("PASS", "FAIL"):
+            continue
+        old = runner.previous_screen(s, run, rs)
+        if not old:
+            continue
+        previous = max(previous or 0, old.run_id)
+        current = [f for f in runner.findings_of(s, rs.id)]
+        for f in current:
+            if f.status not in runner.SETTLED:
+                changes["new" if f.is_new else "remaining"].append(f)
+        changes["fixed"] += [f for f in runner.findings_of(s, old.id)
+                             if f.status not in runner.SETTLED and not any(runner.same_finding(f, g) for g in current)]
+    capture = next((c for rs in rows if rs.capture_id and (c := s.get(Capture, rs.capture_id))), None)
+    versions = sorted({s.get(Design, rs.design_id).version for rs in rows if rs.design_id})
+    seconds = round((run.finished - run.created).total_seconds()) if run.finished else None
+    facts = [("App", capture and capture.app), ("Device", run.device or (capture and capture.device)),
+             ("Build", run.device_build or (capture and capture.build)),
+             ("Màn hình", capture and f"{capture.width_px} × {capture.height_px} px, {capture.density_dpi} dpi"),
+             ("Version thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
+             ("Thời gian chạy", None if seconds is None else f"{seconds} giây" if seconds < 120 else f"{round(seconds / 60)} phút")]
+    return {
+        "run": {"id": run.id, "status": run.status, "kind": run.kind},
+        "screens": sorted(screens, key=lambda x: order.get(x["result"], 2)),
+        "counts": {k: sum(rs.status == k for rs in rows) for k in ("PASS", "FAIL", "ERROR")},
+        "previous": previous, "integrity": run.violations,
+        "changes": {k: [{"screen_id": f.screen, "element_id": f.element_id, "check_text": CHECK_TEXT[f.check]} for f in v]
+                    for k, v in changes.items()},
+        "facts": [(k, v) for k, v in facts if v],
+    }
+
+
+def run_json(s: Session, run: Run, base_url: str = BASE_URL) -> dict:
+    """Plan section 9: read by the skill and by CI."""
+    keys = ("element_id", "check", "severity", "expected", "actual", "unit", "status")
+    return {
+        "schema_version": 1, "run_id": str(run.id), "result": run.status, "report_url": f"{base_url}/runs/{run.id}/report",
+        "screens": [{
+            "screen_id": rs.name, "result": rs.status,
+            "checks": {"passed": rs.passed, "total": rs.total, "not_checked": not_checked_count(rs)},
+            "findings": [{"screen_id": rs.name, **{k: getattr(f, k) for k in keys}} for f in sorted_findings(s, rs)],
+        } for rs in run_screens(s, run.id)],
+    }
+
+
+def _data_url(path: Path, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+
+def standalone_html(store: Store, s: Session, run: Run) -> str:
+    """One file with the images, styles and fonts inside: opens anywhere, without UI Match."""
+    static = HERE / "static"
+    fonts = re.sub(r"url\((fonts/[^)]+)\)", lambda m: f"url({_data_url(static / m[1], 'font/woff2')})", (static / "fonts.css").read_text())
+    project = s.get(Project, run.project_id)
+    data = run_view(store, s, run, lambda rs, what: _data_url(store.run_file(run.id, rs.id, what), "image/png"))
+    for x in data["screens"]:
+        x["href"] = f"#screen-{x['screen_id']}"
+    return environment(language()).get_template("export.html").render(**data, project={"title": project.title}, standalone=True,
+                                                  css=fonts + (static / "app.css").read_text(encoding="utf-8"),
+                                                  js=script(language()))

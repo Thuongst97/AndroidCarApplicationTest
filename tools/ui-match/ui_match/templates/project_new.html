@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Tạo project{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Tạo project</h1><p>Mỗi app cần kiểm tra là một project.</p></div></div>
+<div class="stack">
+<form class="panel stack" style="gap:16px" method="post" action="/projects"><h2 style="margin:0">So nhanh bằng ảnh hoặc chụp qua ADB</h2>
+<div class="form"><label class="field">Tên project<input type="text" name="name" required pattern="[a-z0-9][a-z0-9_\-]*" placeholder="climate"><span class="hint">Chữ thường không dấu, số, gạch dưới</span></label>
+<label class="field">Tên hiển thị<input type="text" name="title" placeholder="Climate"></label></div><div><button class="primary">Tạo project</button></div></form>
+<form class="panel stack" style="gap:16px" method="post" action="/projects"><h2 style="margin:0">Mở repo có Compose test</h2>
+<label class="field">Thư mục repo<input type="text" name="repo_dir" required placeholder="/home/me/climate hoặc C:\work\climate" style="max-width:560px"><span class="hint">Trong thư mục này phải có file ui-match/screens.yaml. README có mẫu.</span></label>
+<div><button class="primary">Mở repo</button></div></form>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% if shot %}
+<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 class="mono">{{ shot.screen_id }}</h2><span class="small muted">{{ shot.when }}, {{ shot.elements }} thành phần, nguồn {{ shot.source|t }}</span></div>
+<div class="mat"><img src="{{ shot.image_url }}" alt="Ảnh chụp {{ shot.screen_id }}" style="margin:0 auto;max-height:60vh"></div>
+{% if shot.warning %}<p class="notice warn" style="margin-top:12px">{{ shot.warning|t }}</p>{% endif %}
+<div class="row" style="margin-top:14px"><a class="button primary" href="/projects/{{ project.id }}/mapping?screen={{ shot.screen_id }}">Dùng ảnh này, sang bước ghép</a><span class="hint">Chưa đúng màn hình thì mở lại trên device và bấm Chụp.</span></div></div>
+{% elif shot_error %}<div class="notice bad" role="alert"><p><b>Không chụp được.</b></p><p>{{ shot_error|t }}</p></div>
+{% else %}<p class="muted">Chưa có ảnh chụp nào cho screen này.</p>{% endif %}

@@ -1,25 +1,31 @@
 ---
 name: figma-to-compose
-description: Build an Android Compose feature test-first from a Figma design. Use when asked to implement a Figma screen or app, or to "run the agent" on a design.
+description: Build an Android Compose feature test-first from a Figma design. Use when asked to implement a Figma screen or app, to "run the agent" on a design, or to check an implemented screen against Figma with UI Match.
 ---
 
 # Figma → Compose, test-first
 
 Turns a Figma design into a working Compose feature in this repo. Tests are written first and
 fail; a human reviews and locks them; then the app is implemented until every test passes in the
-Robot Framework engine and the screens match Figma. **Done = all tests green + UI diff under the
-threshold + the owner's final review.**
+Robot Framework engine and the screens match Figma. **Done = all tests green + `ui-match verify` PASS
++ the owner's final review.**
 
 Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
 
+## UI Match is the only source of design data and scores
+`tools/ui-match` reads Figma, generates tags and capture tests, compares and reports. Read
+`tools/ui-match/SKILL_GUIDE.md` and follow its loop (`sync`, `gen`, `status`, `run`, `verify`). Do not
+read frames through the Figma MCP, write tag files by hand, or score with `scripts/ui-diff.py`. The
+phases below are for behaviour (taps, navigation, state). A screen that is already implemented only
+needs `ui-match run`: a report, no code changes.
+
 ## Inputs
-- Figma file URL (and frame node ids if known). Figma MCP calls may be rationed (Starter plan:
-  ~20/month). Batch reads: one `get_metadata` for the page, one `get_design_context` per screen
-  at most, and reuse what the spec already records.
+- Figma file URL and frame node ids, declared in `ui-match/screens.yaml`. Figma MCP only for what
+  UI Match does not read: prototype links and variables. Calls are rationed (Starter plan: ~20/month).
 - The test standard: `doc/COMPOSE_TEST_STANDARD.md` and the generic `testing/` package.
 
 ## Phase 1: Plan (no code)
-1. Read the Figma page: screens, components, variables (tokens), prototype links.
+1. `ui-match sync` + `ui-match gen`. Read `ui-match/specs/*.json` and the PNGs next to them.
 2. Write or update `doc/<app>/UX_SPEC.md`: tokens, navigation graph, each screen's content and
    states, gesture table, **§6 test-tag contract** (one tag per interactive element, the same names
    as the Figma layers) and **§7 numbered acceptance checks**.
@@ -27,7 +33,7 @@ Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
 
 ## Phase 2: Contract and stubs
 1. Module setup (Gradle, manifest, theme from tokens, sample data).
-2. `ui/TestTags.kt` = §6 exactly.
+2. Tags: use the generated `<Screen>Tags.kt`. Only tags that are not in Figma go in `ui/TestTags.kt`.
 3. Screen composables with their **final signatures** (state in, callbacks out) and stub bodies that
    render only the root tag. Every test must compile against these.
 
@@ -53,7 +59,7 @@ Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
   If a test looks wrong, stop and ask; the owner changes it and re-locks.
 
 ## Phase 4: Implement (green)
-1. Replace stub bodies screen by screen, using Figma `get_design_context` for layout and the
+1. Replace stub bodies screen by screen, using the spec of `ui-match` for layout and the
    theme tokens for colours/type. Keep signatures.
 2. Fast loop: run one class with `am instrument -e class <pkg>.<Class>`; re-run only failures.
 3. Before calling it green: `python scripts/test-lock.py check --module <module>` must print OK.
@@ -61,17 +67,11 @@ Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
    `results/log.html`, `report.html` (videos, screenshots, flaky tags).
 
 ## Phase 5: Verify UI against Figma
-1. Export the Figma frames once to `doc/<app>/figma/<nn-name>.png` (same size as the device,
-   e.g. 800×480 at 1x).
-2. Capture the same screens in the same state. Use the tests' own evidence screenshots
-   (`-e evidenceScreenshots true`, pulled from `/sdcard/Android/data/<app>/files/test-screenshots/evidence/`):
-   they are drawn by Compose, so they work on a headless emulator where `adb screencap` returns black.
-   A whole-app test (e.g. `NavigationTest`) gives the screen with the rail, matching the Figma frame.
-3. `python scripts/ui-diff.py --actual <shots> --reference doc/<app>/figma --out ui-diff --threshold 8`
-4. Fix layout differences above the threshold; attach `ui-diff/report.md` and the diff images.
+Follow the fix loop in `tools/ui-match/SKILL_GUIDE.md`: at most 3 rounds per screen, then
+`ui-match verify`. The person confirms the mapping, reviews findings and presses Verify in the web app.
 
 ## Phase 6: Hand-off
-PR with: test list, Robot report, lock check output, UI diff report. The owner does the final
+PR with: test list, Robot report, lock check output, UI Match report. The owner does the final
 review; the feature is done when they approve.
 
 ## Emulator notes (cloud container)

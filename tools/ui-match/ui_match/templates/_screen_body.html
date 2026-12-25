@@ -1,0 +1,42 @@
+{% import "_macros.html" as m with context %}
+<section class="stack" id="screen-{{ s.screen_id }}">
+<div class="head" style="margin:0">
+  <div class="summary">
+    <div><h1 class="mono" style="margin-bottom:10px">{{ s.screen_id }}</h1>{{ m.verdict(s.result, big=true) }}</div>
+    {% if s.score %}
+    <div class="score"><span class="small muted">{{ m.score_kind(s.score.kind) }}, điểm gốc</span><span class="num"><strong>{{ s.score.percent }}%</strong> <span class="of">({{ s.score.passed }}/{{ s.score.total }})</span></span><span class="small muted">{{ s.score.not_checked }} {{ "ô nằm trong vùng che" if s.score.kind == "image" else "tiêu chí không kiểm tra được" }}</span></div>
+    {% if s.reviewed_score.passed != s.score.passed %}<div class="score"><span class="small muted">Sau khi duyệt</span><span class="num"><strong>{{ s.reviewed_score.percent }}%</strong> <span class="of">({{ s.reviewed_score.passed }}/{{ s.reviewed_score.total }})</span></span><span class="small muted">Ngưỡng đạt {{ s.pass_percent }}%</span></div>{% endif %}
+    {% endif %}
+  </div>
+  {% if not standalone %}<div style="text-align:right">
+    {% if s.verified %}<p class="notice good small">Đã Verify bởi {{ s.verified.by }}, {{ s.verified.at }}</p>
+    {% elif s.can_verify %}<form class="row" method="post" action="/screen-runs/{{ s.id }}/verify"><input type="text" name="by" required placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer"><button class="primary">Verify screen này</button></form>
+    {% elif s.verify_hint %}<p class="small muted" style="max-width:34ch">{{ s.verify_hint|t }}</p>{% endif %}
+  </div>{% endif %}
+</div>
+{% if s.error %}<div class="notice bad"><p><b>Không so được screen này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
+{% if s.design_url and s.device_url %}
+<div class="viewer" data-viewer data-mode="side">
+  <div class="toolbar">
+    <div class="segments" role="group" aria-label="Cách xem"><button type="button" data-set-mode="side" aria-pressed="true">Cạnh nhau</button><button type="button" data-set-mode="overlay" aria-pressed="false">Chồng lớp</button><button type="button" data-set-mode="diff" aria-pressed="false">Vùng khác nhau</button></div>
+    <label class="slider only-overlay">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label>
+    <button type="button" data-reset hidden>Xem toàn màn hình</button>
+  </div>
+  <div class="panes">
+    <figure class="only-side"><figcaption><b>Figma</b><span>{{ s.design_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt="Thiết kế Figma"><div class="over">{% for f in findings if f.design_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ 'edge' if f.design_box.x < 2 }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
+    <figure class="only-side"><figcaption><b>Device</b><span>{{ s.device_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.device_url }}" alt="UI trên device"><div class="over">{% for f in findings if f.device_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ 'edge' if f.device_box.x < 2 }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
+    <figure class="only-overlay"><figcaption><b>Chồng lớp</b></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt=""><img class="over" data-top src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"></div></div></figure>
+    <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>
+  </div>
+</div>
+{% endif %}
+{% if findings %}
+<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>{{ findings|length }} khác biệt</h2>
+{% if not standalone %}<label class="check small">Người duyệt <input type="text" data-reviewer data-remember="reviewer" style="width:180px"></label>{% endif %}</div>
+<div class="panel flush">{% for f in findings %}{% include "_finding.html" %}{% endfor %}</div></section>
+{% elif not s.error %}<div class="notice good">Không có khác biệt nào vượt ngưỡng.</div>{% endif %}
+{% if not_checked %}
+<details class="panel"><summary><b>{{ not_checked|length }} mục không kiểm tra được</b>, không tính là đạt</summary>
+<table style="margin-top:12px"><thead><tr><th>Thành phần</th><th>Tiêu chí</th><th>Lý do</th></tr></thead><tbody>{% for u in not_checked %}<tr><td class="mono">{{ u.element_id|t }}</td><td>{{ u.check_text|t }}</td><td class="small">{{ u.reason|t }}</td></tr>{% endfor %}</tbody></table></details>
+{% endif %}
+</section>

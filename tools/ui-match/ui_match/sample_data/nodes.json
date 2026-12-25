@@ -1,0 +1,3487 @@
+{
+ "name": "Manual",
+ "version": "2026-12-12",
+ "nodes": {
+  "4:146": {
+   "document": {
+    "id": "4:146",
+    "name": "01 Home",
+    "type": "FRAME",
+    "absoluteBoundingBox": {
+     "x": -120,
+     "y": 240,
+     "width": 800,
+     "height": 480
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "blendMode": "NORMAL",
+      "color": {
+       "r": 0.054901960784313725,
+       "g": 0.058823529411764705,
+       "b": 0.07058823529411765,
+       "a": 1
+      }
+     }
+    ],
+    "clipsContent": true,
+    "children": [
+     {
+      "id": "4:147",
+      "name": "rail",
+      "type": "INSTANCE",
+      "absoluteBoundingBox": {
+       "x": -120,
+       "y": 240,
+       "width": 96,
+       "height": 480
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "I4:147;4:95",
+        "name": "M",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": -85,
+         "y": 264,
+         "width": 26,
+         "height": 34
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "M",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 28,
+         "fontWeight": 600
+        }
+       },
+       {
+        "id": "I4:147;4:96",
+        "name": "rail_home",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": -112,
+         "y": 314,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:147;4:96;4:79",
+          "name": "Icon/home",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": -84,
+           "y": 331,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:147;4:96;2:35",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": -92,
+           "y": 359,
+           "width": 40,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.788235294117647,
+             "g": 0.5450980392156862,
+             "b": 0.35294117647058826,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Home",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I4:147;4:100",
+        "name": "rail_search",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": -112,
+         "y": 410,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:147;4:100;4:79",
+          "name": "Icon/search",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": -84,
+           "y": 427,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:147;4:100;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": -95.5,
+           "y": 455,
+           "width": 47,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Search",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I4:147;4:106",
+        "name": "rail_saved",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": -112,
+         "y": 506,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:147;4:106;4:79",
+          "name": "Icon/saved",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": -84,
+           "y": 523,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:147;4:106;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": -92.5,
+           "y": 551,
+           "width": 41,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Saved",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "4:162",
+      "name": "Header",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 0,
+       "y": 256,
+       "width": 656,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "4:163",
+        "name": "Titles",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 0,
+         "y": 259,
+         "width": 576,
+         "height": 58
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "4:164",
+          "name": "Manual",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 0,
+           "y": 259,
+           "width": 121,
+           "height": 40
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.9490196078431372,
+             "g": 0.9372549019607843,
+             "b": 0.9176470588235294,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Manual",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 34,
+           "fontWeight": 600
+          }
+         },
+         {
+          "id": "4:165",
+          "name": "Aurelia GT · Owner's guide",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 0,
+           "y": 299,
+           "width": 175,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Aurelia GT · Owner's guide",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "4:166",
+        "name": "theme_toggle",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 592,
+         "y": 256,
+         "width": 64,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "4:170",
+      "name": "featured_pager",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 0,
+       "y": 336,
+       "width": 656,
+       "height": 150
+      },
+      "fills": [],
+      "clipsContent": true,
+      "children": [
+       {
+        "id": "4:171",
+        "name": "featured_card_sunroof",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 0,
+         "y": 336,
+         "width": 656,
+         "height": 150
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:171;4:91",
+          "name": "Icon/sunroof",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 500,
+           "y": 351,
+           "width": 120,
+           "height": 120
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:171;2:66",
+          "name": "Text",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+           "x": 28,
+           "y": 354,
+           "width": 305,
+           "height": 110
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:171;2:67",
+            "name": "FEATURED",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 28,
+             "y": 354,
+             "width": 72,
+             "height": 18
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.788235294117647,
+               "g": 0.5450980392156862,
+               "b": 0.35294117647058826,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "FEATURED",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 14,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:171;2:68",
+            "name": "Panoramic sunroof",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 28,
+             "y": 376,
+             "width": 255,
+             "height": 34
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.9490196078431372,
+               "g": 0.9372549019607843,
+               "b": 0.9176470588235294,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "Panoramic sunroof",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 28,
+             "fontWeight": 600
+            }
+           },
+           {
+            "id": "I4:171;2:69",
+            "name": "Open, tilt and shade with one swipe",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 28,
+             "y": 414,
+             "width": 305,
+             "height": 26
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.8470588235294118,
+               "g": 0.8274509803921568,
+               "b": 0.796078431372549,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "Open, tilt and shade with one swipe",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 18,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:171;2:70",
+            "name": "CTA",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 28,
+             "y": 444,
+             "width": 113,
+             "height": 20
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:171;2:71",
+              "name": "Open guide",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 28,
+               "y": 444,
+               "width": 89,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.788235294117647,
+                 "g": 0.5450980392156862,
+                 "b": 0.35294117647058826,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Open guide",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "4:183",
+        "name": "featured_card_ambient",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 672,
+         "y": 336,
+         "width": 656,
+         "height": 150
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:183;4:91",
+          "name": "Icon/lighting",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 1172,
+           "y": 351,
+           "width": 120,
+           "height": 120
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:183;2:66",
+          "name": "Text",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+           "x": 700,
+           "y": 354,
+           "width": 310,
+           "height": 110
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:183;2:67",
+            "name": "FEATURED",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 700,
+             "y": 354,
+             "width": 72,
+             "height": 18
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.788235294117647,
+               "g": 0.5450980392156862,
+               "b": 0.35294117647058826,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "FEATURED",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 14,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:183;2:68",
+            "name": "Panoramic sunroof",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 700,
+             "y": 376,
+             "width": 182,
+             "height": 34
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.9490196078431372,
+               "g": 0.9372549019607843,
+               "b": 0.9176470588235294,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "Ambient light",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 28,
+             "fontWeight": 600
+            }
+           },
+           {
+            "id": "I4:183;2:69",
+            "name": "Open, tilt and shade with one swipe",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 700,
+             "y": 414,
+             "width": 310,
+             "height": 26
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.8470588235294118,
+               "g": 0.8274509803921568,
+               "b": 0.796078431372549,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "64 colours, set the mood in seconds",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 18,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:183;2:70",
+            "name": "CTA",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 700,
+             "y": 444,
+             "width": 113,
+             "height": 20
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:183;2:71",
+              "name": "Open guide",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 700,
+               "y": 444,
+               "width": 89,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.788235294117647,
+                 "g": 0.5450980392156862,
+                 "b": 0.35294117647058826,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Open guide",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "4:196",
+        "name": "featured_card_massage",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 1344,
+         "y": 336,
+         "width": 656,
+         "height": 150
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I4:196;4:91",
+          "name": "Icon/comfort",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 1844,
+           "y": 351,
+           "width": 120,
+           "height": 120
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I4:196;2:66",
+          "name": "Text",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+           "x": 1372,
+           "y": 354,
+           "width": 248,
+           "height": 110
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:196;2:67",
+            "name": "FEATURED",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1372,
+             "y": 354,
+             "width": 72,
+             "height": 18
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.788235294117647,
+               "g": 0.5450980392156862,
+               "b": 0.35294117647058826,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "FEATURED",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 14,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:196;2:68",
+            "name": "Panoramic sunroof",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1372,
+             "y": 376,
+             "width": 204,
+             "height": 34
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.9490196078431372,
+               "g": 0.9372549019607843,
+               "b": 0.9176470588235294,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "Massage seats",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 28,
+             "fontWeight": 600
+            }
+           },
+           {
+            "id": "I4:196;2:69",
+            "name": "Open, tilt and shade with one swipe",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1372,
+             "y": 414,
+             "width": 248,
+             "height": 26
+            },
+            "fills": [
+             {
+              "type": "SOLID",
+              "blendMode": "NORMAL",
+              "color": {
+               "r": 0.8470588235294118,
+               "g": 0.8274509803921568,
+               "b": 0.796078431372549,
+               "a": 1
+              }
+             }
+            ],
+            "characters": "Five programs for long drives",
+            "style": {
+             "fontFamily": "Inter",
+             "fontSize": 18,
+             "fontWeight": 400
+            }
+           },
+           {
+            "id": "I4:196;2:70",
+            "name": "CTA",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 1372,
+             "y": 444,
+             "width": 113,
+             "height": 20
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:196;2:71",
+              "name": "Open guide",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 1372,
+               "y": 444,
+               "width": 89,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.788235294117647,
+                 "g": 0.5450980392156862,
+                 "b": 0.35294117647058826,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Open guide",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "4:209",
+      "name": "Dots",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 298,
+       "y": 494,
+       "width": 56,
+       "height": 8
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "4:210",
+        "name": "featured_dot_0",
+        "type": "ELLIPSE",
+        "absoluteBoundingBox": {
+         "x": 298,
+         "y": 494,
+         "width": 24,
+         "height": 8
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "4:211",
+        "name": "featured_dot_1",
+        "type": "ELLIPSE",
+        "absoluteBoundingBox": {
+         "x": 330,
+         "y": 494,
+         "width": 8,
+         "height": 8
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.2,
+           "g": 0.21176470588235294,
+           "b": 0.24313725490196078,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "4:212",
+        "name": "featured_dot_2",
+        "type": "ELLIPSE",
+        "absoluteBoundingBox": {
+         "x": 346,
+         "y": 494,
+         "width": 8,
+         "height": 8
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.2,
+           "g": 0.21176470588235294,
+           "b": 0.24313725490196078,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "4:213",
+      "name": "Categories",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 0,
+       "y": 512,
+       "width": 656,
+       "height": 188
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "4:214",
+        "name": "Row",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 0,
+         "y": 512,
+         "width": 656,
+         "height": 88
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "4:215",
+          "name": "category_assist",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 0,
+           "y": 512,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:215;4:87",
+            "name": "Icon/assist",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 17,
+             "y": 540,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:215;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 61,
+             "y": 536,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:215;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 61,
+               "y": 536,
+               "width": 106,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Driving Assist",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:215;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 61,
+               "y": 558,
+               "width": 57,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "6 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "4:222",
+          "name": "category_comfort",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 224,
+           "y": 512,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:222;4:87",
+            "name": "Icon/comfort",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 241,
+             "y": 540,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:222;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 285,
+             "y": 536,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:222;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 285,
+               "y": 536,
+               "width": 64,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Comfort",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:222;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 285,
+               "y": 558,
+               "width": 57,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "8 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "4:230",
+          "name": "category_lighting",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 448,
+           "y": 512,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:230;4:87",
+            "name": "Icon/lighting",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 465,
+             "y": 540,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:230;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 509,
+             "y": 536,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:230;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 509,
+               "y": 536,
+               "width": 62,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Lighting",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:230;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 509,
+               "y": 558,
+               "width": 57,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "5 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "4:238",
+        "name": "Row",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 0,
+         "y": 612,
+         "width": 656,
+         "height": 88
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "4:239",
+          "name": "category_infotainment",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 0,
+           "y": 612,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:239;4:87",
+            "name": "Icon/infotainment",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 17,
+             "y": 640,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:239;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 61,
+             "y": 636,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:239;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 61,
+               "y": 636,
+               "width": 97,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Infotainment",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:239;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 61,
+               "y": 658,
+               "width": 57,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "9 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "4:249",
+          "name": "category_safety",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 224,
+           "y": 612,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:249;4:87",
+            "name": "Icon/safety",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 241,
+             "y": 640,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:249;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 285,
+             "y": 636,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:249;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 285,
+               "y": 636,
+               "width": 50,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Safety",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:249;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 285,
+               "y": 658,
+               "width": 57,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "7 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "4:258",
+          "name": "category_care",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 448,
+           "y": 612,
+           "width": 208,
+           "height": 88
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.10196078431372549,
+             "g": 0.10980392156862745,
+             "b": 0.12941176470588237,
+             "a": 1
+            }
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "I4:258;4:87",
+            "name": "Icon/care",
+            "type": "INSTANCE",
+            "absoluteBoundingBox": {
+             "x": 465,
+             "y": 640,
+             "width": 32,
+             "height": 32
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": []
+           },
+           {
+            "id": "I4:258;4:90",
+            "name": "Text",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 509,
+             "y": 636,
+             "width": 134,
+             "height": 40
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "I4:258;2:60",
+              "name": "Driving Assist",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 509,
+               "y": 636,
+               "width": 113,
+               "height": 20
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.9490196078431372,
+                 "g": 0.9372549019607843,
+                 "b": 0.9176470588235294,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "Care & Service",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 16,
+               "fontWeight": 500
+              }
+             },
+             {
+              "id": "I4:258;2:61",
+              "name": "6 guides",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+               "x": 509,
+               "y": 658,
+               "width": 58,
+               "height": 18
+              },
+              "fills": [
+               {
+                "type": "SOLID",
+                "blendMode": "NORMAL",
+                "color": {
+                 "r": 0.6431372549019608,
+                 "g": 0.6509803921568628,
+                 "b": 0.6784313725490196,
+                 "a": 1
+                }
+               }
+              ],
+              "characters": "4 guides",
+              "style": {
+               "fontFamily": "Inter",
+               "fontSize": 14,
+               "fontWeight": 400
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "5:277": {
+   "document": {
+    "id": "5:277",
+    "name": "04b Simulator · Sunroof open",
+    "type": "FRAME",
+    "absoluteBoundingBox": {
+     "x": 3580,
+     "y": 240,
+     "width": 800,
+     "height": 480
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "blendMode": "NORMAL",
+      "color": {
+       "r": 0.054901960784313725,
+       "g": 0.058823529411764705,
+       "b": 0.07058823529411765,
+       "a": 1
+      }
+     }
+    ],
+    "clipsContent": true,
+    "children": [
+     {
+      "id": "5:278",
+      "name": "rail",
+      "type": "INSTANCE",
+      "absoluteBoundingBox": {
+       "x": 3580,
+       "y": 240,
+       "width": 96,
+       "height": 480
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "I5:278;4:95",
+        "name": "M",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": 3615,
+         "y": 264,
+         "width": 26,
+         "height": 34
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "M",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 28,
+         "fontWeight": 600
+        }
+       },
+       {
+        "id": "I5:278;4:96",
+        "name": "rail_home",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 3588,
+         "y": 314,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:278;4:96;4:79",
+          "name": "Icon/home",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 3616,
+           "y": 331,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:278;4:96;2:35",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 3608,
+           "y": 359,
+           "width": 40,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.788235294117647,
+             "g": 0.5450980392156862,
+             "b": 0.35294117647058826,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Home",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I5:278;4:100",
+        "name": "rail_search",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 3588,
+         "y": 410,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:278;4:100;4:79",
+          "name": "Icon/search",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 3616,
+           "y": 427,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:278;4:100;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 3604.5,
+           "y": 455,
+           "width": 47,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Search",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I5:278;4:106",
+        "name": "rail_saved",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 3588,
+         "y": 506,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:278;4:106;4:79",
+          "name": "Icon/saved",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 3616,
+           "y": 523,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:278;4:106;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 3607.5,
+           "y": 551,
+           "width": 41,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Saved",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "5:293",
+      "name": "Header",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 3700,
+       "y": 256,
+       "width": 656,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:294",
+        "name": "back",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 3700,
+         "y": 256,
+         "width": 64,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:297",
+        "name": "Titles",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 3780,
+         "y": 262,
+         "width": 576,
+         "height": 52
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "5:298",
+          "name": "Panoramic sunroof",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 3780,
+           "y": 262,
+           "width": 255,
+           "height": 34
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.9490196078431372,
+             "g": 0.9372549019607843,
+             "b": 0.9176470588235294,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Panoramic sunroof",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 28,
+           "fontWeight": 600
+          }
+         },
+         {
+          "id": "5:299",
+          "name": "Simulator · practise before you drive",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 3780,
+           "y": 296,
+           "width": 240,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Simulator · practise before you drive",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "5:300",
+      "name": "sim_goal",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 3700,
+       "y": 330,
+       "width": 269,
+       "height": 36
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.1411764705882353,
+         "g": 0.15294117647058825,
+         "b": 0.1803921568627451,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:301",
+        "name": "Icon/check",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 3716,
+         "y": 339,
+         "width": 18,
+         "height": 18
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:303",
+        "name": "Goal: open the sunroof fully",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": 3742,
+         "y": 338,
+         "width": 211,
+         "height": 20
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "Goal: open the sunroof fully",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 16,
+         "fontWeight": 500
+        }
+       }
+      ]
+     },
+     {
+      "id": "5:304",
+      "name": "Car top view",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 3700,
+       "y": 380,
+       "width": 260,
+       "height": 296
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:305",
+        "name": "Body",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 3755,
+         "y": 396,
+         "width": 150,
+         "height": 268
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:306",
+        "name": "Roof opening",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 3777,
+         "y": 472,
+         "width": 106,
+         "height": 120
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "5:308",
+      "name": "sunroof_status",
+      "type": "TEXT",
+      "absoluteBoundingBox": {
+       "x": 3700,
+       "y": 686,
+       "width": 217,
+       "height": 28
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.43529411764705883,
+         "g": 0.7490196078431373,
+         "b": 0.5568627450980392,
+         "a": 1
+        }
+       }
+      ],
+      "characters": "Sunroof open · 100%",
+      "style": {
+       "fontFamily": "Inter",
+       "fontSize": 22,
+       "fontWeight": 500
+      }
+     },
+     {
+      "id": "5:309",
+      "name": "sunroof_pad",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 3980,
+       "y": 380,
+       "width": 376,
+       "height": 320
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:310",
+        "name": "Pad content",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 3980,
+         "y": 380,
+         "width": 376,
+         "height": 320
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "5:311",
+          "name": "sim_success",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+           "x": 4012,
+           "y": 466,
+           "width": 312,
+           "height": 120
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.0,
+             "g": 0.0,
+             "b": 0.0,
+             "a": 1
+            },
+            "opacity": 0.16
+           }
+          ],
+          "clipsContent": false,
+          "children": [
+           {
+            "id": "5:312",
+            "name": "Banner",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+             "x": 4032,
+             "y": 486,
+             "width": 268,
+             "height": 84
+            },
+            "fills": [],
+            "clipsContent": false,
+            "children": [
+             {
+              "id": "5:313",
+              "name": "Icon/check",
+              "type": "INSTANCE",
+              "absoluteBoundingBox": {
+               "x": 4032,
+               "y": 508,
+               "width": 40,
+               "height": 40
+              },
+              "fills": [],
+              "clipsContent": false,
+              "children": []
+             },
+             {
+              "id": "5:315",
+              "name": "t",
+              "type": "FRAME",
+              "absoluteBoundingBox": {
+               "x": 4084,
+               "y": 486,
+               "width": 216,
+               "height": 84
+              },
+              "fills": [],
+              "clipsContent": false,
+              "children": [
+               {
+                "id": "5:316",
+                "name": "Goal reached",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                 "x": 4084,
+                 "y": 486,
+                 "width": 140,
+                 "height": 28
+                },
+                "fills": [
+                 {
+                  "type": "SOLID",
+                  "blendMode": "NORMAL",
+                  "color": {
+                   "r": 0.43529411764705883,
+                   "g": 0.7490196078431373,
+                   "b": 0.5568627450980392,
+                   "a": 1
+                  }
+                 }
+                ],
+                "characters": "Goal reached",
+                "style": {
+                 "fontFamily": "Inter",
+                 "fontSize": 22,
+                 "fontWeight": 500
+                }
+               },
+               {
+                "id": "5:317",
+                "name": "You opened the sunroof fully. In the car, the same swipe works on the roof console.",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                 "x": 4084,
+                 "y": 516,
+                 "width": 216,
+                 "height": 54
+                },
+                "fills": [
+                 {
+                  "type": "SOLID",
+                  "blendMode": "NORMAL",
+                  "color": {
+                   "r": 0.9490196078431372,
+                   "g": 0.9372549019607843,
+                   "b": 0.9176470588235294,
+                   "a": 1
+                  }
+                 }
+                ],
+                "characters": "You opened the sunroof fully. In the car, the same swipe works on the roof console.",
+                "style": {
+                 "fontFamily": "Inter",
+                 "fontSize": 14,
+                 "fontWeight": 400
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "5:318",
+          "name": "Swipe up to close",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4109,
+           "y": 596,
+           "width": 118,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Swipe up to close",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "5:319": {
+   "document": {
+    "id": "5:319",
+    "name": "05 Simulator · Ambient light",
+    "type": "FRAME",
+    "absoluteBoundingBox": {
+     "x": 4480,
+     "y": 240,
+     "width": 800,
+     "height": 480
+    },
+    "fills": [
+     {
+      "type": "SOLID",
+      "blendMode": "NORMAL",
+      "color": {
+       "r": 0.054901960784313725,
+       "g": 0.058823529411764705,
+       "b": 0.07058823529411765,
+       "a": 1
+      }
+     }
+    ],
+    "clipsContent": true,
+    "children": [
+     {
+      "id": "5:320",
+      "name": "rail",
+      "type": "INSTANCE",
+      "absoluteBoundingBox": {
+       "x": 4480,
+       "y": 240,
+       "width": 96,
+       "height": 480
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "I5:320;4:95",
+        "name": "M",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": 4515,
+         "y": 264,
+         "width": 26,
+         "height": 34
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "M",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 28,
+         "fontWeight": 600
+        }
+       },
+       {
+        "id": "I5:320;4:96",
+        "name": "rail_home",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4488,
+         "y": 314,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:320;4:96;4:79",
+          "name": "Icon/home",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 4516,
+           "y": 331,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:320;4:96;2:35",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4508,
+           "y": 359,
+           "width": 40,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.788235294117647,
+             "g": 0.5450980392156862,
+             "b": 0.35294117647058826,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Home",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I5:320;4:100",
+        "name": "rail_search",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4488,
+         "y": 410,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:320;4:100;4:79",
+          "name": "Icon/search",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 4516,
+           "y": 427,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:320;4:100;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4504.5,
+           "y": 455,
+           "width": 47,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Search",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "I5:320;4:106",
+        "name": "rail_saved",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4488,
+         "y": 506,
+         "width": 80,
+         "height": 80
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:320;4:106;4:79",
+          "name": "Icon/saved",
+          "type": "INSTANCE",
+          "absoluteBoundingBox": {
+           "x": 4516,
+           "y": 523,
+           "width": 24,
+           "height": 24
+          },
+          "fills": [],
+          "clipsContent": false,
+          "children": []
+         },
+         {
+          "id": "I5:320;4:106;2:39",
+          "name": "Home",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4507.5,
+           "y": 551,
+           "width": 41,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Saved",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "5:336",
+      "name": "Header",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 256,
+       "width": 656,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:337",
+        "name": "back",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4600,
+         "y": 256,
+         "width": 64,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:340",
+        "name": "Titles",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 4680,
+         "y": 262,
+         "width": 419,
+         "height": 52
+        },
+        "fills": [],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "5:341",
+          "name": "Ambient light",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4680,
+           "y": 262,
+           "width": 182,
+           "height": 34
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.9490196078431372,
+             "g": 0.9372549019607843,
+             "b": 0.9176470588235294,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Ambient light",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 28,
+           "fontWeight": 600
+          }
+         },
+         {
+          "id": "5:342",
+          "name": "Simulator · drag the sliders",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4680,
+           "y": 296,
+           "width": 178,
+           "height": 18
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Simulator · drag the sliders",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 14,
+           "fontWeight": 400
+          }
+         }
+        ]
+       },
+       {
+        "id": "5:335",
+        "name": "ambient_value",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": 5115,
+         "y": 274,
+         "width": 141,
+         "height": 28
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "Copper · 70%",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 22,
+         "fontWeight": 500
+        }
+       }
+      ]
+     },
+     {
+      "id": "5:343",
+      "name": "ambient_preview",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 332,
+       "width": 656,
+       "height": 132
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.10196078431372549,
+         "g": 0.10980392156862745,
+         "b": 0.12941176470588237,
+         "a": 1
+        }
+       }
+      ],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:344",
+        "name": "Dashboard",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 4628,
+         "y": 380,
+         "width": 600,
+         "height": 60
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:345",
+        "name": "Light strip",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 4648,
+         "y": 372,
+         "width": 560,
+         "height": 8
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.8509803921568627,
+           "g": 0.5843137254901961,
+           "b": 0.37254901960784315,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:346",
+        "name": "Cabin preview",
+        "type": "TEXT",
+        "absoluteBoundingBox": {
+         "x": 4628,
+         "y": 346,
+         "width": 95,
+         "height": 18
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.6431372549019608,
+           "g": 0.6509803921568628,
+           "b": 0.6784313725490196,
+           "a": 1
+          }
+         }
+        ],
+        "characters": "Cabin preview",
+        "style": {
+         "fontFamily": "Inter",
+         "fontSize": 14,
+         "fontWeight": 400
+        }
+       }
+      ]
+     },
+     {
+      "id": "5:347",
+      "name": "Colour",
+      "type": "TEXT",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 484,
+       "width": 51,
+       "height": 20
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.6431372549019608,
+         "g": 0.6509803921568628,
+         "b": 0.6784313725490196,
+         "a": 1
+        }
+       }
+      ],
+      "characters": "Colour",
+      "style": {
+       "fontFamily": "Inter",
+       "fontSize": 16,
+       "fontWeight": 500
+      }
+     },
+     {
+      "id": "5:348",
+      "name": "Copper",
+      "type": "TEXT",
+      "absoluteBoundingBox": {
+       "x": 5180,
+       "y": 484,
+       "width": 57,
+       "height": 20
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.9490196078431372,
+         "g": 0.9372549019607843,
+         "b": 0.9176470588235294,
+         "a": 1
+        }
+       }
+      ],
+      "characters": "Copper",
+      "style": {
+       "fontFamily": "Inter",
+       "fontSize": 16,
+       "fontWeight": 500
+      }
+     },
+     {
+      "id": "5:349",
+      "name": "hue_slider",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 504,
+       "width": 656,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:350",
+        "name": "Track",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 4600,
+         "y": 529,
+         "width": 656,
+         "height": 14
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:351",
+        "name": "Thumb",
+        "type": "ELLIPSE",
+        "absoluteBoundingBox": {
+         "x": 4662,
+         "y": 516,
+         "width": 40,
+         "height": 40
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.9490196078431372,
+           "g": 0.9372549019607843,
+           "b": 0.9176470588235294,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "5:352",
+      "name": "Brightness",
+      "type": "TEXT",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 580,
+       "width": 83,
+       "height": 20
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.6431372549019608,
+         "g": 0.6509803921568628,
+         "b": 0.6784313725490196,
+         "a": 1
+        }
+       }
+      ],
+      "characters": "Brightness",
+      "style": {
+       "fontFamily": "Inter",
+       "fontSize": 16,
+       "fontWeight": 500
+      }
+     },
+     {
+      "id": "5:353",
+      "name": "70%",
+      "type": "TEXT",
+      "absoluteBoundingBox": {
+       "x": 5180,
+       "y": 580,
+       "width": 33,
+       "height": 20
+      },
+      "fills": [
+       {
+        "type": "SOLID",
+        "blendMode": "NORMAL",
+        "color": {
+         "r": 0.9490196078431372,
+         "g": 0.9372549019607843,
+         "b": 0.9176470588235294,
+         "a": 1
+        }
+       }
+      ],
+      "characters": "70%",
+      "style": {
+       "fontFamily": "Inter",
+       "fontSize": 16,
+       "fontWeight": 500
+      }
+     },
+     {
+      "id": "5:354",
+      "name": "brightness_slider",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 600,
+       "width": 656,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:355",
+        "name": "Track",
+        "type": "FRAME",
+        "absoluteBoundingBox": {
+         "x": 4600,
+         "y": 625,
+         "width": 656,
+         "height": 14
+        },
+        "fills": [
+         {
+          "type": "GRADIENT_LINEAR",
+          "blendMode": "NORMAL"
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       },
+       {
+        "id": "5:356",
+        "name": "Thumb",
+        "type": "ELLIPSE",
+        "absoluteBoundingBox": {
+         "x": 5031,
+         "y": 612,
+         "width": 40,
+         "height": 40
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.9490196078431372,
+           "g": 0.9372549019607843,
+           "b": 0.9176470588235294,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "5:357",
+      "name": "Presets",
+      "type": "FRAME",
+      "absoluteBoundingBox": {
+       "x": 4600,
+       "y": 654,
+       "width": 510,
+       "height": 64
+      },
+      "fills": [],
+      "clipsContent": false,
+      "children": [
+       {
+        "id": "5:358",
+        "name": "preset_copper",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4600,
+         "y": 654,
+         "width": 109,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.1411764705882353,
+           "g": 0.15294117647058825,
+           "b": 0.1803921568627451,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:358;2:28",
+          "name": "All",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4626,
+           "y": 676,
+           "width": 57,
+           "height": 20
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.788235294117647,
+             "g": 0.5450980392156862,
+             "b": 0.35294117647058826,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Copper",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 16,
+           "fontWeight": 500
+          }
+         }
+        ]
+       },
+       {
+        "id": "5:360",
+        "name": "preset_ice",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4721,
+         "y": 654,
+         "width": 110,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.10196078431372549,
+           "g": 0.10980392156862745,
+           "b": 0.12941176470588237,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:360;2:30",
+          "name": "All",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4746,
+           "y": 676,
+           "width": 60,
+           "height": 20
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Ice blue",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 16,
+           "fontWeight": 500
+          }
+         }
+        ]
+       },
+       {
+        "id": "5:362",
+        "name": "preset_violet",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4843,
+         "y": 654,
+         "width": 95,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.10196078431372549,
+           "g": 0.10980392156862745,
+           "b": 0.12941176470588237,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:362;2:30",
+          "name": "All",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4868,
+           "y": 676,
+           "width": 45,
+           "height": 20
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.6431372549019608,
+             "g": 0.6509803921568628,
+             "b": 0.6784313725490196,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Violet",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 16,
+           "fontWeight": 500
+          }
+         }
+        ]
+       },
+       {
+        "id": "5:364",
+        "name": "save_mood",
+        "type": "INSTANCE",
+        "absoluteBoundingBox": {
+         "x": 4950,
+         "y": 654,
+         "width": 160,
+         "height": 64
+        },
+        "fills": [
+         {
+          "type": "SOLID",
+          "blendMode": "NORMAL",
+          "color": {
+           "r": 0.788235294117647,
+           "g": 0.5450980392156862,
+           "b": 0.35294117647058826,
+           "a": 1
+          }
+         }
+        ],
+        "clipsContent": false,
+        "children": [
+         {
+          "id": "I5:364;2:20",
+          "name": "Next",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 4987.5,
+           "y": 676,
+           "width": 85,
+           "height": 20
+          },
+          "fills": [
+           {
+            "type": "SOLID",
+            "blendMode": "NORMAL",
+            "color": {
+             "r": 0.08627450980392157,
+             "g": 0.09019607843137255,
+             "b": 0.10196078431372549,
+             "a": 1
+            }
+           }
+          ],
+          "characters": "Save mood",
+          "style": {
+           "fontFamily": "Inter",
+           "fontSize": 16,
+           "fontWeight": 500
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

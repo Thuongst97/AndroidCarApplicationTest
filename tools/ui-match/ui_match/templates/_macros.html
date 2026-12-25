@@ -1,0 +1,24 @@
+{% macro icon(name) -%}
+<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == "PASS" %}<path d="m3 8.5 3.2 3L13 4.5"/>
+{%- elif name == "FAIL" %}<path d="m4 4 8 8M12 4l-8 8"/>
+{%- elif name == "ERROR" %}<path d="M8 2 1.5 13.5h13zM8 6.5v3M8 11.6v.1"/>
+{%- else %}<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>{% endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro verdict(result, big=false) -%}
+{% set words = {"RUNNING": "Đang chạy", "QUEUED": "Đang chờ", "CANCELLED": "Đã dừng"} -%}
+<span class="verdict {{ result }}{{ ' big' if big }}">{{ icon(result) }}{{ words.get(result, result) }}</span>
+{%- endmacro %}
+
+{# The two kinds of % are not comparable, so the kind is always spelled out. #}
+{% macro score_kind(kind) %}{{ "Độ giống ảnh" if kind == "image" else "Tiêu chí đạt" }}{% endmacro %}
+
+{% macro score_line(s) -%}
+{% if s.total %}<span class="num"><b>{{ s.percent }}%</b> ({{ s.passed }}/{{ s.total }})</span>
+<span class="small muted">{{ score_kind(s.kind) }}{% if s.not_checked %}, {{ s.not_checked }} không kiểm tra được{% endif %}</span>
+{%- else %}<span class="muted">Chưa có điểm</span>{% endif %}
+{%- endmacro %}
+
+{% macro place(box) %}left:{{ box.x }}%;top:{{ box.y }}%;width:{{ box.w }}%;height:{{ box.h }}%{% endmacro %}

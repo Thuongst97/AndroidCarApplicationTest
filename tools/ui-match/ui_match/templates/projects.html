@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <div><h1>Project</h1><p>So UI trên device với thiết kế Figma.</p></div>
+  {% if projects %}<a class="button" href="/projects/new">Tạo project</a>{% endif %}
+</div>
+{% if projects %}
+<div class="panel flush">
+  {% for p in projects %}
+  <section class="project">
+    <div>
+      <h2><a href="/projects/{{ p.id }}/pipeline">{{ p.title }}</a></h2>
+      <p class="small muted">{{ p.screens }} screen{% if p.package %}, <code>{{ p.package }}</code>{% endif %}</p>
+    </div>
+    <div>
+      {% if p.last_run %}
+      <div class="row">{{ m.verdict(p.last_run.result) }}
+        <a href="/runs/{{ p.last_run.id }}/report">Run {{ p.last_run.id }}</a>
+        <span class="small muted">{{ p.last_run.when }}</span></div>
+      <p class="small muted" style="margin-top:6px">{{ p.last_run.pass }} đạt, {{ p.last_run.fail }} không đạt, {{ p.last_run.error }} lỗi chạy{% if p.last_run.device %}. Device: {{ p.last_run.device }}{% endif %}</p>
+      {% else %}<p class="muted">Chưa chạy lần nào</p>{% endif %}
+      {% if p.waiting %}<p class="small" style="margin-top:6px"><a href="/projects/{{ p.id }}/pipeline">{{ p.waiting }} screen chờ xử lý</a></p>{% endif %}
+    </div>
+    <a class="button primary" href="/projects/{{ p.id }}/run">Chạy so sánh</a>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty">
+  <h2>Chưa có project nào</h2>
+  <p class="muted">Tạo project cho app cần kiểm tra, hoặc mở dữ liệu mẫu để xem report ngay, không cần device.</p>
+  <div class="row"><a class="button primary" href="/projects/new">Tạo project</a>
+  <form method="post" action="/sample"><button>Xem dữ liệu mẫu</button></form></div>
+</div>
+{% endif %}
+{% endblock %}

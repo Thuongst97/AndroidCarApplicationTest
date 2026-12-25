@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Pipeline · {{ project.title }}{% endblock %}
+{% set steps = ["Đọc Figma", "Sinh test", "Mapping", "Implement", "Chạy test", "Report", "Verify"] %}
+{% block main %}
+<div class="head">
+  <div><h1>Pipeline</h1><p>Mỗi screen đi qua 7 bước, từ Figma đến VERIFIED. Screen chờ người xử lý nằm trên cùng.</p></div>
+  <a class="button primary" href="/projects/{{ project.id }}/run">Chạy so sánh</a>
+</div>
+<div class="stack">
+{% if config_changed %}
+<div class="notice warn">
+  {% for c in config_changed %}<p><b>{{ c|t }}</b></p>{% endfor %}<p><code>ui-match verify</code> sẽ báo FAIL đến khi có người xác nhận.</p>
+  <form class="row" method="post" action="/projects/{{ project.id }}/approve-config" style="margin-top:10px"><input type="text" name="by" required placeholder="Tên người xác nhận" aria-label="Tên người xác nhận" data-remember="reviewer"><button>Xác nhận cấu hình mới</button></form>
+</div>
+{% endif %}
+<ol class="legend" aria-label="Các bước">{% for s in steps %}<li><b>{{ loop.index }}</b> {{ s }}</li>{% endfor %}<li><b>- -</b> bỏ qua</li></ol>
+<div class="panel flush scroll">
+<table>
+  <thead><tr><th>Screen</th><th>Trạng thái</th><th>Bước</th><th>Lần chạy gần nhất</th><th>Vòng sửa</th><th>Việc tiếp theo</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><b class="mono">{{ r.screen_id }}</b>{% if r.missing %}<div class="small muted">Thiếu {{ r.missing|length }} tag: <code>{{ r.missing[:2]|join(", ") }}</code>{{ "…" if r.missing|length > 2 }}</div>{% endif %}</td>
+    <td>{% if r.outside and r.state != "VERIFIED" %}<span class="small muted">{{ r.state|t }}</span>{% else %}<span class="state {{ r.state }}">{{ r.state }}</span>{% endif %}</td>
+    <td>{% if not r.outside %}<ol class="steps" aria-label="Đang ở bước {{ r.step }}: {{ steps[r.step - 1] }}">
+      {% for s in steps %}<li title="{{ s }}" class="{% if loop.index == 4 and r.skipped_implement and r.step > 4 %}skip{% elif loop.index < r.step or r.state == 'VERIFIED' %}done{% elif loop.index == r.step %}now{{ ' wait' if r.waiting }}{% endif %}">{{ loop.index }}</li>{% endfor %}</ol>{% endif %}</td>
+    <td>{% if r.run %}<div class="row" style="gap:10px">{{ m.verdict(r.run.result) }}<a href="/runs/{{ r.run.id }}/screens/{{ r.run.screen_run_id }}">Xem</a></div><div style="margin-top:4px">{{ m.score_line(r.run.score) }}</div>{% else %}<span class="muted">Chưa chạy</span>{% endif %}</td>
+    <td class="num">{% if r.rounds %}{{ r.rounds|length - 1 }}/3<div class="small muted">Lỗi: {{ r.rounds|join(" → ") }}</div>{% else %}<span class="muted">Không có</span>{% endif %}</td>
+    <td>{% if r.action %}<a class="button {{ 'primary' if r.waiting }}" href="{{ r.action.href }}">{{ r.action.label|t }}</a>{% else %}<span class="small muted">{{ r.next_text|t }}</span>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">Chưa có screen nào. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endblock %}

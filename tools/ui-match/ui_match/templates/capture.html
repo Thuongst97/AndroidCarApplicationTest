@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Chụp UI · {{ project.title }}{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Chụp UI</h1><p>Mở đúng màn hình trên device rồi bấm Chụp. Không cần viết test.</p></div>
+<button hx-get="/devices?project={{ project.id }}" hx-target="#devices" hx-disabled-elt="this">Tìm lại device</button></div>
+<div class="stack">
+<form class="panel stack" style="gap:16px" hx-post="/projects/{{ project.id }}/captures" hx-target="#shot" hx-disabled-elt="find button.primary" hx-indicator="#busy">
+  <div id="devices">{% include "_devices.html" %}</div>
+  <div class="row" style="align-items:end">
+    <label class="field">Screen<select name="screen_id">{% for s in screens %}<option {{ "selected" if s == current }}>{{ s }}</option>{% endfor %}</select></label>
+    <button class="primary" {{ "disabled" if not devices }}>Chụp</button>
+  </div>
+</form>
+<section id="shot">{% include "_shot.html" %}</section>
+</div>
+{% endblock %}

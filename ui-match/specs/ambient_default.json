@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "screen_id": "ambient_default",
+  "figma": {
+    "file_key": "K5tY0ymejS7gSqbPCgGnpr",
+    "node_id": "5:319",
+    "synced_at": "2026-12-25T11:17:59Z"
+  },
+  "frame": {
+    "w": 800,
+    "h": 480,
+    "unit": "dp"
+  },
+  "elements": [
+    {
+      "id": "rail",
+      "node_id": "5:320",
+      "text": "M",
+      "bounds_dp": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 480
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_home",
+      "node_id": "I5:320;4:96",
+      "text": "Home",
+      "bounds_dp": {
+        "x": 8,
+        "y": 74,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_search",
+      "node_id": "I5:320;4:100",
+      "text": "Search",
+      "bounds_dp": {
+        "x": 8,
+        "y": 170,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "rail_saved",
+      "node_id": "I5:320;4:106",
+      "text": "Saved",
+      "bounds_dp": {
+        "x": 8,
+        "y": 266,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "back",
+      "node_id": "5:337",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 16,
+        "w": 64,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "root/text_1",
+      "node_id": "5:341",
+      "text": "Ambient light",
+      "bounds_dp": {
+        "x": 200,
+        "y": 22,
+        "w": 182,
+        "h": 34
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "root/text_2",
+      "node_id": "5:342",
+      "text": "Simulator · drag the sliders",
+      "bounds_dp": {
+        "x": 200,
+        "y": 56,
+        "w": 178,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "ambient_value",
+      "node_id": "5:335",
+      "text": "Copper · 70%",
+      "bounds_dp": {
+        "x": 635,
+        "y": 34,
+        "w": 141,
+        "h": 28
+      },
+      "text_style": {
+        "font_size_sp": 22,
+        "font_weight": 500,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "ambient_preview",
+      "node_id": "5:343",
+      "text": "Cabin preview",
+      "bounds_dp": {
+        "x": 120,
+        "y": 92,
+        "w": 656,
+        "h": 132
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "root/text_3",
+      "node_id": "5:347",
+      "text": "Colour",
+      "bounds_dp": {
+        "x": 120,
+        "y": 244,
+        "w": 51,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "root/text_4",
+      "node_id": "5:348",
+      "text": "Copper",
+      "bounds_dp": {
+        "x": 700,
+        "y": 244,
+        "w": 57,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "hue_slider",
+      "node_id": "5:349",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 264,
+        "w": 656,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "root/text_5",
+      "node_id": "5:352",
+      "text": "Brightness",
+      "bounds_dp": {
+        "x": 120,
+        "y": 340,
+        "w": 83,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "root/text_6",
+      "node_id": "5:353",
+      "text": "70%",
+      "bounds_dp": {
+        "x": 700,
+        "y": 340,
+        "w": 33,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "brightness_slider",
+      "node_id": "5:354",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 360,
+        "w": 656,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "preset_copper",
+      "node_id": "5:358",
+      "text": "Copper",
+      "bounds_dp": {
+        "x": 120,
+        "y": 414,
+        "w": 109,
+        "h": 64
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "preset_ice",
+      "node_id": "5:360",
+      "text": "Ice blue",
+      "bounds_dp": {
+        "x": 241,
+        "y": 414,
+        "w": 110,
+        "h": 64
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "preset_violet",
+      "node_id": "5:362",
+      "text": "Violet",
+      "bounds_dp": {
+        "x": 363,
+        "y": 414,
+        "w": 95,
+        "h": 64
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "save_mood",
+      "node_id": "5:364",
+      "text": "Save mood",
+      "bounds_dp": {
+        "x": 470,
+        "y": 414,
+        "w": 160,
+        "h": 64
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#16171A"
+      }
+    }
+  ]
+}

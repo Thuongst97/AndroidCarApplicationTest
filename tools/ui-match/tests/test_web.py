@@ -1,0 +1,167 @@
+import io
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, make_repo, png, without
+
+from ui_match.main import create_app
+from ui_match.models import Finding, Run
+from ui_match.services import figma
+
+
+class Web(TestClient):
+    def __init__(self, store):
+        self.figma, self.device, self.calls = FakeFigma(), FakeDevice(), []
+        self.device.capture = lambda screen, display, first: (png(self.device.layers), capture(self.device.layers, screen, "uiautomator"))
+        from helpers import fake_process
+        app = create_app(store, list_devices=lambda: [self.device.info()], device_factory=self.device, figma_client=self.figma.client,
+                         jobs_options={"process": fake_process(self.calls)})
+        super().__init__(app, base_url="http://127.0.0.1:8000")
+        self.headers["accept"] = "application/json"
+        self.store, self.jobs = store, app.state.jobs
+
+    def project(self, **data):
+        r = self.post("/projects", data=data)
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+
+    def upload(self, project, screen="climate", image=None, spec=None):
+        files = {"image": ("x.png", image or png(), "image/png")}
+        if spec:
+            files["spec"] = ("x.json", json.dumps(spec), "application/json")
+        return self.post(f"/projects/{project}/designs/upload", data={"screen_id": screen}, files=files)
+
+    def compare(self, project, **data):
+        r = self.post(f"/projects/{project}/runs", data={"source": "existing", **data})
+        assert r.status_code == 200, r.text
+        self.jobs.wait()
+        run_id = r.json()["run_ids"][0]
+        return run_id, self.get(f"/runs/{run_id}/export?format=json").json()
+
+
+@pytest.fixture
+def web(store):
+    return Web(store)
+
+
+def test_image_flow_finds_a_missing_button(web):
+    p = web.project(name="climate")
+    assert web.upload(p).status_code == 200
+    web.device.layers = without("btn_temp_up")
+    assert web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"}).status_code == 200
+    run, data = web.compare(p)
+    assert data["result"] == "FAIL" and data["screens"][0]["findings"][0]["severity"] == "high"
+    events = web.get(f"/runs/{run}/events").text
+    assert "event: log" in events and "event: progress" in events and events.rstrip().endswith("event: end\ndata: {}")
+
+
+def test_every_page_opens(web):
+    p = web.project(name="climate")
+    pages = ["", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "capture", "mapping", "run", "reports", "settings"))]
+    for url in pages:
+        assert web.get(url or "/").status_code == 200, url
+    web.post("/sample", follow_redirects=False)
+    web.jobs.wait()
+    for url in ("/projects/2/pipeline", "/projects/2/mapping", "/runs/1", "/runs/1/report", *(f"/runs/1/screens/{i}" for i in (1, 2, 3, 4)), "/run-screens/1/diff.png"):
+        assert web.get(url).status_code == 200, url
+
+
+def test_upload_checks(web):
+    p = web.project(name="climate")
+    for data in (dict(image=b"GIF89a not a png"), dict(screen="../../etc/passwd"), dict(spec={"schema_version": 1}), dict(image=b"\x89PNG\r\n\x1a\n" + b"0" * 50)):
+        r = web.upload(p, **data)
+        assert r.status_code == 400 and r.json()["detail"], data
+
+
+def test_other_websites_are_refused(web):
+    assert web.get("/", headers={"host": "evil.example"}).status_code == 403
+    assert web.post("/projects", data={"name": "x"}, headers={"origin": "https://evil.example"}).status_code == 403
+    assert web.post("/projects", data={"name": "x"}, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert web.post("/projects", data={"name": "x"}, headers={"origin": "http://127.0.0.1:8000"}).status_code == 200
+
+
+def test_token_is_only_in_the_keyring(web, store, no_real_token, caplog):
+    caplog.set_level("DEBUG")
+    p = web.project(name="climate")
+    r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "figd_verysecret", "link": "https://www.figma.com/design/FILE/x"})
+    assert "climate" in r.text.lower() and "figd_verysecret" not in r.text
+    assert no_real_token == {"figma": "figd_verysecret"}
+    assert web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate"}).status_code == 200
+    for file in store.dir.rglob("*"):
+        assert not file.is_file() or b"figd_verysecret" not in file.read_bytes(), file
+    assert "figd_verysecret" not in caplog.text
+
+
+def test_wrong_token_is_explained_and_not_saved(web, no_real_token):
+    import httpx
+    p = web.project(name="climate")
+    web.figma.failure = httpx.Response(403, json={"err": "Invalid token"})
+    r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "bad", "link": "https://www.figma.com/design/FILE/x"})
+    assert "Sai token Figma" in r.text and no_real_token == {}
+
+
+def spec_project(web):
+    p = web.project(name="climate")
+    web.upload(p, spec=figma.to_spec(figma_frame(LAYERS), "climate", "FILE", "dp", None))
+    web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    return p
+
+
+def test_mapping_masks_are_percent_of_the_picture(web, store):
+    p = spec_project(web)
+    pairs = [{"design_id": "panel", "capture_id": "panel", "required": True}]
+    r = web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": "An", "pairs": pairs, "masks": [{"x": 50, "y": 50, "w": 10, "h": 10}]})
+    assert r.status_code == 200, r.text
+    from ui_match.models import Screen
+    with store.session() as s:
+        assert s.get(Screen, 1).masks == [{"x": 400, "y": 240, "w": 80, "h": 48}]
+    assert web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": " ", "pairs": pairs}).status_code == 400
+    twice = [pairs[0], {**pairs[0], "design_id": "btn_temp_up"}]
+    assert "hai layer" in web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": "An", "pairs": twice}).json()["detail"]
+
+
+def test_review_needs_a_name_and_a_reason(web):
+    p = spec_project(web)
+    web.device.layers = without("btn_temp_up")
+    web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    web.compare(p)
+    assert web.patch("/findings/1", json={"status": "accepted", "by": "An"}).status_code == 400
+    r = web.patch("/findings/1", json={"status": "accepted", "by": "An", "reason": "Đã hỏi designer"})
+    assert r.json() == {"status": "accepted", "screen_result": "PASS"}
+
+
+def test_repo_flow_and_verify_button(web, store, tmp_path):
+    p = web.project(repo_dir=str(make_repo(tmp_path / "repo")))
+    r = web.post(f"/projects/{p}/designs/figma-sync", data={"node": "1:1", "screen_1:1": "climate_default"})
+    assert r.status_code == 200, r.text
+    # Not implemented and never captured: the page still lists the layers to confirm.
+    page = web.get(f"/projects/{p}/mapping").text
+    rows = re.findall(r'data-design="([^"]+)"', page)
+    assert "btn_temp_up" in page and "Mới, cần xác nhận" in page
+    pairs = [{"design_id": n, "node_id": i, "capture_id": None, "required": True} for n, _, _, i in LAYERS]
+    assert web.put(f"/projects/{p}/mappings", json={"screen_id": "climate_default", "by": "An", "pairs": pairs}).status_code == 200, rows
+
+    run, data = web.compare(p, source="compose", serial="fake", build="1")
+    assert data["result"] == "PASS", data
+    assert web.post("/screen-runs/1/verify", data={"by": "An"}).status_code == 400, "a normal run is not enough"
+    run, data = web.compare(p, kind="verify", source="compose", serial="fake")
+    assert data["result"] == "PASS"
+    assert web.post("/screen-runs/2/verify", data={"by": " "}).status_code == 400
+    assert web.post("/screen-runs/2/verify", data={"by": "An"}, follow_redirects=False).status_code == 303
+    assert "VERIFIED" in web.get(f"/projects/{p}/pipeline").text
+
+    # Loosening a threshold in the settings is noticed until a person confirms it.
+    settings = {k: v for k, v in __import__("ui_match.services.compare_spec", fromlist=["x"]).DEFAULT_THRESHOLDS.items()}
+    web.post(f"/projects/{p}/settings", data={**settings, "position_dp": "50", "frame_unit": "dp"})
+    assert web.compare(p, kind="verify", source="compose", serial="fake")[1]["result"] == "FAIL"
+    assert "Ngưỡng" in web.get(f"/projects/{p}/pipeline").text
+    web.post(f"/projects/{p}/approve-config", data={"by": "An"})
+    assert web.compare(p, kind="verify", source="compose", serial="fake")[1]["result"] == "PASS"
+
+
+def test_bad_settings_are_refused(web):
+    p = web.project(name="climate")
+    assert web.post(f"/projects/{p}/settings", data={"position_dp": "abc"}).status_code == 400
+    assert web.post(f"/projects/{p}/settings", data={"position_dp": "nan"}).status_code == 400

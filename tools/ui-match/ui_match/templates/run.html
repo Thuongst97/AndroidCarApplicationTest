@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.id }} · {{ project.title }}{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Run {{ run.id }}</h1><p>{{ run.device or "Không dùng device" }}. {{ run.source_text|t }}.</p></div>
+<div class="row" data-run-actions>{% if run.active %}<button class="danger" hx-post="/runs/{{ run.id }}/cancel" hx-swap="none">Dừng run</button>{% endif %}<a class="button primary" data-report href="/runs/{{ run.id }}/report" {{ "hidden" if run.active }}>Xem report</a></div></div>
+<div class="stack" data-run="{{ run.id }}" data-active="{{ 1 if run.active else 0 }}">
+<div><div class="row" style="justify-content:space-between;margin-bottom:8px"><span data-progress-text>Xong {{ run.done }}/{{ screens|length }} screen</span>{{ m.verdict(run.status) }}</div>
+<div class="bar"><div data-progress style="width:{{ (100 * run.done / (screens|length or 1))|round|int }}%"></div></div></div>
+<div class="panel flush scroll"><table><thead><tr><th>Screen</th><th>Kết quả</th><th>Điểm</th><th>Ghi chú</th></tr></thead>
+<tbody data-screens>{% include "_run_rows.html" %}</tbody></table></div>
+<section><h2 style="margin-bottom:8px">Log</h2><div class="log" data-log tabindex="0">{% for l in log %}<div class="{{ l.level }}"><time>{{ l.time }}</time> {{ l.message }}</div>{% endfor %}</div></section>
+</div>
+{% endblock %}

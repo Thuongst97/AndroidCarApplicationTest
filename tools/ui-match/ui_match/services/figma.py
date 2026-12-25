@@ -1,0 +1,207 @@
+"""Figma REST client and the conversion of a Figma frame into a design spec."""
+from __future__ import annotations
+
+import re
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+
+from .elements import Node, flatten
+
+API = "https://api.figma.com/v1"
+MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
+TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
+
+
+class FigmaError(RuntimeError):
+    """`str(error)` is shown to the user. It never contains the token."""
+
+    def __init__(self, title: str, help_text: str = ""):
+        super().__init__(f"{title} {help_text}".strip())
+        self.title, self.help_text = title, help_text
+
+
+def parse_link(link: str) -> tuple[str, str | None]:
+    """File key and node id of a figma.com link. `node-id=12-34` means `12:34`."""
+    url = urlparse(link.strip())
+    parts = [p for p in url.path.split("/") if p]
+    if not (url.hostname or "").endswith("figma.com") or len(parts) < 2 or parts[0] not in ("design", "file"):
+        raise FigmaError("Link này không phải file thiết kế Figma.", "Link đúng có dạng https://www.figma.com/design/…")
+    key = parts[3] if len(parts) > 3 and parts[2] == "branch" else parts[1]
+    node = parse_qs(url.query).get("node-id", [None])[0]
+    return key, node.replace("-", ":") if node else None
+
+
+class FigmaClient:
+    def __init__(self, token: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
+        self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=60, transport=transport)
+        # Image links point to another host, which must not receive the token.
+        self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
+        self._sleep = sleep
+
+    def _get(self, path: str, **params) -> dict:
+        for attempt in range(3):
+            try:
+                r = self._api.get(path, params=params)
+            except httpx.HTTPError as e:
+                raise FigmaError("Không kết nối được tới Figma.", f"Kiểm tra mạng hoặc proxy ({type(e).__name__}).") from None
+            if r.status_code != 429:
+                break
+            wait = _seconds(r.headers.get("Retry-After"))
+            if wait > MAX_WAIT_S or attempt == 2:
+                raise FigmaError("Đã hết lượt gọi Figma API.", f"Figma yêu cầu chờ {_duration(wait)}. "
+                                 "Tài khoản View hoặc Collab chỉ có khoảng 20 lượt mỗi tháng.")
+            self._sleep(wait)
+        if r.is_success:
+            return r.json()
+        raise _error(r)
+
+    def frames(self, file_key: str) -> list[dict]:
+        """Top-level frames, also inside sections. One call, which also proves the token works."""
+        found = []
+
+        def walk(node: dict) -> None:
+            for child in node.get("children", []):
+                if child["type"] == "SECTION":
+                    walk(child)
+                elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
+                    box = child["absoluteBoundingBox"]
+                    found.append({"node_id": child["id"], "name": child["name"], "w": round(box["width"]), "h": round(box["height"])})
+
+        for page in self._get(f"/files/{file_key}", depth=3)["document"]["children"]:
+            walk(page)
+        return found
+
+    def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
+        data = self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids))["nodes"]
+        missing = [n for n in node_ids if not data.get(n)]
+        if missing:
+            raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
+        return {n: data[n]["document"] for n in node_ids}
+
+    def images(self, file_key: str, node_ids: list[str], scale: float) -> dict[str, bytes]:
+        scale = min(4.0, max(0.01, scale))
+        links = self._get(f"/images/{file_key}", ids=",".join(node_ids), format="png", scale=f"{scale:g}")["images"]
+        images = {}
+        for n in node_ids:
+            if not links.get(n):
+                raise FigmaError(f"Figma không xuất được ảnh của frame {n}.", "Kiểm tra frame có đang bị ẩn không.")
+            try:
+                r = self._files.get(links[n])  # the link expires, so download it now
+                r.raise_for_status()
+            except httpx.HTTPError:
+                raise FigmaError(f"Không tải được ảnh của frame {n}.", "Kiểm tra mạng rồi Sync lại.") from None
+            images[n] = r.content
+        return images
+
+
+def _seconds(value: str | None) -> int:
+    try:
+        return max(1, int(value or 0))
+    except ValueError:
+        return MAX_WAIT_S
+
+
+def _duration(seconds: int) -> str:
+    if seconds < 120:
+        return f"{seconds} giây"
+    return f"{round(seconds / 60)} phút" if seconds < 7200 else f"{round(seconds / 3600)} giờ"
+
+
+def _error(r: httpx.Response) -> FigmaError:
+    try:
+        body = r.json()
+        message = str(body.get("err") or body.get("message") or "")
+    except ValueError:
+        message = ""
+    low = message.lower()
+    if r.status_code in (401, 403) and "expired" in low:
+        return FigmaError("Token Figma đã hết hạn.", "Tạo token mới trong Figma: Settings, Security, Personal access tokens.")
+    if r.status_code in (401, 403) and "scope" in low:
+        return FigmaError("Token thiếu quyền đọc file.", "Tạo token mới và bật quyền file_content:read.")
+    if r.status_code in (401, 403) and "token" in low:
+        return FigmaError("Sai token Figma.", "Kiểm tra lại token đã dán đủ chưa.")
+    if r.status_code in (403, 404):
+        return FigmaError("Không có quyền đọc file này, hoặc file không tồn tại.", "Nhờ chủ file chia sẻ cho tài khoản đã tạo token.")
+    return FigmaError(f"Figma trả về lỗi {r.status_code}.", message[:200])
+
+
+# ---- Frame -> spec ---------------------------------------------------------------------------------
+
+def tag_of(layer: dict, hash_only: bool) -> str | None:
+    """`#btn_temp_up` is a tag. Without any `#` layer in the frame, names that look like a tag count."""
+    name = layer["name"].strip()
+    if name.startswith("#"):
+        return re.sub(r"[^A-Za-z0-9_]+", "_", name[1:]).strip("_") or None
+    if hash_only or name == (layer.get("characters") or "").strip() or len(name) < 2:
+        return None
+    return name if TAG_NAME.fullmatch(name) else None
+
+
+def _color(paints: list[dict], opacity: float) -> str | None:
+    visible = [p for p in paints if p.get("visible", True)]
+    if len(visible) != 1 or visible[0]["type"] != "SOLID":
+        return None
+    c = visible[0]["color"]
+    alpha = c.get("a", 1) * visible[0].get("opacity", 1) * opacity
+    rgb = "%02X%02X%02X" % tuple(round(c[k] * 255) for k in "rgb")
+    return f"#{rgb}" if alpha > 0.995 else f"#{round(alpha * 255):02X}{rgb}"
+
+
+def _has_hash(layer: dict) -> bool:
+    return layer["name"].strip().startswith("#") or any(_has_hash(c) for c in layer.get("children", []))
+
+
+def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: float | None,
+            synced_at: str | None = None) -> dict:
+    if unit == "px" and not density_dpi:
+        raise FigmaError("Frame vẽ theo px thì cần density của device.", "Điền density trong Cài đặt rồi Sync lại.")
+    divide = density_dpi / 160 if unit == "px" else 1
+    origin = frame["absoluteBoundingBox"]
+    hash_only = _has_hash(frame)
+
+    def r(v: float) -> float:
+        v = round(v / divide, 2)
+        return int(v) if v == int(v) else v
+
+    def build(layer: dict, clip: tuple, opacity: float) -> Node | None:
+        box = layer.get("absoluteBoundingBox")
+        opacity *= layer.get("opacity", 1)
+        if not layer.get("visible", True) or not box or opacity == 0:
+            return None
+        x0, y0, x1, y1 = box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"]
+        inside = min(x1, clip[2]) - max(x0, clip[0]) > 0 and min(y1, clip[3]) - max(y0, clip[1]) > 0
+        node = Node({"x": r(x0 - origin["x"]), "y": r(y0 - origin["y"]), "w": r(box["width"]), "h": r(box["height"])},
+                    tag=None if layer is frame else tag_of(layer, hash_only), visible=inside, extra={"node_id": layer["id"]})
+        if layer["type"] == "TEXT":
+            style = layer.get("style", {})
+            text = layer["characters"]
+            node.text = {"UPPER": text.upper(), "LOWER": text.lower()}.get(style.get("textCase"), text)
+            node.text_style = {"font_size_sp": r(style["fontSize"]) if style.get("fontSize") else None,
+                               "font_weight": style.get("fontWeight"), "color": _color(layer.get("fills", []), opacity)}
+        if layer.get("clipsContent"):
+            clip = (max(x0, clip[0]), max(y0, clip[1]), min(x1, clip[2]), min(y1, clip[3]))
+        node.children = [n for c in layer.get("children", []) if (n := build(c, clip, opacity))]
+        return node
+
+    root = build(frame, (origin["x"], origin["y"], origin["x"] + origin["width"], origin["y"] + origin["height"]), 1)
+    if root is None:
+        raise FigmaError(f"Frame của {screen_id} đang bị ẩn.")
+    repeated = Counter(e["id"].split("#")[0] for e in flatten(root) if "/text_" not in e["id"])
+
+    def numbered(tag: str, seen: Counter) -> str:
+        """Repeated layers (a list) get a number: item_seat_0, item_seat_1."""
+        seen[tag] += 1
+        return f"{tag}_{seen[tag] - 1}" if repeated[tag] > 1 else tag
+
+    return {
+        "schema_version": 1,
+        "screen_id": screen_id,
+        "figma": {"file_key": file_key, "node_id": frame["id"],
+                  "synced_at": synced_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
+        "frame": {"w": round(origin["width"], 2), "h": round(origin["height"], 2), "unit": unit},
+        "elements": flatten(root, numbered),
+    }

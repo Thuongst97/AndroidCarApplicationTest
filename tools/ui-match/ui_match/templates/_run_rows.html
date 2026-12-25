@@ -1,0 +1,1 @@
+{% import "_macros.html" as m %}{% for s in screens %}<tr><td class="mono"><b>{{ s.screen_id }}</b></td><td>{{ m.verdict(s.result) }}</td><td>{% if s.score %}{{ m.score_line(s.score) }}{% endif %}</td><td class="small">{{ s.error|t or "" }}</td></tr>{% endfor %}
