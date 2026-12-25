@@ -1,0 +1,30 @@
+<div class="stack">
+<div class="tally">
+  <div><strong class="num">{{ counts.PASS }}</strong>screen đạt</div>
+  <div><strong class="num">{{ counts.FAIL }}</strong>screen không đạt</div>
+  <div><strong class="num">{{ counts.ERROR }}</strong>screen lỗi khi chạy</div>
+  {% if previous %}
+  <div style="border-left:1px solid var(--line-strong);padding-left:40px"><strong class="num">{{ changes.new|length }}</strong>lỗi mới</div>
+  <div><strong class="num">{{ changes.remaining|length }}</strong>lỗi còn lại</div>
+  <div><strong class="num">{{ changes.fixed|length }}</strong>lỗi đã hết</div>
+  {% endif %}
+</div>
+{% if integrity %}<div class="notice bad"><p><b>Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
+<dl class="facts panel">
+  {% for k, v in facts %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}
+</dl>
+<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">
+{% for s in screens %}
+<article class="card">
+  <div class="mat" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}">{% endif %}</div>
+  <div class="body">
+    <div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b>{{ m.verdict(s.result) }}</div>
+    {% if s.error %}<p>{{ s.error|t }}</p>{% else %}<div>{{ m.score_line(s.score) }}</div>
+    <p class="small">{{ s.high }} cao, {{ s.medium }} vừa, {{ s.low }} thấp{% if s.new %}. <b>{{ s.new }} lỗi mới</b>{% endif %}</p>
+    <a href="{{ s.href }}">Xem chi tiết</a>{% endif %}
+  </div>
+</article>
+{% endfor %}
+</div>
+{% if changes.fixed %}<details class="panel" data-fold="fixed" data-key="fixed"><summary><b>Lỗi đã hết so với run {{ previous }}</b> ({{ changes.fixed|length }})</summary><ul class="small" style="margin-top:12px">{% for f in changes.fixed %}<li><code>{{ f.screen_id }}</code>, <code>{{ f.element_id }}</code>: {{ f.check_text|t }}</li>{% endfor %}</ul></details>{% endif %}
+</div>

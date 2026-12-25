@@ -1,0 +1,29 @@
+# Màn hình mà UI Match so với Figma. Hướng dẫn: tools/ui-match/README.md
+project: manual
+figma_file: K5tY0ymejS7gSqbPCgGnpr
+frame_unit: dp
+android:
+  module: ":manual"
+  package: com.aurelia.manual
+  main_source: manual/src/main/java
+  # Không dùng manual/src/androidTest, vì thư mục đó đã khóa (scripts/test-lock.py)
+  test_source: manual/src/uiMatch/java
+  test_package: com.aurelia.manual.uimatch
+  # Ảnh chụp không phụ thuộc cài đặt của device
+  locale: en-US
+  font_scale: 1.0
+  unit_tests: [":manual:testDebugUnitTest"]
+screens:
+  - id: home_default
+    figma_node: "4:146"
+    composable: com.aurelia.manual.ui.ManualApp
+    render: com.aurelia.manual.uimatch.HomeDefault
+  - id: sunroof_open
+    figma_node: "5:277"
+    composable: com.aurelia.manual.ui.ManualApp
+    render: com.aurelia.manual.uimatch.Sunroof
+    prepare: com.aurelia.manual.uimatch.openSunroof
+  - id: ambient_default
+    figma_node: "5:319"
+    composable: com.aurelia.manual.ui.ManualApp
+    render: com.aurelia.manual.uimatch.AmbientDefault

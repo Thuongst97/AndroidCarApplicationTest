@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Ghép thành phần · {{ project.title }}{% endblock %}
+{% block main %}
+<div class="head">
+  <div><h1>Ghép thành phần</h1><p>Kiểm tra các cặp app gợi ý, sửa cặp sai rồi xác nhận. Lần sau chỉ hỏi lại khi có thành phần mới hoặc bị mất.</p></div>
+  <form><label class="field">Screen<select name="screen" data-autosubmit>{% for s in screens %}<option {{ "selected" if s == screen_id }}>{{ s }}</option>{% endfor %}</select></label></form>
+</div>
+{% if not design or (not capture and not pairs) %}
+<div class="notice">{% if not design %}<p>Screen này chưa có thiết kế. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></p>{% endif %}{% if not capture %}<p>Screen này chưa có ảnh từ device. <a href="/projects/{{ project.id }}/capture?screen={{ screen_id }}">Chụp UI</a> hoặc <a href="/projects/{{ project.id }}/run">chạy Compose test</a></p>{% endif %}</div>
+{% else %}
+<div class="stack" data-mapping data-url="/projects/{{ project.id }}/mappings" data-screen="{{ screen_id }}">
+<div class="viewer">
+  <div class="toolbar">
+    <span class="small">{{ pairs|selectattr("confidence", "equalto", "sure")|list|length }} chắc chắn, {{ pairs|selectattr("confidence", "equalto", "likely")|list|length }} cần xem lại, {{ pairs|selectattr("confidence", "equalto", "none")|list|length }} chưa ghép</span>
+    {% if capture %}<button type="button" data-draw aria-pressed="false">Vẽ vùng che</button>{% endif %}
+  </div>
+  <div class="panes">
+    <figure><figcaption><b>Figma</b><span>Version {{ design.version }}</span></figcaption>
+      <div class="stage"><img src="{{ design.image_url }}" alt="Thiết kế Figma" style="width:100%"><div class="over">
+      {% for p in pairs if p.design_box %}<button type="button" class="mapbox {{ 'ignored' if p.ignored else p.confidence }}" data-pair="{{ loop.index0 }}" style="{{ m.place(p.design_box) }}" title="{{ p.design_id }}" aria-label="{{ p.design_id }}"></button>{% endfor %}</div></div></figure>
+    {% if capture %}<figure><figcaption><b>Device</b><span>{{ capture.label }}</span></figcaption>
+      <div class="stage" data-mask-stage><img src="{{ capture.image_url }}" alt="Ảnh từ device" style="width:100%" draggable="false"><div class="over">
+      {% for p in pairs if p.design_box %}{% if p.capture_box %}<button type="button" class="mapbox {{ 'ignored' if p.ignored else p.confidence }}" data-pair="{{ loop.index0 }}" style="{{ m.place(p.capture_box) }}" title="{{ p.capture_id }}" aria-label="{{ p.capture_id }}"></button>{% endif %}{% endfor %}
+      {% for k in masks %}<button type="button" class="mask" data-mask style="{{ m.place(k.box) }}" title="Vùng che. Bấm để xóa" aria-label="Xóa vùng che"></button>{% endfor %}</div></div></figure>{% else %}<div style="display:grid;place-items:center;text-align:center;padding:24px"><p>Chưa có ảnh từ device. Xác nhận danh sách tag dưới đây để implement, ảnh sẽ có sau khi chạy test.</p></div>{% endif %}
+  </div>
+</div>
+{% if removed %}<div class="notice warn"><p><b>Layer đã bị xóa trong Figma: {{ removed|join(", ") }}.</b></p><p>Xác nhận thì constant tương ứng sẽ bị xóa khỏi file tag.</p></div>{% endif %}
+{% if not pairs %}<p class="notice">Thiết kế này chỉ có ảnh nên không có thành phần để ghép. Vẽ vùng che nếu cần rồi xác nhận.</p>{% else %}
+<div class="panel flush scroll">
+<table>
+  <thead><tr><th>Layer Figma</th><th>Thành phần trên device</th><th>Độ tin cậy</th><th>Tùy chọn</th></tr></thead>
+  <tbody>
+  {% for p in pairs %}
+  <tr data-row="{{ loop.index0 }}" data-design="{{ p.design_id }}" data-node="{{ p.node_id or '' }}">
+    <td><b class="mono">{{ p.design_id }}</b>{% if p.text %}<div class="small muted">“{{ p.text|truncate(50) }}”</div>{% endif %}{% if p.note %}<div class="small" style="color:var(--error)">{{ p.note|t }}</div>{% endif %}</td>
+    <td>{% if not capture %}<span class="muted">Chưa có ảnh từ device</span>{% endif %}<select name="capture" {{ "hidden" if not capture }} aria-label="Thành phần ghép với {{ p.design_id }}" style="width:280px"><option value="">Không có trên device</option>{% for c in capture_ids %}<option {{ "selected" if c == p.capture_id }}>{{ c }}</option>{% endfor %}</select></td>
+    <td><span class="conf {{ p.confidence }}">{{ {"sure": "Chắc chắn", "likely": "Cần xem lại", "none": "Chưa ghép"}[p.confidence] }}</span><div class="small muted">{{ p.method|t }}</div></td>
+    <td><div class="flags">
+      <label class="check"><input type="checkbox" name="required" {{ "checked" if p.required }}>Bắt buộc</label>
+      <label class="check"><input type="checkbox" name="dynamic" {{ "checked" if p.dynamic }}>Chữ động</label>
+      <label class="check"><input type="checkbox" name="ignored" {{ "checked" if p.ignored }}>Bỏ qua</label></div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<div class="row"><label class="field">Người xác nhận<input type="text" data-by data-remember="reviewer" required></label>
+<button class="primary" data-save style="align-self:end">{{ 'Xác nhận %d cặp'|format(pairs|length) if pairs else 'Lưu vùng che' }}</button><span class="hint" data-status role="status" style="align-self:end;padding-bottom:8px"></span></div>
+</div>
+{% endif %}
+{% endblock %}

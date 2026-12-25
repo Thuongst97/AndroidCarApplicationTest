@@ -22,6 +22,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // UI Match captures (tools/ui-match) live outside src/androidTest, whose files are locked.
+    sourceSets { getByName("androidTest") { kotlin.directories.add("src/uiMatch/java") } }
     packaging {
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*.md") }
     }

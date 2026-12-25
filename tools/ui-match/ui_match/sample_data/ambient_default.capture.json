@@ -1,0 +1,300 @@
+{
+  "schema_version": 1,
+  "screen_id": "ambient_default",
+  "source": "compose_test",
+  "app": {
+    "package": "com.aurelia.manual",
+    "version": "0.1"
+  },
+  "display": {
+    "width_px": 800,
+    "height_px": 480,
+    "density_dpi": 160
+  },
+  "elements": [
+    {
+      "id": "rail",
+      "text": "M",
+      "bounds_dp": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 480
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_home",
+      "text": "Home",
+      "bounds_dp": {
+        "x": 10,
+        "y": 69,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_search",
+      "text": "Search",
+      "bounds_dp": {
+        "x": 10,
+        "y": 165,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "rail_saved",
+      "text": "Saved",
+      "bounds_dp": {
+        "x": 10,
+        "y": 261,
+        "w": 76,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_ambient",
+      "text": null,
+      "bounds_dp": {
+        "x": 96,
+        "y": 0,
+        "w": 704,
+        "h": 480
+      },
+      "text_style": null
+    },
+    {
+      "id": "back",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 14,
+        "w": 64,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "sim_ambient\/text_1",
+      "text": "Ambient light",
+      "bounds_dp": {
+        "x": 200,
+        "y": 22,
+        "w": 168,
+        "h": 33
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_2",
+      "text": "Simulator · drag the sliders",
+      "bounds_dp": {
+        "x": 200,
+        "y": 55,
+        "w": 165,
+        "h": 16
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "ambient_value",
+      "text": "Copper · 70%",
+      "bounds_dp": {
+        "x": 647,
+        "y": 34,
+        "w": 129,
+        "h": 25
+      },
+      "text_style": {
+        "font_size_sp": 22,
+        "font_weight": 500,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "ambient_preview",
+      "text": "Cabin preview",
+      "bounds_dp": {
+        "x": 120,
+        "y": 86,
+        "w": 656,
+        "h": 96
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_3",
+      "text": "Colour",
+      "bounds_dp": {
+        "x": 124,
+        "y": 186,
+        "w": 596,
+        "h": 16
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_4",
+      "text": "Copper",
+      "bounds_dp": {
+        "x": 720,
+        "y": 186,
+        "w": 52,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "hue_slider",
+      "text": null,
+      "bounds_dp": {
+        "x": 110,
+        "y": 214,
+        "w": 676,
+        "h": 30
+      },
+      "text_style": null
+    },
+    {
+      "id": "sim_ambient\/text_5",
+      "text": "Brightness",
+      "bounds_dp": {
+        "x": 124,
+        "y": 253,
+        "w": 618,
+        "h": 16
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_6",
+      "text": "70%",
+      "bounds_dp": {
+        "x": 742,
+        "y": 253,
+        "w": 30,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "brightness_slider",
+      "text": null,
+      "bounds_dp": {
+        "x": 110,
+        "y": 281,
+        "w": 676,
+        "h": 30
+      },
+      "text_style": null
+    },
+    {
+      "id": "sim_ambient\/text_7",
+      "text": "Copper",
+      "bounds_dp": {
+        "x": 142,
+        "y": 425,
+        "w": 52,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_8",
+      "text": "Ice blue",
+      "bounds_dp": {
+        "x": 248,
+        "y": 425,
+        "w": 57,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_9",
+      "text": "Violet",
+      "bounds_dp": {
+        "x": 359,
+        "y": 425,
+        "w": 41,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "sim_ambient\/text_10",
+      "text": "Save mood",
+      "bounds_dp": {
+        "x": 456,
+        "y": 425,
+        "w": 81,
+        "h": 19
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#16171A"
+      }
+    }
+  ]
+}

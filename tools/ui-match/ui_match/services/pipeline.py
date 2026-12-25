@@ -1,0 +1,217 @@
+"""Where each screen is in the end-to-end flow (plan section 0), and the checks of `verify`."""
+from __future__ import annotations
+
+import hashlib
+import re
+from pathlib import Path
+
+from sqlmodel import Session, select
+
+from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
+from ..store import Store, latest_capture, latest_design, read_json, screens_of, spec_hash
+from . import approvals, codegen
+from .repo import RepoConfig, ScreenSpec
+
+SETTLED = ("accepted", "false_positive")
+
+
+# ---- What the source code says -----------------------------------------------------------------------------
+
+def sources(config: RepoConfig) -> dict[Path, str]:
+    base = config.root / config.main_source
+    return {p: p.read_text(encoding="utf-8", errors="replace") for p in sorted(base.rglob("*.kt"))}
+
+
+def code_hash(config: RepoConfig) -> str:
+    h = hashlib.sha256()
+    for path, text in sources(config).items():
+        h.update(path.relative_to(config.root).as_posix().encode() + b"\0" + text.replace("\r\n", "\n").encode() + b"\0")
+    return h.hexdigest()
+
+
+def has_composable(files: dict[Path, str], screen: ScreenSpec) -> bool:
+    declaration = re.compile(rf"^\s*(?:(?:internal|public)\s+)?fun\s+{re.escape(screen.name)}\s*\(", re.M)
+    package = re.compile(rf"^package\s+{re.escape(screen.package)}\s*$", re.M)
+    return any(package.search(t) and declaration.search(t) for t in files.values())
+
+
+_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+_DECLARED = re.compile(r'(?:const\s+val\s+(\w+)\s*=|fun\s+(\w+)\s*\([^)]*\)\s*(?::\s*String\s*)?=)\s*"((?:[^"\\]|\\.)*)"')
+_LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+_TEMPLATE = re.compile(r"\$\{[^}]*\}|\$\w+")
+
+
+def used_tags(files: dict[Path, str]) -> list[re.Pattern]:
+    """Tags the UI code sets, as patterns: `"category_$id"` stands for every category. A constant only
+    counts where it is used, because a generated tags file declares all of them."""
+    texts = [_COMMENT.sub(" ", t) for t in files.values()]
+    patterns = set()
+
+    def add(literal: str) -> None:
+        fixed = _TEMPLATE.split(literal)
+        if literal and (len(fixed) == 1 or len(fixed[0]) >= 3):
+            patterns.add(".+".join(re.escape(f) for f in fixed))
+
+    for i, text in enumerate(texts):
+        rest = _DECLARED.sub(" ", text)
+        for literal in _LITERAL.findall(rest):
+            add(literal)
+        for const, func, literal in _DECLARED.findall(text):
+            name = const or func
+            if any(re.search(rf"\b{name}\b", _DECLARED.sub(" ", t)) for j, t in enumerate(texts) if j != i) or \
+                    re.search(rf"\b{name}\b", rest):
+                add(literal)
+    return [re.compile(p) for p in patterns]
+
+
+def missing_tags(required: list[str], files: dict[Path, str], captured: set[str] | None) -> list[str]:
+    """A capture of the current code is certain; reading the code is the fallback before the first run."""
+    if captured is not None:
+        return [t for t in required if t not in captured]
+    patterns = used_tags(files)
+    return [t for t in required if not any(p.fullmatch(t) for p in patterns)]
+
+
+# ---- State of a screen ----------------------------------------------------------------------------------------
+
+def classify(composable: bool, missing: list[str], verified_hash: str | None, design_hash: str | None,
+             last_result: str | None) -> str:
+    if not composable:
+        return "NEW"
+    if verified_hash and verified_hash != design_hash:
+        return "CHANGED"
+    if missing:
+        return "PARTIAL"
+    if verified_hash and last_result in (None, "PASS"):
+        return "VERIFIED"
+    return "IMPLEMENTED"
+
+
+def next_step(state: str, needs_confirmation: bool, last_result: str | None) -> str:
+    """`last_result`: of a run with the current design and the current code, else None."""
+    if needs_confirmation:
+        return "confirm_mapping"
+    if state in ("NEW", "PARTIAL"):
+        return "implement"
+    if state == "VERIFIED":
+        return "done"
+    if state == "CHANGED" and last_result != "PASS":
+        return "implement"
+    return "run" if last_result in (None, "ERROR", "CANCELLED") else "review"
+
+
+def latest_result(s: Session, screen: Screen) -> tuple[Run, RunScreen] | None:
+    return s.exec(select(Run, RunScreen).join(RunScreen, RunScreen.run_id == Run.id)
+                  .where(RunScreen.screen_id == screen.id, RunScreen.status.in_(("PASS", "FAIL", "ERROR")))
+                  .order_by(Run.id.desc())).first()
+
+
+def design_spec(store: Store, design: Design) -> dict:
+    return read_json(store.design_file(design.id, "json"))
+
+
+def screen_status(store: Store, s: Session, project: Project, config: RepoConfig, screen: Screen, lock: dict,
+                  files: dict[Path, str], code: str) -> dict:
+    declared = config.screen(screen.name)
+    spec = codegen.read_spec(config, screen.name)
+    entry = lock["screens"].get(screen.name)
+    composable = has_composable(files, declared)
+    if spec is None or entry is None:
+        return {"screen_id": screen.name, "state": "IMPLEMENTED" if composable else "NEW", "missing_tags": [],
+                "needs_confirmation": True, "next_step": "confirm_mapping", "problem": "Chưa có spec: chạy ui-match sync rồi ui-match gen."}
+    current = spec_hash(spec)
+    removed = codegen.removed_nodes(lock, screen.name, spec)
+    elements = {n: e for n, e in entry["elements"].items() if n not in removed}
+    changed_config = bool([x for x in approvals.unapproved(project, [screen]) if screen.name in x])
+    needs = bool(removed) or entry["spec_hash"] != current or changed_config or any(not e["confirmed"] for e in elements.values())
+
+    capture: Capture | None = latest_capture(s, screen.id)
+    captured = None
+    if capture and capture.source == "compose_test" and capture.code_hash == code:
+        captured = {e["id"] for e in read_json(store.capture_file(capture.id, "json"))["elements"]}
+    # An old tag that a person mapped to this layer counts as present under its old name.
+    names = [(screen.mapping.get(e["tag"], {}).get("capture_id") or e["tag"], e["tag"])
+             for e in elements.values() if e["required"] and not screen.mapping.get(e["tag"], {}).get("ignored")]
+    gone = set(missing_tags([on_device for on_device, _ in names], files, captured))
+    missing = [tag for on_device, tag in names if on_device in gone] if composable else [tag for _, tag in names]
+
+    last = latest_result(s, screen)
+    result = None
+    if last:
+        run, rs = last
+        design = s.get(Design, rs.design_id) if rs.design_id else None
+        if rs.code_hash == code and design and design.spec_hash == current:
+            result = rs.status
+    state = classify(composable, missing, screen.verified.get("spec_hash"), current, result)
+    return {"screen_id": screen.name, "state": state, "missing_tags": missing, "needs_confirmation": needs,
+            "next_step": next_step(state, needs, result)}
+
+
+def status(store: Store, s: Session, project: Project, config: RepoConfig, only: list[str] | None = None) -> list[dict]:
+    files, code, lock = sources(config), code_hash(config), config.read_lock()
+    return [screen_status(store, s, project, config, x, lock, files, code) for x in screens_of(s, project.id)
+            if config.screen(x.name) and (not only or x.name in only)]
+
+
+def changes(store: Store, s: Session, screen: Screen, spec: dict, lock: dict) -> list[dict]:
+    """What the designer changed since the version that was verified."""
+    old = s.exec(select(Design).where(Design.screen_id == screen.id, Design.spec_hash == screen.verified.get("spec_hash"))).first()
+    if not old:
+        return []
+    before = {e["node_id"]: e for e in codegen.with_tags(design_spec(store, old), lock)["elements"]}
+    after = {e["node_id"]: e for e in codegen.with_tags(spec, lock)["elements"]}
+    found = []
+    for node in {**before, **after}:
+        a, b = before.get(node), after.get(node)
+        if a is None or b is None:
+            found.append({"element_id": (b or a)["id"], "change": "added" if a is None else "removed"})
+            continue
+        flat_a, flat_b = ({"text": e["text"], **e["bounds_dp"], **(e["text_style"] or {})} for e in (a, b))
+        for key in flat_b:
+            if flat_a.get(key) != flat_b[key]:
+                found.append({"element_id": b["id"], "change": key, "from": flat_a.get(key), "to": flat_b[key]})
+    return found
+
+
+def fix_rounds(s: Session, screen: Screen) -> list[int]:
+    """Open findings of the last series of fix rounds, starting with the run before the first round."""
+    rows = s.exec(select(Run, RunScreen).join(RunScreen, RunScreen.run_id == Run.id)
+                  .where(RunScreen.screen_id == screen.id, RunScreen.status.in_(("PASS", "FAIL"))).order_by(Run.id)).all()
+    series: list[int] = []
+    fixed = False
+    for run, rs in rows:
+        if run.kind == "verify":
+            continue
+        count = len(s.exec(select(Finding.id).where(Finding.run_screen_id == rs.id, Finding.status.not_in(SETTLED))).all())
+        if run.fix_round == 0:
+            series, fixed = [count], False
+        else:
+            series.append(count)
+            fixed = True
+    return series if fixed else []
+
+
+# ---- verify ----------------------------------------------------------------------------------------------------
+
+def integrity(store: Store, s: Session, project: Project, config: RepoConfig) -> list[str]:
+    """Everything that decides about PASS must be as the tool wrote it and as a person confirmed it."""
+    found = []
+    lock = config.read_lock()
+    if project.lock_hash != config.lock_hash():
+        found.append("ui-match.lock.json đã bị sửa ngoài UI Match.")
+    screens = screens_of(s, project.id)
+    for x in config.screens:
+        entry = lock["screens"].get(x.id)
+        spec = codegen.read_spec(config, x.id)
+        if entry is None or spec is None:
+            found.append(f"{x.id} chưa có spec hoặc chưa chạy ui-match gen.")
+            continue
+        row = next((r for r in screens if r.name == x.id), None)
+        design = latest_design(s, row.id) if row else None
+        if spec_hash(spec) != entry["spec_hash"] or not design or design.spec_hash != entry["spec_hash"]:
+            found.append(f"Spec của {x.id} đã bị sửa, hoặc mới Sync mà chưa chạy ui-match gen.")
+    found += [f"File được sinh đã bị sửa: {p}" for p in codegen.edited_files(config, lock)]
+    found += approvals.unapproved(project, screens)
+    if config.approvals_path.is_file() and read_json(config.approvals_path) != approvals.export(project, screens):
+        found.append("ui-match/approvals.json khác với cấu hình trong UI Match.")
+    return found

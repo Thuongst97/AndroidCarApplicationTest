@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Chạy so sánh · {{ project.title }}{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Chạy so sánh</h1><p>Lấy UI mới nhất, so với thiết kế và tạo report.</p></div></div>
+<form class="stack" method="post" action="/projects/{{ project.id }}/runs">
+<section class="panel"><h2>Lấy UI từ đâu</h2><div class="stack" style="gap:12px">
+  <label class="check"><input type="radio" name="source" value="compose" {{ "checked" if project.compose }} {{ "disabled" if not project.compose }}><span><b>Compose test trong repo</b><br><span class="hint">{{ "Chạy test của từng screen trên device rồi lấy ảnh và số đo." if project.compose else "Cần khai báo repo và ui-match/screens.yaml trong Cài đặt." }}</span></span></label>
+  <label class="check"><input type="radio" name="source" value="existing" {{ "checked" if not project.compose }}><span><b>Ảnh đã chụp</b><br><span class="hint">Dùng ảnh chụp gần nhất của mỗi screen, không cần device.</span></span></label>
+  {% if project.compose %}<label class="check"><input type="checkbox" name="build" value="1">Build lại APK trước khi chạy</label>
+  <label class="check"><input type="checkbox" name="kind" value="verify"><span>Verify<br><span class="hint">Build sạch, kiểm tra file được sinh, chạy mọi screen và cả các test có sẵn. Cần bước này trước khi duyệt VERIFIED.</span></span></label>{% endif %}
+</div></section>
+<section class="panel" id="devices">{% if devices %}<h2>Device</h2><div class="stack" style="gap:10px">{% for d in devices %}<label class="check"><input type="checkbox" name="serial" value="{{ d.serial }}" {{ "checked" if loop.first }}><span><b>{{ d.model }}</b> <code>{{ d.serial }}</code> <span class="muted num">{{ d.width_px }} × {{ d.height_px }} px, {{ d.density_dpi }} dpi</span></span></label>{% endfor %}</div><p class="hint" style="margin-top:10px">Chọn nhiều device thì chạy cùng lúc, chỉ build một lần, và có bảng so giữa các device.</p>{% else %}{% include "_devices.html" %}{% endif %}</section>
+<section class="panel"><h2>Screen</h2><div class="row" style="gap:12px 28px">{% for s in screens %}<label class="check"><input type="checkbox" name="screen" value="{{ s }}" checked><span class="mono">{{ s }}</span></label>{% endfor %}</div></section>
+<div><button class="primary">Chạy so sánh</button></div>
+</form>
+{% endblock %}

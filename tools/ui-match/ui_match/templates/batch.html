@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Nhiều device, run {{ batch }} · {{ project.title }}{% endblock %}
+{% block main %}
+<div id="batch" class="stack" {% if active %}hx-get="/batches/{{ batch }}" hx-trigger="every 2s" hx-select="#batch" hx-swap="outerHTML"{% endif %}>
+<div class="head" style="margin:0"><div class="row" style="gap:16px"><h1>So giữa các device</h1>{{ m.verdict(result, big=true) }}</div></div>
+<div class="panel flush scroll"><table><thead><tr><th>Screen</th>{% for r in runs %}<th>{{ r.device }}<div class="small mono">{{ r.serial }}</div></th>{% endfor %}</tr></thead>
+<tbody>{% for name, cells in table %}<tr><td class="mono"><b>{{ name }}</b></td>{% for c in cells %}<td>{% if c %}<div class="row" style="gap:10px">{{ m.verdict(c.result) }}<a href="{{ c.href }}">Xem</a></div>{% if c.score %}<div style="margin-top:4px">{{ m.score_line(c.score) }}</div>{% endif %}{% if c.error %}<div class="small muted">{{ c.error|t }}</div>{% endif %}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+<tfoot><tr><td>Cả run</td>{% for r in runs %}<td><div class="row" style="gap:10px">{{ m.verdict(r.status) }}<a href="/runs/{{ r.id }}{{ '' if r.status in ('RUNNING', 'QUEUED') else '/report' }}">Run {{ r.id }}</a></div>{% for v in r.violations %}<div class="small" style="color:var(--error)">{{ v|t }}</div>{% endfor %}</td>{% endfor %}</tr></tfoot></table></div>
+</div>
+{% endblock %}

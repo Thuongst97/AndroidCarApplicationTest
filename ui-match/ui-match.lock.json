@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "screens": {
+    "home_default": {
+      "spec_hash": "sha256:4b28fbd18b6b7c554e6fdfa711a595aed62e66d8bc583eefcff245e3912634c5",
+      "elements": {
+        "4:147": {
+          "tag": "rail",
+          "required": true,
+          "confirmed": false
+        },
+        "I4:147;4:96": {
+          "tag": "rail_home",
+          "required": true,
+          "confirmed": false
+        },
+        "I4:147;4:100": {
+          "tag": "rail_search",
+          "required": true,
+          "confirmed": false
+        },
+        "I4:147;4:106": {
+          "tag": "rail_saved",
+          "required": true,
+          "confirmed": false
+        },
+        "4:166": {
+          "tag": "theme_toggle",
+          "required": true,
+          "confirmed": false
+        },
+        "4:170": {
+          "tag": "featured_pager",
+          "required": true,
+          "confirmed": false
+        },
+        "4:171": {
+          "tag": "featured_card_sunroof",
+          "required": true,
+          "confirmed": false
+        },
+        "4:210": {
+          "tag": "featured_dot_0",
+          "required": true,
+          "confirmed": false
+        },
+        "4:211": {
+          "tag": "featured_dot_1",
+          "required": true,
+          "confirmed": false
+        },
+        "4:212": {
+          "tag": "featured_dot_2",
+          "required": true,
+          "confirmed": false
+        },
+        "4:215": {
+          "tag": "category_assist",
+          "required": true,
+          "confirmed": false
+        },
+        "4:222": {
+          "tag": "category_comfort",
+          "required": true,
+          "confirmed": false
+        },
+        "4:230": {
+          "tag": "category_lighting",
+          "required": true,
+          "confirmed": false
+        },
+        "4:239": {
+          "tag": "category_infotainment",
+          "required": true,
+          "confirmed": false
+        },
+        "4:249": {
+          "tag": "category_safety",
+          "required": true,
+          "confirmed": false
+        },
+        "4:258": {
+          "tag": "category_care",
+          "required": true,
+          "confirmed": false
+        }
+      }
+    },
+    "sunroof_open": {
+      "spec_hash": "sha256:a1914e5e84ac7229f3d7de23a02007c6f98609123b4af22ce2583e2b6939b358",
+      "elements": {
+        "5:278": {
+          "tag": "rail",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:278;4:96": {
+          "tag": "rail_home",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:278;4:100": {
+          "tag": "rail_search",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:278;4:106": {
+          "tag": "rail_saved",
+          "required": true,
+          "confirmed": false
+        },
+        "5:294": {
+          "tag": "back",
+          "required": true,
+          "confirmed": false
+        },
+        "5:300": {
+          "tag": "sim_goal",
+          "required": true,
+          "confirmed": false
+        },
+        "5:308": {
+          "tag": "sunroof_status",
+          "required": true,
+          "confirmed": false
+        },
+        "5:309": {
+          "tag": "sunroof_pad",
+          "required": true,
+          "confirmed": false
+        },
+        "5:311": {
+          "tag": "sim_success",
+          "required": true,
+          "confirmed": false
+        }
+      }
+    },
+    "ambient_default": {
+      "spec_hash": "sha256:ac72dc2983bd84a375e5edcc587d3cf70892631d435050a8f8dc602ccac0b898",
+      "elements": {
+        "5:320": {
+          "tag": "rail",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:320;4:96": {
+          "tag": "rail_home",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:320;4:100": {
+          "tag": "rail_search",
+          "required": true,
+          "confirmed": false
+        },
+        "I5:320;4:106": {
+          "tag": "rail_saved",
+          "required": true,
+          "confirmed": false
+        },
+        "5:337": {
+          "tag": "back",
+          "required": true,
+          "confirmed": false
+        },
+        "5:335": {
+          "tag": "ambient_value",
+          "required": true,
+          "confirmed": false
+        },
+        "5:343": {
+          "tag": "ambient_preview",
+          "required": true,
+          "confirmed": false
+        },
+        "5:349": {
+          "tag": "hue_slider",
+          "required": true,
+          "confirmed": false
+        },
+        "5:354": {
+          "tag": "brightness_slider",
+          "required": true,
+          "confirmed": false
+        },
+        "5:358": {
+          "tag": "preset_copper",
+          "required": true,
+          "confirmed": false
+        },
+        "5:360": {
+          "tag": "preset_ice",
+          "required": true,
+          "confirmed": false
+        },
+        "5:362": {
+          "tag": "preset_violet",
+          "required": true,
+          "confirmed": false
+        },
+        "5:364": {
+          "tag": "save_mood",
+          "required": true,
+          "confirmed": false
+        }
+      }
+    }
+  }
+}

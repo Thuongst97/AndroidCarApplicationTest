@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ s.screen_id }} · run {{ run.id }}{% endblock %}
+{% block main %}
+<p class="small" style="margin-bottom:8px"><a href="/runs/{{ run.id }}/report">Report run {{ run.id }}</a></p>
+{% include "_screen_body.html" %}
+{% endblock %}

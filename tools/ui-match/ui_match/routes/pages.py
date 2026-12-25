@@ -1,0 +1,206 @@
+"""Projects, Pipeline, Settings, reports list."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Form, Request, Response
+from sqlmodel import select
+
+from ..i18n import LANGUAGES, script
+from ..models import Finding, Project, Run, RunScreen
+from ..sample import load_sample
+from ..services import approvals, pipeline, workflow
+from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
+from ..services.report import not_checked_count, run_screens, when
+from ..store import UserError, create_project, screens_of
+from .. import views
+from .common import S, St, find, go, page, project_info, statuses, wants_json
+
+router = APIRouter()
+
+
+@router.get("/language/{lang}")
+def set_language(request: Request, lang: str):
+    back = urlparse(request.headers.get("referer", ""))
+    response = go((back.path or "/") + (f"?{back.query}" if back.query else ""))
+    if lang in LANGUAGES:
+        response.set_cookie("language", lang, max_age=365 * 24 * 3600, samesite="strict", httponly=True)
+    return response
+
+
+@router.get("/app.{lang}.js")
+def script_file(lang: str):
+    return Response(script(lang), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+def run_row(s, run: Run) -> dict:
+    rows = run_screens(s, run.id)
+    return {"id": run.id, "kind": run.kind, "batch": run.batch, "status": run.status, "result": run.status, "device": run.device, "when": when(run.created),
+            "active": run.status in ("QUEUED", "RUNNING"),
+            "pass": sum(r.status == "PASS" for r in rows), "fail": sum(r.status == "FAIL" for r in rows),
+            "error": sum(r.status == "ERROR" for r in rows)}
+
+
+@router.get("/")
+def projects(request: Request, s: S, store: St):
+    rows = []
+    for p in s.exec(select(Project).order_by(Project.title)):
+        last = s.exec(select(Run).where(Run.project_id == p.id).order_by(Run.id.desc())).first()
+        try:
+            waiting = sum(r["next_step"] in ("confirm_mapping", "review") for r in statuses(store, s, p))
+        except (UserError, OSError, ValueError):
+            waiting = 0
+        rows.append({**project_info(p), "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
+                     "last_run": run_row(s, last) if last else None})
+    return page(request, "projects.html", projects=rows)
+
+
+@router.get("/projects/new")
+def new_project(request: Request):
+    return page(request, "project_new.html")
+
+
+@router.post("/projects")
+def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
+                 repo_dir: Annotated[str, Form()] = ""):
+    if repo_dir.strip():
+        project = workflow.open_repo(store, s, Path(repo_dir.strip()).expanduser())
+        if title.strip():
+            project.title = title.strip()[:100]
+    else:
+        project = create_project(s, name.strip(), title.strip()[:100])
+    s.commit()
+    return project_info(project) if wants_json(request) else go(f"/projects/{project.id}/{'pipeline' if project.repo_dir else 'designs'}")
+
+
+@router.post("/sample")
+def sample(request: Request, s: S, store: St):
+    project, run = load_sample(store, s)
+    if run:
+        request.app.state.jobs.start(run.id, None)
+        return go(f"/runs/{run.id}")
+    return go(f"/projects/{project.id}/reports")
+
+
+NEXT_TEXT = {"implement": "Skill implement phần còn thiếu", "run": "Chạy test", "done": "Xong"}
+
+
+@router.get("/projects/{project_id}/pipeline")
+def pipeline_page(request: Request, project_id: int, s: S, store: St):
+    project = find(s, Project, project_id)
+    config = workflow.config_of(project)
+    rows = []
+    states = {r["screen_id"]: r for r in statuses(store, s, project)}
+    for screen in screens_of(s, project.id):
+        last = pipeline.latest_result(s, screen)
+        run = None
+        if last:
+            r, rs = last
+            run = {"id": r.id, "screen_run_id": rs.id, "result": rs.status,
+                   "score": views.score(rs.kind, rs.passed, rs.total, not_checked_count(rs)) if rs.kind else {}}
+        state = states.get(screen.name)
+        if not state:  # not declared in screens.yaml: compared by hand, outside the flow
+            rows.append({"screen_id": screen.name, "state": "VERIFIED" if screen.verified else "Ngoài luồng", "step": 6 if run else 1, "run": run, "outside": True,
+                         "next_text": "Xong" if screen.verified else "So thủ công, không nằm trong screens.yaml" if config else "So thủ công"})
+            continue
+        step = {"confirm_mapping": 3, "implement": 4, "run": 5, "review": 7, "done": 7}[state["next_step"]]
+        if state.get("problem"):
+            step = 1
+        waiting = state["next_step"] if state["next_step"] in ("confirm_mapping", "review") else None
+        action = None
+        if state.get("problem"):
+            waiting, action = "confirm_mapping", {"label": "Đọc Figma", "href": f"/projects/{project.id}/designs"}
+        elif waiting == "confirm_mapping":
+            action = {"label": "Xác nhận mapping", "href": f"/projects/{project.id}/mapping?screen={screen.name}"}
+        elif waiting == "review" and run:
+            action = {"label": "Duyệt kết quả", "href": f"/runs/{run['id']}/screens/{run['screen_run_id']}"}
+        by = screen.verified.get("by")
+        rows.append({"screen_id": screen.name, "state": state["state"], "missing": state["missing_tags"], "step": step, "waiting": waiting,
+                     "action": action, "run": run, "rounds": pipeline.fix_rounds(s, screen),
+                     "skipped_implement": state["state"] == "IMPLEMENTED",
+                     "next_text": f"Xong, {by} đã duyệt" if state["next_step"] == "done" and by else NEXT_TEXT.get(state["next_step"], "")})
+    rows.sort(key=lambda r: not r.get("waiting"))
+    return page(request, "pipeline.html", project=project, page="pipeline", rows=rows,
+                config_changed=approvals.unapproved(project, screens_of(s, project.id)))
+
+
+@router.post("/projects/{project_id}/approve-config")
+def approve_config(project_id: int, s: S, by: Annotated[str, Form()]):
+    project = find(s, Project, project_id)
+    if not by.strip():
+        raise UserError("Nhập tên người xác nhận.")
+    approvals.approve_settings(project, by.strip())
+    for x in screens_of(s, project.id):
+        if x.mapping or x.masks:
+            approvals.approve_screen(project, x, by.strip())
+    s.add(project)
+    workflow.save_approvals(s, project)
+    s.commit()
+    return go(f"/projects/{project.id}/pipeline")
+
+
+@router.get("/projects/{project_id}/reports")
+def reports(request: Request, project_id: int, s: S):
+    project = find(s, Project, project_id)
+    runs = s.exec(select(Run).where(Run.project_id == project.id).order_by(Run.id.desc()).limit(100))
+    return page(request, "reports.html", project=project, page="reports", runs=[run_row(s, r) for r in runs])
+
+
+THRESHOLD_TEXT = {
+    "position_dp": ("Vị trí x, y lệch tối đa", "dp"), "size_dp": ("Rộng, cao lệch tối đa", "dp"),
+    "text_size_dp": ("Rộng, cao của chữ lệch tối đa", "dp"), "delta_e": ("Màu lệch tối đa", "Delta E"),
+    "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
+    "pass_percent": ("Điểm tối thiểu để PASS", "%"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
+    "cell_delta_e": ("Chỉ có ảnh: màu lệch tối đa của một ô", "Delta E"),
+}
+
+
+@router.get("/projects/{project_id}/settings")
+def settings(request: Request, project_id: int, s: S, saved: int = 0):
+    project = find(s, Project, project_id)
+    rejected: dict[str, int] = {}
+    for f in s.exec(select(Finding).join(RunScreen, RunScreen.id == Finding.run_screen_id)
+                    .where(Finding.project_id == project.id, Finding.status == "false_positive")):
+        rejected[CHECK_TEXT[f.check]] = rejected.get(CHECK_TEXT[f.check], 0) + 1
+    return page(request, "settings.html", project=project, page="settings", p=project,
+                thresholds=[(k, *THRESHOLD_TEXT[k], project.thresholds[k]) for k in DEFAULT_THRESHOLDS],
+                rejected=sorted(rejected.items(), key=lambda x: -x[1]),
+                **({"flash": {"kind": "good", "text": "Đã lưu."}} if saved else {}))
+
+
+@router.post("/projects/{project_id}/settings")
+async def save_settings(request: Request, project_id: int, s: S):
+    project = find(s, Project, project_id)
+    form = await request.form()
+
+    def number(key: str, low: float, high: float) -> float:
+        try:
+            value = float(str(form.get(key, "")).replace(",", ".") or 0)
+        except ValueError:
+            value = float("nan")
+        if not low <= value <= high:
+            raise UserError(f"Giá trị của “{THRESHOLD_TEXT.get(key, (key,))[0]}” phải từ {low:g} đến {high:g}.")
+        return value
+
+    limits = {"pass_percent": (0, 100), "cell_ssim": (0, 1)}
+    project.thresholds = {k: number(k, *limits.get(k, (0, 1000))) for k in DEFAULT_THRESHOLDS}
+    project.insets = {k: v for k in ("top", "bottom", "left", "right") if (v := number(f"inset_{k}", -1000, 1000))}
+    project.frame_unit = "px" if form.get("frame_unit") == "px" else "dp"
+    project.density_dpi = int(number("density_dpi", 0, 1000)) or None
+    if project.frame_unit == "px" and not project.density_dpi:
+        raise UserError("Frame vẽ theo px thì cần density của device.")
+    s.add(project)
+    workflow.save_approvals(s, project)
+    s.commit()
+    return go(f"/projects/{project.id}/settings?saved=1")
+
+
+@router.post("/projects/{project_id}/reload-repo")
+def reload_repo(project_id: int, s: S, store: St):
+    project = find(s, Project, project_id)
+    workflow.open_repo(store, s, Path(project.repo_dir))
+    workflow.import_repo(store, s, project)
+    s.commit()
+    return go(f"/projects/{project.id}/settings?saved=1")

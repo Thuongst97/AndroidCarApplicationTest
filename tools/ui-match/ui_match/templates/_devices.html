@@ -1,0 +1,11 @@
+{% if devices %}
+<fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;padding:0;margin-bottom:8px">Device đang cắm</legend>
+<div class="stack" style="gap:10px">
+{% for d in devices %}
+<label class="check"><input type="radio" name="serial" value="{{ d.serial }}" {{ "checked" if loop.first }}>
+  <span><b>{{ d.model }}</b> <code>{{ d.serial }}</code> <span class="muted num">{{ d.width_px }} × {{ d.height_px }} px, {{ d.density_dpi }} dpi ({{ d.width_dp }} × {{ d.height_dp }} dp)</span></span></label>
+{% if d.displays|length > 1 %}<label class="field" style="max-width:320px;margin-left:24px">Màn hình cần chụp<select name="display_{{ d.serial }}">{% for x in d.displays %}<option value="{{ x.id }}">{{ x.name|t }}</option>{% endfor %}</select></label>{% endif %}
+{% endfor %}</div></fieldset>
+{% else %}
+<div class="notice warn"><p><b>Không thấy device nào.</b></p><p>Kiểm tra cáp USB và bật USB debugging, rồi chạy <code>adb devices</code>. Device phải hiện chữ <code>device</code>; nếu là <code>unauthorized</code> thì bấm Allow trên màn hình device.</p>{% if device_error %}<p class="mono small">{{ device_error|t }}</p>{% endif %}</div>
+{% endif %}

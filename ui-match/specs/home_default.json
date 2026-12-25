@@ -1,0 +1,512 @@
+{
+  "schema_version": 1,
+  "screen_id": "home_default",
+  "figma": {
+    "file_key": "K5tY0ymejS7gSqbPCgGnpr",
+    "node_id": "4:146",
+    "synced_at": "2026-12-25T11:17:59Z"
+  },
+  "frame": {
+    "w": 800,
+    "h": 480,
+    "unit": "dp"
+  },
+  "elements": [
+    {
+      "id": "rail",
+      "node_id": "4:147",
+      "text": "M",
+      "bounds_dp": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 480
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_home",
+      "node_id": "I4:147;4:96",
+      "text": "Home",
+      "bounds_dp": {
+        "x": 8,
+        "y": 74,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "rail_search",
+      "node_id": "I4:147;4:100",
+      "text": "Search",
+      "bounds_dp": {
+        "x": 8,
+        "y": 170,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "rail_saved",
+      "node_id": "I4:147;4:106",
+      "text": "Saved",
+      "bounds_dp": {
+        "x": 8,
+        "y": 266,
+        "w": 80,
+        "h": 80
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "root/text_1",
+      "node_id": "4:164",
+      "text": "Manual",
+      "bounds_dp": {
+        "x": 120,
+        "y": 19,
+        "w": 121,
+        "h": 40
+      },
+      "text_style": {
+        "font_size_sp": 34,
+        "font_weight": 600,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "root/text_2",
+      "node_id": "4:165",
+      "text": "Aurelia GT · Owner's guide",
+      "bounds_dp": {
+        "x": 120,
+        "y": 59,
+        "w": 175,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "theme_toggle",
+      "node_id": "4:166",
+      "text": null,
+      "bounds_dp": {
+        "x": 712,
+        "y": 16,
+        "w": 64,
+        "h": 64
+      },
+      "text_style": null
+    },
+    {
+      "id": "featured_pager",
+      "node_id": "4:170",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 96,
+        "w": 656,
+        "h": 150
+      },
+      "text_style": null
+    },
+    {
+      "id": "featured_card_sunroof",
+      "node_id": "4:171",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 96,
+        "w": 656,
+        "h": 150
+      },
+      "text_style": null
+    },
+    {
+      "id": "featured_card_sunroof/text_1",
+      "node_id": "I4:171;2:67",
+      "text": "FEATURED",
+      "bounds_dp": {
+        "x": 148,
+        "y": 114,
+        "w": 72,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "featured_card_sunroof/text_2",
+      "node_id": "I4:171;2:68",
+      "text": "Panoramic sunroof",
+      "bounds_dp": {
+        "x": 148,
+        "y": 136,
+        "w": 255,
+        "h": 34
+      },
+      "text_style": {
+        "font_size_sp": 28,
+        "font_weight": 600,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "featured_card_sunroof/text_3",
+      "node_id": "I4:171;2:69",
+      "text": "Open, tilt and shade with one swipe",
+      "bounds_dp": {
+        "x": 148,
+        "y": 174,
+        "w": 305,
+        "h": 26
+      },
+      "text_style": {
+        "font_size_sp": 18,
+        "font_weight": 400,
+        "color": "#D8D3CB"
+      }
+    },
+    {
+      "id": "featured_card_sunroof/text_4",
+      "node_id": "I4:171;2:71",
+      "text": "Open guide",
+      "bounds_dp": {
+        "x": 148,
+        "y": 204,
+        "w": 89,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#C98B5A"
+      }
+    },
+    {
+      "id": "featured_dot_0",
+      "node_id": "4:210",
+      "text": null,
+      "bounds_dp": {
+        "x": 418,
+        "y": 254,
+        "w": 24,
+        "h": 8
+      },
+      "text_style": null
+    },
+    {
+      "id": "featured_dot_1",
+      "node_id": "4:211",
+      "text": null,
+      "bounds_dp": {
+        "x": 450,
+        "y": 254,
+        "w": 8,
+        "h": 8
+      },
+      "text_style": null
+    },
+    {
+      "id": "featured_dot_2",
+      "node_id": "4:212",
+      "text": null,
+      "bounds_dp": {
+        "x": 466,
+        "y": 254,
+        "w": 8,
+        "h": 8
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_assist",
+      "node_id": "4:215",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 272,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_assist/text_1",
+      "node_id": "I4:215;2:60",
+      "text": "Driving Assist",
+      "bounds_dp": {
+        "x": 181,
+        "y": 296,
+        "w": 106,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_assist/text_2",
+      "node_id": "I4:215;2:61",
+      "text": "6 guides",
+      "bounds_dp": {
+        "x": 181,
+        "y": 318,
+        "w": 57,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "category_comfort",
+      "node_id": "4:222",
+      "text": null,
+      "bounds_dp": {
+        "x": 344,
+        "y": 272,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_comfort/text_1",
+      "node_id": "I4:222;2:60",
+      "text": "Comfort",
+      "bounds_dp": {
+        "x": 405,
+        "y": 296,
+        "w": 64,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_comfort/text_2",
+      "node_id": "I4:222;2:61",
+      "text": "8 guides",
+      "bounds_dp": {
+        "x": 405,
+        "y": 318,
+        "w": 57,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "category_lighting",
+      "node_id": "4:230",
+      "text": null,
+      "bounds_dp": {
+        "x": 568,
+        "y": 272,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_lighting/text_1",
+      "node_id": "I4:230;2:60",
+      "text": "Lighting",
+      "bounds_dp": {
+        "x": 629,
+        "y": 296,
+        "w": 62,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_lighting/text_2",
+      "node_id": "I4:230;2:61",
+      "text": "5 guides",
+      "bounds_dp": {
+        "x": 629,
+        "y": 318,
+        "w": 57,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "category_infotainment",
+      "node_id": "4:239",
+      "text": null,
+      "bounds_dp": {
+        "x": 120,
+        "y": 372,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_infotainment/text_1",
+      "node_id": "I4:239;2:60",
+      "text": "Infotainment",
+      "bounds_dp": {
+        "x": 181,
+        "y": 396,
+        "w": 97,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_infotainment/text_2",
+      "node_id": "I4:239;2:61",
+      "text": "9 guides",
+      "bounds_dp": {
+        "x": 181,
+        "y": 418,
+        "w": 57,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "category_safety",
+      "node_id": "4:249",
+      "text": null,
+      "bounds_dp": {
+        "x": 344,
+        "y": 372,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_safety/text_1",
+      "node_id": "I4:249;2:60",
+      "text": "Safety",
+      "bounds_dp": {
+        "x": 405,
+        "y": 396,
+        "w": 50,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_safety/text_2",
+      "node_id": "I4:249;2:61",
+      "text": "7 guides",
+      "bounds_dp": {
+        "x": 405,
+        "y": 418,
+        "w": 57,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    },
+    {
+      "id": "category_care",
+      "node_id": "4:258",
+      "text": null,
+      "bounds_dp": {
+        "x": 568,
+        "y": 372,
+        "w": 208,
+        "h": 88
+      },
+      "text_style": null
+    },
+    {
+      "id": "category_care/text_1",
+      "node_id": "I4:258;2:60",
+      "text": "Care & Service",
+      "bounds_dp": {
+        "x": 629,
+        "y": 396,
+        "w": 113,
+        "h": 20
+      },
+      "text_style": {
+        "font_size_sp": 16,
+        "font_weight": 500,
+        "color": "#F2EFEA"
+      }
+    },
+    {
+      "id": "category_care/text_2",
+      "node_id": "I4:258;2:61",
+      "text": "4 guides",
+      "bounds_dp": {
+        "x": 629,
+        "y": 418,
+        "w": 58,
+        "h": 18
+      },
+      "text_style": {
+        "font_size_sp": 14,
+        "font_weight": 400,
+        "color": "#A4A6AD"
+      }
+    }
+  ]
+}

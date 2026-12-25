@@ -1,0 +1,13 @@
+<article class="finding {{ f.severity }}" id="finding-{{ f.id }}" data-finding="{{ f.id }}">
+  <button type="button" class="n" data-focus-finding="{{ f.id }}" aria-label="Phóng tới lỗi {{ f.number }}">{{ f.number }}</button>
+  <div class="what"><b class="mono">{{ f.element_id }}</b>{% if f.label and f.check != "text" %} <span class="small muted">“{{ f.label|truncate(32) }}”</span>{% endif %}<div><span class="sev {{ f.severity }}">{{ {"high": "Cao", "medium": "Vừa", "low": "Thấp"}[f.severity] }}</span>, {{ f.check_text }}{% if f.is_new %} <span class="state">MỚI</span>{% endif %}</div>{% if f.note %}<div class="small" style="color:var(--error)">{{ f.note|t }}</div>{% endif %}</div>
+  <div>
+    <dl class="values num"><div><dt>Figma</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.expected_css }}"></span>{% endif %}{{ f.expected_text }}</dd></div><div><dt>Device</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.actual_css }}"></span>{% endif %}{{ f.actual_text }}</dd></div>{% if f.delta_text %}<div><dt>Lệch</dt><dd class="delta">{{ f.delta_text }}</dd></div>{% endif %}</dl>
+    {% if f.ruler %}<div class="ruler" aria-hidden="true"><span class="gap" style="left:{{ f.ruler.left }}%;width:{{ f.ruler.width }}%"></span><span class="e" style="left:{{ f.ruler.expected }}%"></span><span class="a" style="left:{{ f.ruler.actual }}%"></span></div>{% endif %}
+  </div>
+  <div>
+    {% if standalone %}<span class="reviewed">{{ f.status_text }}</span>{% else %}
+    <div class="review" role="group" aria-label="Duyệt lỗi {{ f.number }}">{% for value, label in [("bug", "Lỗi thật"), ("accepted", "Chấp nhận"), ("false_positive", "Báo nhầm")] %}<button type="button" aria-pressed="{{ 'true' if f.status == value else 'false' }}" data-review="{{ value }}" data-id="{{ f.id }}">{{ label }}</button>{% endfor %}</div>{% endif %}
+    {% if f.reviewer %}<p class="reviewed" style="margin-top:6px;text-align:right">{{ f.reviewer }}, {{ f.reviewed_at }}{% if f.reason %}<br>{{ f.reason }}{% endif %}</p>{% endif %}
+  </div>
+</article>

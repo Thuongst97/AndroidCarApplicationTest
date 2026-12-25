@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "settings": {
+    "thresholds": {
+      "position_dp": 2.0,
+      "size_dp": 2.0,
+      "text_size_dp": 4.0,
+      "delta_e": 2.0,
+      "font_size_sp": 0.5,
+      "medium_dp": 4.0,
+      "high_dp": 8.0,
+      "pass_percent": 95.0,
+      "cell_ssim": 0.75,
+      "cell_delta_e": 5.0
+    },
+    "insets": {},
+    "frame_unit": "dp",
+    "density_dpi": null
+  },
+  "screens": {},
+  "approved": {
+    "settings": {
+      "hash": "sha256:5ed1a4b3c4da02839b1db424c0c8ea694b350854f5e2310973fbce0de2c2fa1d",
+      "by": "mặc định",
+      "at": "2026-12-25T11:17:58Z"
+    }
+  },
+  "verified": {}
+}

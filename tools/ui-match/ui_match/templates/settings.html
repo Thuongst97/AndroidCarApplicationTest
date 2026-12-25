@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Cài đặt · {{ project.title }}{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Cài đặt</h1><p>Đổi ngưỡng hoặc phần bù thì cần có người xác nhận lại ở trang Pipeline trước khi Verify.</p></div></div>
+<div class="stack">
+<form class="stack" method="post">
+<section class="panel"><h2>Ngưỡng</h2><div class="form">{% for key, label, unit, value in thresholds %}<label class="field">{{ label|t }}<input type="number" step="any" name="{{ key }}" value="{{ value }}" required><span class="hint">{{ unit|t }}</span></label>{% endfor %}</div></section>
+<section class="panel"><h2>Frame Figma</h2><div class="form">
+<label class="field">Đơn vị<select name="frame_unit"><option value="dp" {{ "selected" if p.frame_unit == "dp" }}>dp</option><option value="px" {{ "selected" if p.frame_unit == "px" }}>px</option></select></label>
+<label class="field">Density của device<input type="number" name="density_dpi" value="{{ p.density_dpi or '' }}" min="0"><span class="hint">dpi, chỉ cần khi frame vẽ theo px</span></label></div></section>
+<section class="panel"><h2>Phần bù cho system bar</h2><p class="hint" style="margin-bottom:12px">Số dương: Figma có vẽ mà ảnh chụp không có. Số âm: ảnh chụp có mà Figma không vẽ. Đơn vị dp.</p>
+<div class="form">{% for key, label in [("top", "Trên"), ("bottom", "Dưới"), ("left", "Trái"), ("right", "Phải")] %}<label class="field">{{ label }}<input type="number" step="any" name="inset_{{ key }}" value="{{ p.insets.get(key, 0) }}"></label>{% endfor %}</div></section>
+<div><button class="primary">Lưu cài đặt</button></div>
+</form>
+{% if p.repo_dir %}<section class="panel"><h2>Repo</h2><p class="mono" style="overflow-wrap:anywhere">{{ p.repo_dir }}</p>
+<form method="post" action="/projects/{{ project.id }}/reload-repo" style="margin-top:12px"><button>Nạp lại từ repo</button> <span class="hint">Dùng sau khi git pull: lấy screens.yaml, spec, lock file và phần đã duyệt trong thư mục ui-match.</span></form></section>{% endif %}
+<section class="panel"><h2>Lỗi bị đánh dấu Báo nhầm</h2>{% if rejected %}<ul>{% for name, n in rejected %}<li><b class="num">{{ n }}</b> {{ name|t }}</li>{% endfor %}</ul><p class="hint" style="margin-top:8px">Tiêu chí nào có nhiều Báo nhầm thì nên xem lại ngưỡng.</p>{% else %}<p class="muted">Chưa có.</p>{% endif %}</section>
+</div>
+{% endblock %}

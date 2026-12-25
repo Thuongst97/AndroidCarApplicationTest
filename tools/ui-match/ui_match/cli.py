@@ -1,0 +1,249 @@
+"""ui-match: the same steps as the web app, for the skill and the terminal.
+
+Exit codes of run and verify: 0 PASS, 1 FAIL, 2 ERROR. The other commands: 0 done, 2 failed.
+There is deliberately no command that changes a threshold, a mask, a mapping or a finding, or that
+sets VERIFIED: a person does that in the web app.
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import sys
+from pathlib import Path
+
+from .i18n import t
+from .services import codegen, device, figma, pipeline, report, runner, setup, token, workflow
+from .services.repo import find_repo, load_config
+from .store import Store, UserError, project_by_name, screens_of, text_of
+
+NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
+EXIT = {"PASS": 0, "FAIL": 1}
+
+
+def note(message: str) -> None:
+    """Progress goes to stderr, so that stdout is only JSON with --json."""
+    print(t(message), file=sys.stderr, flush=True)
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="ui-match", description=t("So UI của app Android với thiết kế Figma."))
+    commands = p.add_subparsers(dest="command", required=True)
+
+    serve = commands.add_parser("serve", help=t("mở web app ở 127.0.0.1"))
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
+
+    c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("token", help=t("lưu token Figma vào kho mật khẩu của máy"))
+    c.add_argument("link", nargs="?", help=t("link file Figma để thử token trước khi lưu"))
+    c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
+    c.add_argument("link", help=t("link file Figma"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là agents (.agents/skills)"))
+    c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
+    c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill"))
+
+    def command(name: str, text: str, many=True):
+        c = commands.add_parser(name, help=t(text))
+        c.add_argument("--project", help=t("tên project, mặc định lấy từ ui-match/screens.yaml của repo hiện tại"))
+        c.add_argument("--screen", action="append" if many else "store", required=not many, help=t("chỉ làm screen này" + (", dùng được nhiều lần" if many else "")))
+        c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+        c.add_argument("--data", help=argparse.SUPPRESS)
+        return c
+
+    command("sync", "tải thiết kế từ Figma và ghi spec vào repo")
+    command("gen", "sinh file tag và Compose test từ spec")
+    command("status", "trạng thái và bước tiếp theo của từng screen")
+    command("changes", "designer đã đổi gì so với bản đã Verify", many=False)
+    for name, text in (("run", "chạy Compose test, so với Figma, tạo report"),
+                       ("verify", "build sạch, chạy lại tất cả, kiểm tra không ai sửa file được sinh, ngưỡng hay vùng che")):
+        c = command(name, text)
+        c.add_argument("--device", action="append", help=t("serial của device, cần khi có nhiều device, dùng được nhiều lần"))
+        c.add_argument("--all-devices", action="store_true", help=t("chạy cùng lúc trên mọi device đang kết nối"))
+        c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
+        if name == "run":
+            c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
+            c.add_argument("--source", choices=("compose", "existing"), help=t("existing: dùng ảnh đã chụp, không cần device"))
+            c.add_argument("--fix-round", type=int, choices=range(0, 4), default=0, metavar="0..3", help=t("vòng sửa thứ mấy của skill"))
+    return p
+
+
+def open_project(store: Store, s, name: str | None):
+    root = find_repo(Path.cwd())
+    if root and name in (None, load_config(root).project):
+        project = workflow.open_repo(store, s, root)
+        s.commit()
+        return project
+    project = project_by_name(s, name) if name else None
+    if not project:
+        raise UserError(f"Không tìm thấy project “{name}”." if name else "Không thấy ui-match/screens.yaml. Chạy trong repo của app, hoặc thêm --project.")
+    return project
+
+
+def chosen(s, project, names: list[str] | None) -> list:
+    screens = screens_of(s, project.id)
+    if unknown := set(names or ()) - {x.name for x in screens}:
+        raise UserError(f"Không có screen “{sorted(unknown)[0]}” trong project {project.name}.")
+    return [x for x in screens if not names or x.name in names]
+
+
+def do_sync(a, store, s, project, tools):
+    config = workflow.config_of(project)
+    nodes = {x.name: x.figma_node for x in chosen(s, project, a.screen) if x.figma_node and (not config or config.screen(x.name))}
+    client = tools["figma"](token.get() or "")
+    if not token.get() and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    done = workflow.sync(store, s, project, client, nodes)
+    s.commit()
+    rows = [{"screen_id": n, "version": d.version} for n, d in zip(nodes, done)]
+    return {"schema_version": 1, "designs": rows}, [f"{r['screen_id']}: version {r['version']}" for r in rows]
+
+
+def do_gen(a, store, s, project, tools):
+    changed = workflow.gen(s, project)
+    s.commit()
+    return {"schema_version": 1, "changed_files": changed}, changed or ["Không có gì thay đổi."]
+
+
+def do_status(a, store, s, project, tools):
+    config = workflow.config_of(project)
+    if not config:
+        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+    rows = pipeline.status(store, s, project, config, [x.name for x in chosen(s, project, a.screen)])
+    for r in rows:
+        if problem := r.pop("problem", None):
+            note(f"{r['screen_id']}: {problem}")
+    lines = [f"{r['screen_id']:<28}{r['state']:<13}{r['next_step']:<16}{', '.join(r['missing_tags'])}" for r in rows]
+    return {"schema_version": 1, "screens": rows}, lines
+
+
+def do_changes(a, store, s, project, tools):
+    screen = chosen(s, project, [a.screen])[0]
+    config = workflow.config_of(project)
+    spec = codegen.read_spec(config, screen.name) if config else None
+    if not spec:
+        raise UserError("Screen này chưa có spec.")
+    found = pipeline.changes(store, s, screen, spec, config.read_lock())
+    lines = [f"{c['element_id']}: {c['change']}" + (f" {c['from']} thành {c['to']}" if "to" in c else "") for c in found]
+    return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã Verify."]
+
+
+def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str]) -> list[str]:
+    for serial in wanted or ():
+        if serial not in serials:
+            raise UserError(f"Không thấy device {serial}. Đang có: {', '.join(serials) or 'không có device nào'}.")
+    if wanted and not everything:
+        return list(dict.fromkeys(wanted))
+    if not serials:
+        raise UserError("Không có device nào đang kết nối.")
+    if len(serials) > 1 and not everything:
+        raise UserError(f"Có nhiều device, thêm --device hoặc --all-devices: {', '.join(serials)}.")
+    return serials
+
+
+def do_run(a, store, s, project, tools):
+    config = workflow.config_of(project)
+    verify = a.command == "verify"
+    source = "compose" if verify else a.source or ("compose" if config else "existing")
+    if verify and not config:
+        raise UserError("verify cần repo có ui-match/screens.yaml.")
+    screens = chosen(s, project, a.screen)
+    if source == "compose" and config:
+        screens = [x for x in screens if config.screen(x.name)]
+    serials = pick_devices(a.device, a.all_devices, tools["serials"]()) if source == "compose" else [None]
+    runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
+                               build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
+    s.commit()
+    status = runner.execute_all(store, runs, echo=note, **tools["execution"])
+    s.expire_all()
+    results = [report.run_json(s, run) for run in runs]
+    if getattr(a, "fix_round", 0) and len(runs) == 1:
+        for x in screens:
+            rounds = pipeline.fix_rounds(s, x)
+            if len(rounds) > 1 and rounds[-1] >= rounds[-2] and rounds[-1]:
+                note(f"{x.name}: vòng {a.fix_round} không giảm lỗi ({rounds[-2]} thành {rounds[-1]}). Dừng sửa và để người xem.")
+    lines = []
+    for run, data in zip(runs, results):
+        name = f"[{run.serial}] " if len(runs) > 1 else ""
+        lines += [f"{name}{x['screen_id']}: {x['result']} {x['checks']['passed']}/{x['checks']['total']}" for x in data["screens"]]
+        if a.out:
+            folder = a.out / "".join(c if c.isalnum() or c in "-." else "_" for c in run.serial) if len(runs) > 1 else a.out
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "report.html").write_text(report.standalone_html(store, s, run), encoding="utf-8")
+            (folder / "report.json").write_text(text_of(data), encoding="utf-8")
+    data = results[0] if len(runs) == 1 else {
+        "schema_version": 1, "result": status, "report_url": f"{report.BASE_URL}/batches/{runs[0].id}",
+        "runs": [{"device": run.serial, **x} for run, x in zip(runs, results)]}
+    return data, [*lines, f"Kết quả: {status}", f"Report: {data['report_url']}"], EXIT.get(status, 2)
+
+
+def do_doctor(a, tools):
+    rows = setup.doctor(Path.cwd(), tools["serials"])
+    ok = all(r["ok"] for r in rows)
+    return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}" for r in rows], 0 if ok else 2
+
+
+def do_token(a, tools):
+    value = getpass.getpass(t("Dán token Figma (không hiện khi gõ): ")).strip()
+    if not value:
+        raise UserError("Chưa có token.")
+    if a.link:
+        tools["figma"](value).frames(figma.parse_link(a.link)[0])
+    if not token.save(value):
+        raise UserError("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+    return {}, ["Đã lưu token."], 0
+
+
+def do_frames(a, tools):
+    if not token.get() and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    key, node = figma.parse_link(a.link)
+    frames = tools["figma"](token.get() or "").frames(key)
+    return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
+            [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
+
+
+def do_install_skill(a, tools):
+    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md), 0
+
+
+# These work without a project.
+SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "install-skill": do_install_skill}
+DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "run": do_run, "verify": do_run}
+
+
+def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, serials=device.list_serials, execution: dict | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # Vietnamese on a Windows console
+    a = parser().parse_args(argv)
+    tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
+    if a.command == "serve":
+        store = Store(a.data)
+        import uvicorn
+
+        from .main import create_app
+        uvicorn.run(create_app(store), host="127.0.0.1", port=a.port)
+        return 0
+    try:
+        if a.command in SETUP:
+            data, lines, *code = SETUP[a.command](a, tools)
+        else:
+            store = Store(a.data)
+            with store.session() as s:
+                data, lines, *code = DO[a.command](a, store, s, open_project(store, s, a.project), tools)
+    except figma.FigmaError as e:
+        note(f"{e.title} {e.help_text}".strip())
+        return 2
+    except runner.EXPECTED as e:
+        note(str(e))
+        return 2
+    print(json.dumps(data, indent=2, ensure_ascii=False) if getattr(a, "json", False) else "\n".join(map(t, lines)))
+    return code[0] if code else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,80 @@
+import json
+from pathlib import Path
+
+import pytest
+from helpers import FakeFigma, make_repo
+
+from ui_match import cli
+from ui_match.services import setup, token
+
+LINK = "https://www.figma.com/design/FILE/Climate?node-id=1-1"
+
+
+@pytest.fixture
+def ui(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("UI_MATCH_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("JAVA_HOME", "/jdk")
+
+    def call(*argv):
+        code = cli.main(list(argv), figma_client=FakeFigma().client, serials=lambda: call.serials)
+        out = capsys.readouterr()
+        call.err = out.err
+        return code, out.out
+    call.serials = ["fake"]
+    return call
+
+
+def test_doctor_says_what_is_missing(ui, tmp_path, monkeypatch):
+    monkeypatch.setattr(token, "get", lambda: None)
+    ui.serials = []
+    code, out = ui("doctor", "--json")
+    assert code == 2 and {c["check"]: c["ok"] for c in json.loads(out)["checks"]} == {"device": False, "figma_token": False, "java": True, "repo": False}
+    assert not (tmp_path / "data").exists(), "a check leaves nothing behind"
+    monkeypatch.setattr(token, "get", lambda: "figd_secret")
+    root = make_repo(tmp_path / "repo")
+    for name in ("gradlew", "gradlew.bat"):
+        (root / name).touch()
+    monkeypatch.chdir(root)
+    ui.serials = ["A1"]
+    code, out = ui("doctor", "--json")
+    assert code == 0 and json.loads(out)["ok"] and "figd_secret" not in out
+
+
+def test_frames_of_a_link(ui):
+    code, out = ui("frames", LINK, "--json")
+    data = json.loads(out)
+    assert code == 0 and (data["figma_file"], data["linked_node"], data["frames"][0]["node_id"]) == ("FILE", "1:1", "1:1")
+    assert ui("frames", "https://example.com/x")[0] == 2
+
+
+def test_token_is_tried_then_saved_and_never_shown(ui, monkeypatch):
+    saved = []
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: " figd_secret ")
+    monkeypatch.setattr(token, "save", lambda v: saved.append(v) or True)
+    code, out = ui("token", LINK)
+    assert code == 0 and saved == ["figd_secret"] and "figd" not in out + ui.err
+    monkeypatch.setattr(token, "save", lambda v: False)
+    assert ui("token")[0] == 2 and "FIGMA_TOKEN" in ui.err
+
+
+def test_install_skill(ui, tmp_path):
+    assert ui("install-skill")[0] == 0
+    skill = tmp_path / ".agents/skills/ui-match/SKILL.md"
+    assert skill.read_text(encoding="utf-8").startswith("---\nname: ui-match\n")
+    (tmp_path / "AGENTS.md").write_text("# Ours\n", encoding="utf-8")
+    for _ in range(2):  # again after an update
+        assert ui("install-skill", "--agent", "claude", "--dir", "company/skills", "--agents-md")[0] == 0
+    assert (tmp_path / ".claude/skills/ui-match/references/screens-yaml.md").is_file()
+    assert (tmp_path / "company/skills/ui-match/SKILL.md").is_file()
+    text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert text.startswith("# Ours\n") and text.count(setup.MARK) == 1 and ".claude/skills/ui-match/SKILL.md" in text
+
+
+def test_the_skill_only_names_commands_and_files_that_exist():
+    import re
+    commands = set(cli.parser()._subparsers._group_actions[0].choices)
+    for path in setup.SKILL.rglob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert set(re.findall(r"`ui-match ([a-z][a-z-]*)", text)) <= commands
+        assert all((path.parent / link).is_file() for link in re.findall(r"\]\((?!http)([^)]+)\)", text))

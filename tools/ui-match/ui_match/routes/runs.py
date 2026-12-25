@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+import asyncio
+import json
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel
+from sqlmodel import select
+from starlette.concurrency import run_in_threadpool
+
+from .. import views
+from ..i18n import environment, language, t
+from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
+from ..services import report, runner, workflow
+from ..services.compare_spec import percent
+from ..store import UserError, iso, screens_of
+from .common import S, St, devices, find, go, page, wants_json
+
+router = APIRouter()
+
+
+def image_url(rs: RunScreen, what: str) -> str:
+    return f"/run-screens/{rs.id}/{what}.png"
+
+
+@router.get("/projects/{project_id}/run")
+def run_page(request: Request, project_id: int, s: S):
+    project = find(s, Project, project_id)
+    found, problem = devices(request)
+    return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem,
+                screens=[x.name for x in screens_of(s, project.id)])
+
+
+@router.post("/projects/{project_id}/runs")
+async def start(request: Request, project_id: int, s: S, store: St):
+    project = find(s, Project, project_id)
+    form = await request.form()
+    names = form.getlist("screen")
+    screens = [x for x in screens_of(s, project.id) if not names or x.name in names]
+    source = "compose" if form.get("source") == "compose" else "existing"
+    kind = "verify" if form.get("kind") == "verify" else "compare"
+    if kind == "verify" and not project.repo_dir:
+        raise UserError("Verify cần project gắn với repo.")
+    config = workflow.config_of(project)
+    if source == "compose" or kind == "verify":
+        source = "compose"
+        screens = [x for x in screens if config and config.screen(x.name)]
+    serials = form.getlist("serial") if source == "compose" else [None]
+    if not serials:
+        raise UserError("Chưa chọn device để chạy Compose test.")
+    runs = runner.create_batch(s, project, screens, [x and str(x) for x in dict.fromkeys(serials)], kind=kind, source=source, build=bool(form.get("build")))
+    s.commit()
+    for run in runs:
+        request.app.state.jobs.start(run.id, run.serial)
+    if wants_json(request):
+        return {"run_ids": [r.id for r in runs]}
+    return go(f"/runs/{runs[0].id}" if len(runs) == 1 else f"/batches/{runs[0].id}")
+
+
+@router.get("/batches/{batch}")
+def batch_page(request: Request, batch: int, s: S):
+    """The same screens on several devices, side by side."""
+    runs = s.exec(select(Run).where(Run.batch == batch).order_by(Run.id)).all()
+    if not runs:
+        raise HTTPException(404, t("Không tìm thấy."))
+    table: dict[str, list] = {}
+    for i, run in enumerate(runs):
+        for r in report.run_screens(s, run.id):
+            cells = table.setdefault(r.name, [None] * len(runs))
+            cells[i] = {"result": r.status, "error": r.error, "href": f"/runs/{run.id}/screens/{r.id}" if r.status in ("PASS", "FAIL") else f"/runs/{run.id}",
+                        "score": views.score(r.kind, r.passed, r.total, report.not_checked_count(r)) if r.kind else None}
+    states = [r.status for r in runs]
+    return page(request, "batch.html", project=find(s, Project, runs[0].project_id), page="reports", batch=batch, table=table.items(),
+                result=runner.worst(states), active=not all(r.finished for r in runs),
+                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "build": r.device_build,
+                       "violations": r.violations} for r in runs])
+
+
+def rows_of(s, run: Run) -> list[dict]:
+    return [{"screen_id": r.name, "result": r.status, "error": r.error,
+             "score": views.score(r.kind, r.passed, r.total, report.not_checked_count(r)) if r.kind else None} for r in report.run_screens(s, run.id)]
+
+
+def done_count(rows: list[dict]) -> int:
+    return sum(r["result"] not in ("QUEUED", "RUNNING") for r in rows)
+
+
+def line(e: RunEvent) -> dict:
+    return {"time": report.when(e.at)[-5:], "level": e.level, "message": t(e.message)}
+
+
+@router.get("/runs/{run_id}")
+def run_progress(request: Request, run_id: int, s: S):
+    run = find(s, Run, run_id)
+    rows = rows_of(s, run)
+    log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
+    return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
+                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "active": run.status in ("QUEUED", "RUNNING"),
+                     "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "done": done_count(rows)})
+
+
+@router.get("/runs/{run_id}/events")
+async def events(request: Request, run_id: int, store: St, skip: int = 0):
+    def read(after: int) -> tuple[list[RunEvent], Run | None, list[dict]]:
+        with store.session() as s:
+            run = s.get(Run, run_id)
+            found = s.exec(select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.id > after).order_by(RunEvent.id)).all()
+            return found, run, rows_of(s, run) if run else []
+
+    async def stream():
+        after, left, shown = 0, skip, None
+        while not await request.is_disconnected():
+            # The CLI may be the one running, so progress is read from the shared database.
+            found, run, rows = await run_in_threadpool(read, after)
+            if run is None:
+                break
+            for e in found:
+                after = e.id
+                if left > 0:
+                    left -= 1
+                    continue
+                yield f"event: log\ndata: {json.dumps(line(e))}\n\n"
+            if rows != shown:
+                shown = rows
+                html = environment(language()).get_template("_run_rows.html").render(screens=rows)
+                yield f"event: progress\ndata: {json.dumps({'done': done_count(rows), 'total': len(rows), 'rows': html})}\n\n"
+            if run.finished:
+                yield "event: end\ndata: {}\n\n"
+                break
+            await asyncio.sleep(0.5)
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel(run_id: int, s: S):
+    run = find(s, Run, run_id)
+    run.cancel = True
+    s.add(run)
+    s.commit()
+    return {"run_id": run.id}
+
+
+@router.get("/runs/{run_id}/report")
+def run_report(request: Request, run_id: int, s: S, store: St):
+    run = find(s, Run, run_id)
+    if not run.finished:
+        return go(f"/runs/{run.id}")
+    return page(request, "report.html", project=find(s, Project, run.project_id), page="reports", **report.run_view(store, s, run, image_url))
+
+
+@router.get("/runs/{run_id}/screens/{rs_id}")
+def screen_report(request: Request, run_id: int, rs_id: int, s: S, store: St):
+    run, rs = find(s, Run, run_id), find(s, RunScreen, rs_id)
+    if rs.run_id != run.id:
+        raise HTTPException(404, t("Không tìm thấy."))
+    view = report.screen_view(store, s, run, rs, image_url)
+    return page(request, "screen_report.html", project=find(s, Project, run.project_id), page="reports", run=run, s=view,
+                findings=view["findings"], not_checked=view["not_checked"])
+
+
+@router.get("/run-screens/{rs_id}/{what}.png")
+def run_image(rs_id: int, what: str, s: S, store: St):
+    rs = find(s, RunScreen, rs_id)
+    path = store.run_file(rs.run_id, rs.id, what) if what in ("design", "device", "diff") else None
+    if not path or not path.is_file():
+        raise HTTPException(404, t("Không có ảnh."))
+    return FileResponse(path, media_type="image/png")
+
+
+@router.get("/runs/{run_id}/export")
+def export(run_id: int, s: S, store: St, format: str = "html"):
+    run = find(s, Run, run_id)
+    name = f"ui-match-run-{run.id}"
+    if format == "json":
+        return JSONResponse(report.run_json(s, run), headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
+    return HTMLResponse(report.standalone_html(store, s, run), headers={"Content-Disposition": f'attachment; filename="{name}.html"'})
+
+
+class ReviewIn(BaseModel):
+    status: str
+    by: str
+    reason: str = ""
+
+
+@router.patch("/findings/{finding_id}")
+def review(finding_id: int, body: ReviewIn, s: S):
+    f = find(s, Finding, finding_id)
+    runner.review(s, f, body.status, body.by, body.reason)
+    s.commit()
+    rs = find(s, RunScreen, f.run_screen_id)
+    return {"status": f.status, "screen_result": rs.status}
+
+
+@router.post("/screen-runs/{rs_id}/verify")
+async def verify_screen(request: Request, rs_id: int, s: S, store: St):
+    """The last step belongs to a person: the CLI has no command for it."""
+    form = await request.form()
+    by = str(form.get("by") or "").strip()
+    rs = find(s, RunScreen, rs_id)
+    run, project, screen = find(s, Run, rs.run_id), find(s, Project, find(s, Run, rs.run_id).project_id), find(s, Screen, rs.screen_id)
+    view = report.screen_view(store, s, run, rs, image_url)
+    if not by:
+        raise UserError("Nhập tên người duyệt.")
+    if not view["can_verify"]:
+        raise UserError(view["verify_hint"] or "Screen này đã được Verify.")
+    design = find(s, Design, rs.design_id)
+    screen.verified = {"spec_hash": design.spec_hash, "by": by, "at": iso(now()), "build": run.device_build, "version": design.version, "run_id": run.id}
+    s.add(screen)
+    workflow.save_approvals(s, project)
+    s.commit()
+    return go(f"/runs/{run.id}/screens/{rs.id}")
