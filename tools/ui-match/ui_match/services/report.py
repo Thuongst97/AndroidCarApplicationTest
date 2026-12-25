@@ -1,4 +1,4 @@
-"""Report data for the web pages, the self-contained HTML file and the JSON for CI and the skill."""
+"""Report data for the web pages, the self-contained HTML file and the JSON for the skill."""
 from __future__ import annotations
 
 import base64
@@ -129,7 +129,7 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
 
 
 def run_json(s: Session, run: Run, base_url: str = BASE_URL) -> dict:
-    """Plan section 9: read by the skill and by CI."""
+    """Plan section 9: read by the skill."""
     keys = ("element_id", "check", "severity", "expected", "actual", "unit", "status")
     return {
         "schema_version": 1, "run_id": str(run.id), "result": run.status, "report_url": f"{base_url}/runs/{run.id}/report",

@@ -73,11 +73,19 @@ Mẫu thật: [`ui-match/screens.yaml`](../../ui-match/screens.yaml) và
 | 6. Xem và duyệt lỗi | trang report | người |
 | 7. Kiểm tra lần cuối | `ui-match verify`, rồi bấm **Verify** | skill, sau đó người |
 
-Hướng dẫn cho skill: [SKILL_GUIDE.md](SKILL_GUIDE.md).
+Skill cho coding agent nằm ở [`ui_match/skill`](ui_match/skill/SKILL.md). Cài vào repo của app bằng
+`ui-match install-skill`:
+
+| Agent | Lệnh |
+|---|---|
+| Đọc `.agents/skills` | `ui-match install-skill` |
+| Claude Code, Codex, Copilot, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `copilot`, `cursor`, `gemini`) |
+| Có thư mục skill riêng | `ui-match install-skill --dir <thư mục>` |
+| Không có skill, chỉ đọc file hướng dẫn | `ui-match install-skill --agents-md` |
 
 Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0 PASS, 1 FAIL, 2 ERROR. ERROR là không
-so được (build lỗi, mất device, sai kích thước), không phải UI sai. Trong CI đặt biến `FIGMA_TOKEN` và thêm
-`--out report/` để lưu file HTML và JSON.
+so được (build lỗi, mất device, sai kích thước), không phải UI sai. Thêm `--out report/`
+để lưu file HTML và JSON.
 
 ### Nhiều device
 
@@ -88,18 +96,6 @@ tử của `runs` có cùng định dạng như khi chạy một device; `--out`
 
 Các device cần có cùng kích thước dp với frame, ví dụ 800 × 480 ở 160 dpi và 1600 × 960 ở 320 dpi. Khác kích thước
 thì device đó báo ERROR.
-
-### Chạy mỗi đêm trong CI
-
-[`ui-match-nightly.yml`](../../.github/workflows/ui-match-nightly.yml) chạy lúc 1 giờ sáng giờ Việt Nam trên hai
-emulator, và khi pull request sửa app Manual. Workflow so với spec đã commit nên không cần token. Report HTML và
-JSON nằm trong artifact `ui-match-report`.
-
-- Job đỏ nghĩa là ERROR: công cụ không so được.
-- App khác thiết kế chỉ là cảnh báo. Khi các screen đã Verify, đặt biến repo `UI_MATCH_STRICT` là `true` để FAIL
-  cũng làm job đỏ.
-
-Lịch chỉ chạy sau khi workflow có trên nhánh `main`.
 
 Commit cả thư mục `ui-match/` và các file được sinh. Đồng nghiệp pull về rồi mở **Cài đặt**, bấm
 **Nạp lại từ repo**.
@@ -127,7 +123,7 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 - Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Thư mục `data/` không vào Git.
 - `verify` phát hiện việc sửa file và cấu hình. Nó không chặn được một chương trình có toàn quyền trên máy
   và cố ý sửa cả database. Vì vậy bước cuối luôn là người duyệt, và `ui-match/approvals.json` nên được xem khi
-  review pull request.
+  review code.
 - Chụp qua uiautomator chỉ đọc được thành phần của màn hình chính, và không có cỡ chữ, màu chữ.
 - App chạy ở user khác 0 (Android Automotive) cần `adb root` để lấy ảnh từ test.
 

@@ -1,4 +1,4 @@
-"""ui-match: the same steps as the web app, for the skill and for CI.
+"""ui-match: the same steps as the web app, for the skill and the terminal.
 
 Exit codes of run and verify: 0 PASS, 1 FAIL, 2 ERROR. The other commands: 0 done, 2 failed.
 There is deliberately no command that changes a threshold, a mask, a mapping or a finding, or that
@@ -7,15 +7,17 @@ sets VERIFIED: a person does that in the web app.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 from pathlib import Path
 
 from .i18n import t
-from .services import codegen, device, figma, pipeline, report, runner, token, workflow
+from .services import codegen, device, figma, pipeline, report, runner, setup, token, workflow
 from .services.repo import find_repo, load_config
 from .store import Store, UserError, project_by_name, screens_of, text_of
 
+NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
 EXIT = {"PASS": 0, "FAIL": 1}
 
 
@@ -30,7 +32,19 @@ def parser() -> argparse.ArgumentParser:
 
     serve = commands.add_parser("serve", help=t("mở web app ở 127.0.0.1"))
     serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là tools/ui-match/data hoặc UI_MATCH_DATA"))
+    serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
+
+    c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("token", help=t("lưu token Figma vào kho mật khẩu của máy"))
+    c.add_argument("link", nargs="?", help=t("link file Figma để thử token trước khi lưu"))
+    c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
+    c.add_argument("link", help=t("link file Figma"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là agents (.agents/skills)"))
+    c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
+    c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill"))
 
     def command(name: str, text: str, many=True):
         c = commands.add_parser(name, help=t(text))
@@ -81,7 +95,7 @@ def do_sync(a, store, s, project, tools):
     nodes = {x.name: x.figma_node for x in chosen(s, project, a.screen) if x.figma_node and (not config or config.screen(x.name))}
     client = tools["figma"](token.get() or "")
     if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError("Chưa có token Figma. Lưu token ở trang Thiết kế của web app, hoặc đặt biến môi trường FIGMA_TOKEN.")
+        raise UserError(NO_TOKEN)
     done = workflow.sync(store, s, project, client, nodes)
     s.commit()
     rows = [{"screen_id": n, "version": d.version} for n, d in zip(nodes, done)]
@@ -166,6 +180,38 @@ def do_run(a, store, s, project, tools):
     return data, [*lines, f"Kết quả: {status}", f"Report: {data['report_url']}"], EXIT.get(status, 2)
 
 
+def do_doctor(a, tools):
+    rows = setup.doctor(Path.cwd(), tools["serials"])
+    ok = all(r["ok"] for r in rows)
+    return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}" for r in rows], 0 if ok else 2
+
+
+def do_token(a, tools):
+    value = getpass.getpass(t("Dán token Figma (không hiện khi gõ): ")).strip()
+    if not value:
+        raise UserError("Chưa có token.")
+    if a.link:
+        tools["figma"](value).frames(figma.parse_link(a.link)[0])
+    if not token.save(value):
+        raise UserError("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+    return {}, ["Đã lưu token."], 0
+
+
+def do_frames(a, tools):
+    if not token.get() and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    key, node = figma.parse_link(a.link)
+    frames = tools["figma"](token.get() or "").frames(key)
+    return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
+            [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
+
+
+def do_install_skill(a, tools):
+    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md), 0
+
+
+# These work without a project.
+SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "install-skill": do_install_skill}
 DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "run": do_run, "verify": do_run}
 
 
@@ -174,24 +220,28 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # Vietnamese on a Windows console
     a = parser().parse_args(argv)
-    store = Store(a.data)
+    tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
     if a.command == "serve":
+        store = Store(a.data)
         import uvicorn
 
         from .main import create_app
         uvicorn.run(create_app(store), host="127.0.0.1", port=a.port)
         return 0
-    tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
     try:
-        with store.session() as s:
-            data, lines, *code = DO[a.command](a, store, s, open_project(store, s, a.project), tools)
+        if a.command in SETUP:
+            data, lines, *code = SETUP[a.command](a, tools)
+        else:
+            store = Store(a.data)
+            with store.session() as s:
+                data, lines, *code = DO[a.command](a, store, s, open_project(store, s, a.project), tools)
     except figma.FigmaError as e:
         note(f"{e.title} {e.help_text}".strip())
         return 2
     except runner.EXPECTED as e:
         note(str(e))
         return 2
-    print(json.dumps(data, indent=2, ensure_ascii=False) if a.json else "\n".join(map(t, lines)))
+    print(json.dumps(data, indent=2, ensure_ascii=False) if getattr(a, "json", False) else "\n".join(map(t, lines)))
     return code[0] if code else 0
 
 

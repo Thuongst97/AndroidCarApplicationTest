@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ui-match"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compares an Android app's UI on a real device with its Figma design"
 requires-python = ">=3.11"
 dependencies = [
@@ -32,7 +32,7 @@ ui-match = "ui_match.cli:main"
 include = ["ui_match*"]
 
 [tool.setuptools.package-data]
-ui_match = ["templates/*", "locales/*", "static/*", "static/fonts/*", "kotlin/*", "sample_data/*"]
+ui_match = ["templates/*", "locales/*", "static/*", "static/fonts/*", "kotlin/*", "sample_data/*", "skill/*", "skill/references/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

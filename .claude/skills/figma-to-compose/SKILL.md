@@ -14,7 +14,7 @@ Worked example: the Manual app (`manual/`, spec `doc/manual-app/UX_SPEC.md`).
 
 ## UI Match is the only source of design data and scores
 `tools/ui-match` reads Figma, generates tags and capture tests, compares and reports. Read
-`tools/ui-match/SKILL_GUIDE.md` and follow its loop (`sync`, `gen`, `status`, `run`, `verify`). Do not
+`tools/ui-match/ui_match/skill/SKILL.md` and follow its loop (`sync`, `gen`, `status`, `run`, `verify`). Do not
 read frames through the Figma MCP, write tag files by hand, or score with `scripts/ui-diff.py`. The
 phases below are for behaviour (taps, navigation, state). A screen that is already implemented only
 needs `ui-match run`: a report, no code changes.
@@ -67,7 +67,7 @@ needs `ui-match run`: a report, no code changes.
    `results/log.html`, `report.html` (videos, screenshots, flaky tags).
 
 ## Phase 5: Verify UI against Figma
-Follow the fix loop in `tools/ui-match/SKILL_GUIDE.md`: at most 3 rounds per screen, then
+Follow the fix loop in `tools/ui-match/ui_match/skill/SKILL.md`: at most 3 rounds per screen, then
 `ui-match verify`. The person confirms the mapping, reviews findings and presses Verify in the web app.
 
 ## Phase 6: Hand-off

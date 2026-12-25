@@ -11,7 +11,7 @@ _memory: str | None = None  # when this PC has no keyring: until the program sto
 
 
 def get() -> str | None:
-    if os.environ.get("FIGMA_TOKEN"):  # CI
+    if os.environ.get("FIGMA_TOKEN"):  # a machine without a keyring
         return os.environ["FIGMA_TOKEN"]
     try:
         return keyring.get_password(SERVICE, USER) or _memory

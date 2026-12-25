@@ -27,7 +27,11 @@ class UserError(ValueError):
 
 
 def default_data_dir() -> Path:
-    return Path(os.environ.get("UI_MATCH_DATA") or Path(__file__).resolve().parent.parent / "data")
+    if chosen := os.environ.get("UI_MATCH_DATA"):
+        return Path(chosen)
+    source = Path(__file__).resolve().parent.parent
+    # An installed package must not keep data next to its code: an update would delete it.
+    return source / "data" if (source / "pyproject.toml").is_file() else Path.home() / ".ui-match"
 
 
 class Store:
