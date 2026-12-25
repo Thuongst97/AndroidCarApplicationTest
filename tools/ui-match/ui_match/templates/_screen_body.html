@@ -1,8 +1,8 @@
 {% import "_macros.html" as m with context %}
-<section class="stack" id="screen-{{ s.screen_id }}">
+<section class="stack" data-fold-scope>
 <div class="head" style="margin:0">
   <div class="summary">
-    <div><h1 class="mono" style="margin-bottom:10px">{{ s.screen_id }}</h1>{{ m.verdict(s.result, big=true) }}</div>
+    {% if not standalone %}<div><h1 class="mono" style="margin-bottom:10px">{{ s.screen_id }}</h1>{{ m.verdict(s.result, big=true) }}</div>{% endif %}
     {% if s.score %}
     <div class="score"><span class="small muted">{{ m.score_kind(s.score.kind) }}, điểm gốc</span><span class="num"><strong>{{ s.score.percent }}%</strong> <span class="of">({{ s.score.passed }}/{{ s.score.total }})</span></span><span class="small muted">{{ s.score.not_checked }} {{ "ô nằm trong vùng che" if s.score.kind == "image" else "tiêu chí không kiểm tra được" }}</span></div>
     {% if s.reviewed_score.passed != s.score.passed %}<div class="score"><span class="small muted">Sau khi duyệt</span><span class="num"><strong>{{ s.reviewed_score.percent }}%</strong> <span class="of">({{ s.reviewed_score.passed }}/{{ s.reviewed_score.total }})</span></span><span class="small muted">Ngưỡng đạt {{ s.pass_percent }}%</span></div>{% endif %}
@@ -31,12 +31,15 @@
 </div>
 {% endif %}
 {% if findings %}
-<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>{{ findings|length }} khác biệt</h2>
+<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row" style="gap:16px"><h2>{{ findings|length }} khác biệt</h2>{{ m.fold_buttons("group") }}</div>
 {% if not standalone %}<label class="check small">Người duyệt <input type="text" data-reviewer data-remember="reviewer" style="width:180px"></label>{% endif %}</div>
-<div class="panel flush">{% for f in findings %}{% include "_finding.html" %}{% endfor %}</div></section>
+{% set open = findings|rejectattr("settled")|list %}
+{% set groups = [("high", "Mức Cao", open|selectattr("severity", "equalto", "high")|list), ("medium", "Mức Vừa", open|selectattr("severity", "equalto", "medium")|list), ("low", "Mức Thấp", open|selectattr("severity", "equalto", "low")|list), ("settled", "Đã chấp nhận hoặc báo nhầm", findings|selectattr("settled")|list)] %}
+<div class="stack" style="gap:12px">{% for key, title, group in groups if group %}
+<details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-{{ key }}" {{ "open" if loop.first }}><summary><span class="sev {{ key }}">{{ title }}</span> <span class="count">{{ group|length }}</span></summary>{% for f in group %}{% include "_finding.html" %}{% endfor %}</details>{% endfor %}</div></section>
 {% elif not s.error %}<div class="notice good">Không có khác biệt nào vượt ngưỡng.</div>{% endif %}
 {% if not_checked %}
-<details class="panel"><summary><b>{{ not_checked|length }} mục không kiểm tra được</b>, không tính là đạt</summary>
+<details class="panel" data-fold="group" data-key="{{ s.screen_id }}-not-checked"><summary><b>{{ not_checked|length }} mục không kiểm tra được</b>, không tính là đạt</summary>
 <table style="margin-top:12px"><thead><tr><th>Thành phần</th><th>Tiêu chí</th><th>Lý do</th></tr></thead><tbody>{% for u in not_checked %}<tr><td class="mono">{{ u.element_id|t }}</td><td>{{ u.check_text|t }}</td><td class="small">{{ u.reason|t }}</td></tr>{% endfor %}</tbody></table></details>
 {% endif %}
 </section>

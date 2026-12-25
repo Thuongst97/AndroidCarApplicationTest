@@ -26,5 +26,5 @@
 </article>
 {% endfor %}
 </div>
-{% if changes.fixed %}<section class="panel"><h2>Lỗi đã hết so với run {{ previous }}</h2><ul class="small">{% for f in changes.fixed %}<li><code>{{ f.screen_id }}</code>, <code>{{ f.element_id }}</code>: {{ f.check_text|t }}</li>{% endfor %}</ul></section>{% endif %}
+{% if changes.fixed %}<details class="panel" data-fold="fixed" data-key="fixed"><summary><b>Lỗi đã hết so với run {{ previous }}</b> ({{ changes.fixed|length }})</summary><ul class="small" style="margin-top:12px">{% for f in changes.fixed %}<li><code>{{ f.screen_id }}</code>, <code>{{ f.element_id }}</code>: {{ f.check_text|t }}</li>{% endfor %}</ul></details>{% endif %}
 </div>

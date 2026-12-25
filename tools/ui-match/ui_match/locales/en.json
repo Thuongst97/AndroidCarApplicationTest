@@ -224,7 +224,15 @@
   "Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.": "Could not save. Check that UI Match is still running, then try again.",
   "Lưu": "Save",
   "Đóng": "Close",
-  "Xong ${done}/${total} screen": "${done} of ${total} screens done"
+  "Xong ${done}/${total} screen": "${done} of ${total} screens done",
+  "Mở hoặc thu gọn": "Expand or collapse",
+  "Mở tất cả": "Expand all",
+  "Thu gọn tất cả": "Collapse all",
+  "Mức Cao": "High",
+  "Mức Vừa": "Medium",
+  "Mức Thấp": "Low",
+  "Đã chấp nhận hoặc báo nhầm": "Accepted or false alarm",
+  "Chi tiết từng screen": "Details of each screen"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

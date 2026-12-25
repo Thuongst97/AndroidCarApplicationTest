@@ -21,4 +21,6 @@
 {%- else %}<span class="muted">Chưa có điểm</span>{% endif %}
 {%- endmacro %}
 
+{% macro fold_buttons(kind) %}<div class="folds" role="group" aria-label="Mở hoặc thu gọn"><button type="button" data-fold-all="open" data-kind="{{ kind }}">Mở tất cả</button><button type="button" data-fold-all="close" data-kind="{{ kind }}">Thu gọn tất cả</button></div>{% endmacro %}
+
 {% macro place(box) %}left:{{ box.x }}%;top:{{ box.y }}%;width:{{ box.w }}%;height:{{ box.h }}%{% endmacro %}

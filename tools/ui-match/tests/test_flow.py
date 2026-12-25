@@ -282,6 +282,14 @@ def test_html_report_is_one_file(flow):
     assert not re.search(r'(?:src|href)="(?!data:|#)', html)
 
 
+def test_report_groups_findings_by_severity(flow):
+    flow.device.layers = [x for x in moved("btn_temp_up", x=3) if x[0] != "panel"]
+    html = report.standalone_html(flow.store, flow.s, flow.ready().run())
+    assert 'data-key="climate_default-high" open' in html
+    assert 'data-key="climate_default-low" >' in html
+    assert "climate_default-medium" not in html, "an empty group is not shown"
+
+
 def test_approvals_file(flow):
     flow.ready()
     data = json.loads((flow.root / "ui-match/approvals.json").read_text(encoding="utf-8"))

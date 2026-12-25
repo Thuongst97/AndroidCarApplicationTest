@@ -14,6 +14,29 @@
 
   for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
 
+  // ---- Report: groups that open and close ------------------------------------------------------
+  const folds = $$("details[data-fold]");
+  for (const d of folds) {
+    // Reviewing a finding reloads the page: keep what the reader had open.
+    const key = `ui-match.fold.${location.pathname}.${d.dataset.key}`;
+    try { const seen = sessionStorage.getItem(key); if (seen) d.open = seen === "open"; } catch { /* storage is blocked */ }
+    d.addEventListener("toggle", () => {
+      try { sessionStorage.setItem(key, d.open ? "open" : "closed"); } catch { /* storage is blocked */ }
+    });
+  }
+  for (const b of $$("[data-fold-all]")) b.addEventListener("click", () => {
+    for (const d of $$(`details[data-fold="${b.dataset.kind}"]`, b.closest("[data-fold-scope]"))) d.open = b.dataset.foldAll === "open";
+  });
+  const openTarget = () => {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target?.matches("details")) { target.open = true; target.scrollIntoView(); }
+  };
+  addEventListener("hashchange", openTarget);
+  openTarget();
+  let closed = [];
+  addEventListener("beforeprint", () => { closed = folds.filter((d) => !d.open); for (const d of closed) d.open = true; });
+  addEventListener("afterprint", () => { for (const d of closed) d.open = false; });
+
   // ---- Report: view modes, opacity, synchronised zoom ----------------------------------------
   for (const viewer of $$("[data-viewer]")) {
     const reset = $("[data-reset]", viewer);
@@ -63,7 +86,11 @@
       viewer.dataset.focus = id;
       reset.hidden = false;
       for (const b of boxes) b.classList.add("focus");
-      $("#finding-" + id)?.classList.add("focus");
+      const row = $("#finding-" + id);
+      if (row) {
+        row.classList.add("focus");
+        row.closest("details").open = true;
+      }
       zoomTo({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
       viewer.scrollIntoView({ block: "nearest" });
     });

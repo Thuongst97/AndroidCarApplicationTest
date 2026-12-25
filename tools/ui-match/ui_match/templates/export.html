@@ -10,7 +10,8 @@
 <main class="main" style="margin:0 auto;max-width:1384px">
 <div class="head"><div><h1>{{ project.title }}</h1><p>Report UI Match, run {{ run.id }}</p></div>{{ m.verdict(run.status, big=true) }}</div>
 {% include "_report_body.html" %}
-{% for s in screens %}<hr style="border:0;border-top:1px solid var(--line-strong);margin:48px 0">{% with findings = s.findings, not_checked = s.not_checked %}{% include "_screen_body.html" %}{% endwith %}{% endfor %}
+<section data-fold-scope style="margin-top:36px"><div class="row" style="gap:16px;margin-bottom:12px"><h2>Chi tiết từng screen</h2>{{ m.fold_buttons("screen") }}</div>
+<div class="stack">{% for s in screens %}<details class="panel flush fold" id="screen-{{ s.screen_id }}" data-fold="screen" data-key="{{ s.screen_id }}" {{ "open" if loop.first }}><summary><b class="mono">{{ s.screen_id }}</b> {{ m.verdict(s.result) }}{% if s.score %} <span>{{ m.score_line(s.score) }}</span>{% endif %}</summary><div class="inside">{% with findings = s.findings, not_checked = s.not_checked %}{% include "_screen_body.html" %}{% endwith %}</div></details>{% endfor %}</div></section>
 </main>
 <script>{{ js|safe }}</script>
 </body>
