@@ -182,8 +182,9 @@ def do_run(a, store, s, project, tools):
 
 def do_doctor(a, tools):
     rows = setup.doctor(Path.cwd(), tools["serials"])
+    rows = [{**r, "detail": t(r["detail"])} for r in rows]
     ok = all(r["ok"] for r in rows)
-    return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}" for r in rows], 0 if ok else 2
+    return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
 
 
 def do_token(a, tools):

@@ -1,0 +1,107 @@
+# Hướng dẫn dùng UI Match
+
+Có hai cách dùng, tùy việc ai viết code UI.
+
+| Bạn muốn | Dùng | Ai sửa code |
+|---|---|---|
+| Kiểm tra màn hình đã có, rồi Verify | [Web app](#1-kiểm-tra-và-verify-bằng-web-app) | Không ai |
+| Làm màn hình mới từ Figma | [Agent với skill `ui-match`](#2-dùng-agent-để-implement-full-workflow) | Agent |
+
+Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
+
+## 1. Kiểm tra và Verify bằng web app
+
+Chạy trên PC đang cắm device, rồi mở http://127.0.0.1:8000.
+
+```
+ui-match serve
+```
+
+Chưa có device thì bấm **Xem dữ liệu mẫu** để xem một report hoàn chỉnh.
+
+### So nhanh bằng ảnh
+
+Chỉ để xem sơ bộ: tìm được vùng khác nhau, không có tên thành phần hay số đo, và **không Verify được**.
+
+1. **Tạo project**, đặt tên.
+2. **Thiết kế**, **Upload ảnh**: file PNG xuất từ Figma.
+3. Mở màn hình cần kiểm tra trên device. Vào **Chụp UI** và bấm chụp.
+4. **Chạy so sánh**.
+
+### Kiểm tra đầy đủ bằng Compose test
+
+Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với composable nào
+([mẫu file](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)).
+
+1. **Tạo project**, chọn **Mở repo có Compose test** và nhập thư mục repo.
+2. **Thiết kế**: dán token Figma và link file, bấm kiểm tra, rồi sync các frame. Bước này cũng sinh luôn tag và test chụp UI.
+3. **Ghép thành phần**: xem mỗi layer Figma đã ghép đúng thành phần chưa, nhập tên rồi xác nhận. Mỗi màn hình chỉ làm một lần, và làm lại khi có thành phần thêm hoặc mất.
+
+   ![Ghép thành phần](images/mapping.vi.png)
+
+4. **Chạy so sánh**: chọn *Compose test trong repo*, đánh dấu *Build lại APK trước khi chạy*, chọn device và screen, rồi chạy.
+5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
+
+   ![Report có hai lỗi](images/report.vi.png)
+
+### Duyệt từng lỗi
+
+| Nút | Khi nào | Lần chạy sau |
+|---|---|---|
+| **Lỗi thật** | Code sai | Vẫn báo |
+| **Chấp nhận** | Khác nhưng được đồng ý | Không tính là lỗi nếu giá trị không đổi |
+| **Báo nhầm** | Công cụ sai | Không báo, được đếm trong Cài đặt |
+
+**Chấp nhận** và **Báo nhầm** cần tên và lý do.
+
+- **PASS**: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **FAIL**: UI khác thiết kế.
+- **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
+
+### Verify
+
+PASS chưa phải là xong. Một screen thành **VERIFIED** qua hai bước:
+
+1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **Verify** rồi chạy. Trong terminal thì dùng `ui-match verify`. Bước này
+   build sạch, chạy lại các screen, kiểm tra không ai sửa test được sinh, ngưỡng hay vùng che, và chạy các test có sẵn
+   của app. Nó lâu hơn một lần chạy thường.
+2. **Người duyệt.** Mở report của lần chạy đó, mở screen, so hai ảnh, nhập tên rồi bấm **Verify screen này**.
+
+   ![Nút Verify](images/verify.vi.png)
+
+Nút này chỉ hiện trong report của lần chạy Verify đã đạt. Không thấy nút thì trang có ghi lý do.
+Tên người duyệt, build của device và version thiết kế được lưu lại. Khi designer đổi frame và bạn sync lại, screen
+chuyển thành **CHANGED** và cần kiểm tra lại.
+
+## 2. Dùng agent để implement (full workflow)
+
+Skill `ui-match` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
+rồi sửa chỗ lệch, tối đa 3 vòng.
+
+![Workflow](images/workflow.vi.svg)
+
+Cài một lần cho mỗi repo: `ui-match install-skill` ([lệnh cho từng agent](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)). Sau đó cắm device và nhắn agent:
+
+> Use the ui-match skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
+
+Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều đó. Bạn có thể nhắn bằng tiếng Việt.
+
+Bạn làm hai việc:
+
+1. **Xác nhận một lần.** Agent dừng trước khi viết code UI và gửi danh sách test. Chạy `ui-match serve`, xác nhận ở trang **Ghép thành phần**, rồi nhắn agent làm tiếp.
+2. **Duyệt ở cuối.** Agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
+
+Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
+
+> Use the ui-match skill to check the screen climate_default against Figma. Do not change code.
+
+## Khi gặp lỗi
+
+| Thấy gì | Làm gì |
+|---|---|
+| Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
+| ERROR sai kích thước | Device phải có kích thước dp bằng frame |
+| ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
+| Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |
+| Verify FAIL vì test có sẵn bị lỗi | Sửa app hoặc test, rồi chạy Verify lại |
+| Đồng hồ, bản đồ luôn bị báo khác | Vẽ vùng che ở trang **Ghép thành phần** |

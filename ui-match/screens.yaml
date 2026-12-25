@@ -1,4 +1,4 @@
-# Màn hình mà UI Match so với Figma. Hướng dẫn: tools/ui-match/README.md
+# Screens that UI Match compares with Figma. Guide: tools/ui-match/README.md
 project: manual
 figma_file: K5tY0ymejS7gSqbPCgGnpr
 frame_unit: dp
@@ -6,10 +6,10 @@ android:
   module: ":manual"
   package: com.aurelia.manual
   main_source: manual/src/main/java
-  # Không dùng manual/src/androidTest, vì thư mục đó đã khóa (scripts/test-lock.py)
+  # Not manual/src/androidTest: that folder is locked (scripts/test-lock.py)
   test_source: manual/src/uiMatch/java
   test_package: com.aurelia.manual.uimatch
-  # Ảnh chụp không phụ thuộc cài đặt của device
+  # The capture does not depend on the settings of the device
   locale: en-US
   font_scale: 1.0
   unit_tests: [":manual:testDebugUnitTest"]
