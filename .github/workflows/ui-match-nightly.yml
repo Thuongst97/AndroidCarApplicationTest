@@ -25,13 +25,13 @@ jobs:
       UI_MATCH_DATA: ${{ github.workspace }}/.ui-match-data
       ANDROID_AVD_HOME: ${{ github.workspace }}/.avd
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -92,7 +92,7 @@ jobs:
           PY
         env:
           STRICT: ${{ vars.UI_MATCH_STRICT }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: ui-match-report
