@@ -142,8 +142,6 @@ def do_run(a, store, s, project, tools):
     s.expire_all()
     s.refresh(run)
     data = report.run_json(s, run)
-    for v in run.violations:
-        note(v)
     if run.fix_round:
         for x in screens:
             rounds = pipeline.fix_rounds(s, x)
