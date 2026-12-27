@@ -12,12 +12,11 @@ from sqlmodel import Session
 
 from ..store import PROJECT_NAME, Store, UserError
 from . import figma, pipeline, workflow
-from .repo import QUALIFIED, RepoConfig, find_repo, load_config, write_if_changed
+from .repo import QUALIFIED, SETTINGS, RepoConfig, find_repo, load_config, write_if_changed
 
 KEYWORDS = set("as break class continue do else false for fun if in interface is null object package return super this throw "
                "true try typealias typeof val var when while".split())
 BUILD = ("build.gradle.kts", "build.gradle")
-SETTINGS = ("settings.gradle.kts", "settings.gradle")
 
 
 # ---- Names -----------------------------------------------------------------------------------------------

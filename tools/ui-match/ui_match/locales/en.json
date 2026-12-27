@@ -615,6 +615,16 @@
   "không có phản hồi": "no answer",
   "cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được": "let other computers on the network open the web app; everyone there can watch and control devices",
   "Máy khác trong mạng mở: {}": "Other computers on the network open: {}",
-  "Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.": "Everyone on the network can watch and control devices, change settings and approve screens."
+  "Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.": "Everyone on the network can watch and control devices, change settings and approve screens.",
+  "cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app": "set up a repository: checks the PC, the token and the agent skill, then opens the web app",
+  "thư mục repo của app, mặc định là thư mục hiện tại": "folder of the app's repository, by default the current one",
+  "agent đang dùng, mặc định là tự nhận ra": "the agent in use, by default it is recognised",
+  "không mở web app sau khi cài": "do not open the web app afterwards",
+  "Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.": "No settings.gradle found. Put the ui-match folder in the root of the Android app's repository and run this again.",
+  "Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.": "Figma token: in Figma open Settings, Security, Personal access tokens, and select only file_content:read.",
+  "Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ": "Paste the token and press Enter, or only Enter to do it later (it is not shown): ",
+  "Skill cho agent: {}": "Skill for the agent: {}",
+  "Repo chưa có màn hình nào: dán link Figma vào trang vừa mở để tạo test case.": "The repository has no screens yet: paste a Figma link in the page that opens to create test cases.",
+  "Web app: {} (Ctrl+C để dừng)": "Web app: {} (Ctrl+C stops it)"
  }
 }

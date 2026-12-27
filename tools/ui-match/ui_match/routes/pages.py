@@ -59,8 +59,8 @@ def projects(request: Request, s: S, store: St):
 
 
 @router.get("/projects/new")
-def new_project(request: Request):
-    return page(request, "project_new.html", has_token=bool(token.get()))
+def new_project(request: Request, repo: str = ""):
+    return page(request, "project_new.html", has_token=bool(token.get()), repo=repo)
 
 
 @router.post("/projects")

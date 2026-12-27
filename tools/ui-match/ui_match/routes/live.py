@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import logging
 import re
 import time
 
@@ -11,7 +12,7 @@ from fastapi.responses import HTMLResponse
 from PIL import Image
 from sqlmodel import select
 
-from ..i18n import environment, language, t
+from ..i18n import LANGUAGES, current, environment, language, t
 from ..models import Project, Run, RunScreen, now
 from ..services import live, rtc
 from ..services.device import DeviceError
@@ -20,6 +21,7 @@ from ..store import Store, UserError
 from .common import S, find, go, wants_json
 
 router = APIRouter()
+log = logging.getLogger("uvicorn.error")
 CHECK_S = 3
 RECENT_S = 60  # a finished run stays on every page this long
 
@@ -83,6 +85,8 @@ async def live_screen(socket: WebSocket, serial: str, display: int = 0):
     if not re.fullmatch(r"[\w.\-:]{1,100}", serial) or serial.startswith("-") or not 0 <= display < 1000:
         await socket.close(1008)
         return
+    chosen = socket.cookies.get("language")
+    current.set(chosen if chosen in LANGUAGES else None)
     await Viewer(socket, serial, display).run()
 
 
@@ -134,7 +138,8 @@ class Viewer:
             try:
                 device = await asyncio.to_thread(live.ready, self.serial, self.app.list_serials, self.app.device_factory)
                 await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
-                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run()) as screen:
+                encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0)]
+                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
                     self.screen = screen
                     checks = asyncio.create_task(self.check(device))
                     try:
@@ -144,6 +149,12 @@ class Viewer:
                         checks.cancel()
             except live.NotReady as e:
                 state = {"state": str(e)}
+            except live.EncoderFailed as e:
+                tried = self.app.encoders[self.serial] = (self.app.encoders.get(self.serial, 0) + 1) % len(live.ENCODERS)
+                log.warning("%s: %s. Next encoder: %s", self.serial, e, live.ENCODERS[tried] or "default")
+                if tried:
+                    continue
+                state = {"state": "error", "message": t(str(e))}
             except DeviceError as e:
                 state = {"state": "error", "message": t(str(e))}
             else:
@@ -173,8 +184,9 @@ class Viewer:
     async def check(self, device) -> None:
         """Notices tests that UI Match did not start, and a device on the network that went away silently."""
         while True:
+            begun = time.monotonic()
             self.foreign_test = await asyncio.to_thread(live.testing, device)
-            await asyncio.sleep(CHECK_S)
+            await asyncio.sleep(max(CHECK_S, 5 * (time.monotonic() - begun)))  # a slow device keeps its time for the test
 
     # Who may touch it -----------------------------------------------------------------------------------
 

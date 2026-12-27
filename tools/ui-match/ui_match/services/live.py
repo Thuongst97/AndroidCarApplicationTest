@@ -20,12 +20,19 @@ SERVER = Path(__file__).resolve().parent.parent / "vendor" / f"scrcpy-server-v{V
 START_S = 60  # a real device needs about one second, an emulator without a hardware accelerator much more
 MAX_SIZE = 1920
 H264 = 0x68323634
+# None is the one the device prefers. On some boards that one fails at the first picture (seen on a Raspberry Pi 4 with
+# Android 16), and then the encoder that every Android has takes over. The second name is for Android 9 and older.
+ENCODERS = (None, "c2.android.avc.encoder", "OMX.google.h264.encoder")
 SESSION, CONFIG, KEY = 1 << 63, 1 << 62, 1 << 61
 
 DOWN, UP, MOVE = 0, 1, 2
 KEYS = {"back": 4, "home": 3, "recents": 187, "Enter": 66, "Backspace": 67, "Delete": 112, "Tab": 61, "Escape": 111,
         "ArrowUp": 19, "ArrowDown": 20, "ArrowLeft": 21, "ArrowRight": 22}
 NETWORK = re.compile(r"[\w.\-]+:\d{1,5}")
+
+
+class EncoderFailed(DeviceError):
+    """Worth trying again with the next one of ENCODERS."""
 
 
 class NotReady(Exception):
@@ -89,8 +96,8 @@ def message(m: dict) -> bytes:
 class Screen:
     """Use as `async with`. `packets()` gives (kind, data): size, config, key or delta."""
 
-    def __init__(self, device: Device, display: int = 0, wake: bool = False):
-        self.device, self.display, self.wake = device, display, wake
+    def __init__(self, device: Device, display: int = 0, wake: bool = False, encoder: str | None = None):
+        self.device, self.display, self.wake, self.encoder = device, display, wake, encoder
         self._port = self._process = self._video = self._control = self._drain = None
         self._log = tempfile.TemporaryFile()
         self._held: dict[int, dict] = {}
@@ -118,14 +125,15 @@ class Screen:
         self._process = subprocess.Popen(
             self.device.argv("shell", f"CLASSPATH={remote}", "app_process", "/", "com.genymobile.scrcpy.Server", VERSION, f"scid={scid}",
                              "log_level=info", "audio=false", "tunnel_forward=true", "send_device_meta=false", "clipboard_autosync=false",
-                             f"max_size={MAX_SIZE}", "min_size_alignment=2", "max_fps=30", f"display_id={self.display}", f"power_on={str(self.wake).lower()}"),
+                             f"max_size={MAX_SIZE}", "min_size_alignment=2", "max_fps=30", f"display_id={self.display}", f"power_on={str(self.wake).lower()}",
+                             *([f"video_encoder={self.encoder}"] if self.encoder else [])),
             stdin=subprocess.DEVNULL, stdout=self._log, stderr=self._log)
         self._video = await self._connect()
         self._control = await asyncio.open_connection("127.0.0.1", self._port)
         self._drain = asyncio.create_task(self._ignore(self._control[0]))
         codec = int.from_bytes(await self._read(4))
         if codec != H264:
-            raise DeviceError(self._why())
+            raise await self._ended()
 
     def _push(self, remote: str) -> None:
         done = self.device.adb("push", str(SERVER), remote, timeout=60)
@@ -142,12 +150,24 @@ class Screen:
                 return reader, writer
             writer.close()
             await asyncio.sleep(0.1)
-        raise DeviceError(self._why())
+        raise DeviceError(f"Device không gửi được hình trực tiếp: {self._problem() or 'không có phản hồi'}")
 
-    def _why(self) -> str:
+    def _problem(self) -> str | None:
+        """What the server on the device said before it ended."""
         self._log.seek(0)
-        lines = [x.strip() for x in self._log.read().decode("utf-8", "replace").splitlines() if "ERROR" in x or "Exception" in x or "rror:" in x]
-        return f"Device không gửi được hình trực tiếp: {(lines or ['không có phản hồi'])[0][:300]}"
+        lines = self._log.read().decode("utf-8", "replace").splitlines()
+        return next((x.strip()[:300] for x in lines if "ERROR" in x or "Exception" in x), None)
+
+    async def _ended(self) -> Exception:
+        """The device went away, or its encoder failed: then the server says so and ends."""
+        try:
+            await asyncio.to_thread(self._process.wait, 2)
+        except subprocess.TimeoutExpired:
+            pass
+        problem = self._problem()
+        if problem and re.search(r"encod|codec", problem, re.I):
+            return EncoderFailed(f"Device không gửi được hình trực tiếp: {problem}")
+        return DeviceError(f"Device không gửi được hình trực tiếp: {problem}") if problem else NotReady("offline")
 
     @staticmethod
     async def _ignore(reader) -> None:
@@ -158,7 +178,7 @@ class Screen:
         try:
             return await self._video[0].readexactly(n)
         except (asyncio.IncompleteReadError, OSError):
-            raise NotReady("offline") from None
+            raise await self._ended() from None
 
     async def packets(self) -> AsyncIterator[tuple[str, bytes]]:
         while True:

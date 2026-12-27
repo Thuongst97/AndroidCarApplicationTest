@@ -115,6 +115,9 @@ def write_if_changed(path: Path, text: str) -> bool:
     return True
 
 
+SETTINGS = ("settings.gradle.kts", "settings.gradle")
+
+
 def find_repo(start: Path) -> Path | None:
     return next((p for p in (start, *start.parents) if (p / "ui-match" / "screens.yaml").is_file()), None)
 

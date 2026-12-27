@@ -10,11 +10,14 @@ import argparse
 import getpass
 import json
 import sys
+import threading
+import webbrowser
 from pathlib import Path
+from urllib.parse import quote
 
 from .i18n import t
 from .services import codegen, device, figma, pipeline, report, runner, setup, start, token, workflow
-from .services.repo import find_repo, load_config
+from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, project_by_name, screens_of, text_of
 
 NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
@@ -34,6 +37,14 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
     serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
+
+    c = commands.add_parser("setup", help=t("cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app"))
+    c.add_argument("--repo", type=Path, default=Path("."), help=t("thư mục repo của app, mặc định là thư mục hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là tự nhận ra"))
+    c.add_argument("--no-serve", action="store_true", help=t("không mở web app sau khi cài"))
+    c.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
+    c.add_argument("--port", type=int, default=8000)
+    c.add_argument("--data", help=argparse.SUPPRESS)
 
     c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
@@ -202,6 +213,49 @@ def do_doctor(a, tools):
     return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
 
 
+def do_setup(a, tools) -> str:
+    """Everything a new PC or a new repository needs. Safe to run again. Returns the page to open."""
+    root = next((p for p in (a.repo.resolve(), *a.repo.resolve().parents) if any((p / n).is_file() for n in SETTINGS)), None)
+    if not root:
+        raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
+    note(f"Repo: {root}")
+    if not token.get() and sys.stdin.isatty():
+        note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.")
+        value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
+        if value and not token.save(value):
+            note("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False) if f.endswith("SKILL.md"))
+    note(f"Skill cho agent: {', '.join(folders)}")
+    for r in setup.doctor(root, tools["serials"]):
+        if r["check"] != "repo" or find_repo(root):
+            note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
+    if not find_repo(root):
+        note("Repo chưa có màn hình nào: dán link Figma vào trang vừa mở để tạo test case.")
+        return f"/projects/new?repo={quote(str(root))}"
+    store = Store(a.data)
+    with store.session() as s:
+        project = workflow.open_repo(store, s, root)
+        s.commit()
+        return f"/projects/{project.id}/pipeline"
+
+
+def serve(a, first_page: str | None = None) -> int:
+    import uvicorn
+
+    from .main import create_app
+    if a.share:
+        for address in own_addresses():
+            note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
+        note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
+    if first_page:
+        url = f"http://127.0.0.1:{a.port}{first_page}"
+        note(f"Web app: {url} (Ctrl+C để dừng)")
+        threading.Timer(1.5, webbrowser.open, [url]).start()
+    uvicorn.run(create_app(Store(a.data), shared=a.share), host="0.0.0.0" if a.share else "127.0.0.1", port=a.port,
+                log_level="warning" if first_page else None)
+    return 0
+
+
 def do_token(a, tools):
     value = getpass.getpass(t("Dán token Figma (không hiện khi gõ): ")).strip()
     if not value:
@@ -262,17 +316,11 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
     a = parser().parse_args(argv)
     tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
     if a.command == "serve":
-        store = Store(a.data)
-        import uvicorn
-
-        from .main import create_app
-        if a.share:
-            for address in own_addresses():
-                note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
-            note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
-        uvicorn.run(create_app(store, shared=a.share), host="0.0.0.0" if a.share else "127.0.0.1", port=a.port)
-        return 0
+        return serve(a)
     try:
+        if a.command == "setup":
+            first_page = do_setup(a, tools)
+            return 0 if a.no_serve else serve(a, first_page)
         if a.command in SETUP:
             data, lines, *code = SETUP[a.command](a, tools)
         else:

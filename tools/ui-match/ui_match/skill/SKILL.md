@@ -12,8 +12,8 @@ judge by eye whether a screen matches.
 
 Run commands from the root of the app's repository, with the environment variable `UI_MATCH_LANG=en` so that
 every message is in English. Add `--json` and read stdout; progress and hints go
-to stderr. If `ui-match` is not found, use `python -m ui_match`. If that fails too, stop and say that UI
-Match is not installed.
+to stderr. If `ui-match` is not found, use `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh` in the
+repository, then `python -m ui_match`. If nothing works, stop and ask the person to run the setup in the `ui-match` folder.
 
 **You stop for the person once, in step 4.** Everything else runs without asking.
 
