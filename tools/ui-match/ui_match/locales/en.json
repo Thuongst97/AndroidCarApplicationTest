@@ -399,7 +399,8 @@
   "Số màn hình": "Number of displays",
   "Mạng": "Network",
   "Đã xóa": "Deleted",
-  "Kiểu nối": "Connection"
+  "Kiểu nối": "Connection",
+  "Chưa có device": "No device"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

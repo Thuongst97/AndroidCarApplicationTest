@@ -515,9 +515,9 @@
       const picker = $("#picker");
       if (serials.sort().join(" ") === picker.dataset.serials) return;
       if (!$("[data-live]")) return location.reload();
-      if ($("#manage").open) return; // someone reads it
+      if ($("#manage").open || $(".device-menu").open) return; // someone reads it
       const fresh = new DOMParser().parseFromString(await (await fetch(location.pathname)).text(), "text/html");
-      for (const id of ["#picker", "#manage-list"]) $(id).replaceWith($(id, fresh));
+      for (const id of ["#picker-now", "#picker", "#manage-list"]) $(id).replaceWith($(id, fresh));
     });
   }
 

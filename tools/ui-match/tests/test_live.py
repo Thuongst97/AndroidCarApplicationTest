@@ -235,7 +235,7 @@ def test_a_removed_device_stays_away_until_it_is_added_again(web):
     p = web.post("/projects", data={"name": "avn"}).json()["id"]
     at = f"/projects/{p}/device"
     web.post(at, data={"serial": "fake"})
-    assert 'value="fake" checked' in web.get(at).text and "Fake head unit" in web.get(at).text
+    assert 'value="fake" aria-current="true"' in web.get(at).text and "Fake head unit" in web.get(at).text
     web.app.state.list_devices, web.app.state.list_serials, back = lambda: [], lambda: [], (web.app.state.list_devices, web.app.state.list_serials)
     assert "Fake head unit" in web.get(at).text and "Mất kết nối" in web.get(at).text, "a device that is off is still listed"
     web.app.state.list_devices, web.app.state.list_serials = back
