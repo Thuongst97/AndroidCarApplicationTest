@@ -648,7 +648,7 @@
   "liệt kê các frame trong một file Figma": "list the frames of a Figma file",
   "link file Figma": "link of a Figma file",
   "chép skill cho coding agent vào repo hiện tại": "copy the skill for a coding agent into this repository",
-  "agent đang dùng, mặc định là agents (.agents/skills)": "your agent, by default agents (.agents/skills)",
+  "agent đang dùng, mặc định là copilot (.github/skills)": "your agent, by default copilot (.github/skills)",
   "thư mục skill riêng của agent": "the agent's own skills folder",
   "thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill": "add a pointer to AGENTS.md, for an agent that does not read a skills folder",
   "Dán token Figma (không hiện khi gõ): ": "Paste the Figma token (it is not shown): ",

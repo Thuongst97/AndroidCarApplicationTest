@@ -1,0 +1,29 @@
+# UI Match in this repository
+
+UI Match compares the UI on a device with its Figma design. This folder installs it on your PC. [Tiếng Việt](README.vi.md)
+
+## Set up
+
+1. Put this folder, `ui-match`, into the root of the Android app's repository, next to `settings.gradle`.
+2. Run the setup:
+   - Windows: double-click `ui-match\setup.bat`
+   - macOS, Linux: `sh ui-match/setup.sh`
+
+It installs UI Match in its own environment, asks for the Figma token, checks `adb` and Java, adds the skill for GitHub Copilot
+(`.github/skills/ui-match`) and other coding agents of the repository,
+and opens the web app. Paste a Figma link there to create the test cases. You need Python 3.11 or later, a JDK and the Android SDK.
+
+Commit this folder and the skill folder. Your colleagues then only run the setup, once on each PC.
+
+## Every day
+
+| | Windows | macOS, Linux |
+|---|---|---|
+| Open the web app | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
+| Let other computers open it, too | add `--share` | add `--share` |
+| Other commands | `ui-match\ui-match.bat --help` | `sh ui-match/ui-match.sh --help` |
+
+**Update:** replace the `.whl` file in this folder, delete the old one, and run the setup again.
+
+**No access to PyPI:** use a kit that was made with `--offline`. It has a `wheels` folder, and the setup then needs no internet.
+This kit is about 180 MB, so share it as a file and leave `wheels` out of Git.

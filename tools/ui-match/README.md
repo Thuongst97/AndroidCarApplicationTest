@@ -40,8 +40,9 @@ Run it in the root of the app's repository:
 
 | Agent | Command |
 |---|---|
-| Reads `.agents/skills` | `ui-match install-skill` |
-| Claude Code, Codex, Copilot, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `copilot`, `cursor`, `gemini`) |
+| GitHub Copilot (`.github/skills`) | `ui-match install-skill` |
+| Claude Code, Codex, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `cursor`, `gemini`) |
+| Another one that reads `.agents/skills` | `ui-match install-skill --agent agents` |
 | Has its own skills folder | `ui-match install-skill --dir <folder>` |
 | Has no skills, but reads `AGENTS.md` | `ui-match install-skill --agents-md` |
 

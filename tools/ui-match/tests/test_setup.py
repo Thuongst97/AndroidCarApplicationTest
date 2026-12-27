@@ -70,7 +70,7 @@ def test_token_of_an_older_version_moves_to_the_database(store, no_real_token):
 
 def test_install_skill(ui, tmp_path):
     assert ui("install-skill")[0] == 0
-    skill = tmp_path / ".agents/skills/ui-match/SKILL.md"
+    skill = tmp_path / ".github/skills/ui-match/SKILL.md"
     assert skill.read_text(encoding="utf-8").startswith("---\nname: ui-match\n")
     (tmp_path / "AGENTS.md").write_text("# Ours\n", encoding="utf-8")
     for _ in range(2):  # again after an update
@@ -91,7 +91,7 @@ def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
     for _ in range(2):  # the setup is also how one updates
         assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 0
     skills = sorted(p.relative_to(folder.parent).as_posix() for p in folder.parent.rglob("SKILL.md"))
-    assert skills == [".agents/skills/ui-match/SKILL.md", ".cursor/skills/ui-match/SKILL.md"]
+    assert skills == [".cursor/skills/ui-match/SKILL.md", ".github/skills/ui-match/SKILL.md"]
 
 
 def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
@@ -106,6 +106,14 @@ def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
     (old / "settings.gradle").touch()
     assert ui("setup", "--repo", str(old))[0] == 0, ui.err
     assert pages[1] == "/projects/1/pipeline"
+
+
+def test_the_skill_has_the_format_of_github_copilot():
+    """Copilot leaves out a skill with a wrong header without saying so."""
+    import yaml
+    head = yaml.safe_load((setup.SKILL / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1])
+    assert set(head) == {"name", "description", "argument-hint"} and all(isinstance(v, str) for v in head.values())
+    assert head["name"] == setup.NAME and len(head["description"]) <= 1024
 
 
 def test_the_skill_only_names_commands_and_files_that_exist():

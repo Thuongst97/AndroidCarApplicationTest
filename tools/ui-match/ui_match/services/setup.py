@@ -51,15 +51,15 @@ def doctor(start: Path, serials, store: Store | None) -> list[dict]:
 
 
 def agents_in(root: Path) -> list[str]:
-    """The agents that this repository is already set up for. `.agents/skills` is there for all the others."""
-    signs = {"claude": (".claude", "CLAUDE.md"), "copilot": (".github/copilot-instructions.md", ".github/instructions", ".github/skills"),
+    """GitHub Copilot always, and the other agents that this repository is already set up for."""
+    signs = {"agents": (".agents",), "claude": (".claude", "CLAUDE.md"),
              "cursor": (".cursor", ".cursorrules"), "gemini": (".gemini", "GEMINI.md")}
-    return ["agents", *(agent for agent, names in signs.items() if any((root / n).exists() for n in names))]
+    return ["copilot", *(agent for agent, names in signs.items() if any((root / n).exists() for n in names))]
 
 
 def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md: bool) -> list[str]:
     """Copies the skill. Run it again after an update: it replaces the files it wrote."""
-    targets = dict.fromkeys([*(root / AGENTS[a] for a in agents), *(root / f for f in folders)] or [root / AGENTS["agents"]])
+    targets = dict.fromkeys([*(root / AGENTS[a] for a in agents), *(root / f for f in folders)] or [root / AGENTS["copilot"]])
     written = []
     for folder in targets:
         for source in sorted(p for p in SKILL.rglob("*") if p.is_file()):

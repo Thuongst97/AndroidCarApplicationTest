@@ -65,7 +65,7 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
     c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
-    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là agents (.agents/skills)"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là copilot (.github/skills)"))
     c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
     c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill"))
 

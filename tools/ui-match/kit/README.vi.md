@@ -9,7 +9,8 @@ UI Match so UI trên device với thiết kế Figma. Thư mục này dùng đ�
    - Windows: bấm đúp `ui-match\setup.bat`
    - macOS, Linux: `sh ui-match/setup.sh`
 
-Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra `adb` và Java, thêm skill cho coding agent rồi mở web app.
+Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra `adb` và Java, thêm skill cho GitHub Copilot
+(`.github/skills/ui-match`) và các agent khác của repo, rồi mở web app.
 Dán link Figma vào đó để tạo test case. Máy cần có Python 3.11 trở lên, JDK và Android SDK.
 
 Commit thư mục này và thư mục skill. Đồng nghiệp chỉ cần chạy setup một lần trên mỗi máy.
