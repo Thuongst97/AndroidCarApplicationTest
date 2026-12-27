@@ -9,10 +9,11 @@ much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 ## Install
 
-Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`).
+Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`). Commands for a new environment on Windows, macOS
+and Linux: [README of the repository](../../README.md#run-ui-match).
 
 ```bash
-pip install ui_match-0.2.1-py3-none-any.whl   # or, from this folder: pip install -e .
+pip install .                                 # in this folder; with the kit: pip install <the .whl file in it>
 ui-match token "https://www.figma.com/design/..."   # type the token yourself; it goes to the keyring of the PC
 ui-match doctor
 ui-match serve                                # http://127.0.0.1:8000
