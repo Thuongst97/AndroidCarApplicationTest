@@ -43,8 +43,8 @@
   "screen không đạt": "screens failed",
   "screen lỗi khi chạy": "screens with errors",
   "lỗi mới": "new",
-  "lỗi còn lại": "remaining",
-  "lỗi đã hết": "fixed",
+  "lỗi còn lại": "findings remaining",
+  "lỗi đã hết": "findings fixed",
   "Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.": "Verify failed: something was changed without approval, or an existing test fails.",
   "Thiết kế {{": "Design of {{",
   "{{ s.high }} cao, {{ s.medium }} vừa, {{ s.low }} thấp": "{{ s.high }} high, {{ s.medium }} medium, {{ s.low }} low",
@@ -368,7 +368,8 @@
   "Góp ý": "Comment",
   "Cỡ chữ": "Font size",
   "Độ đậm": "Weight",
-  "Màu chữ": "Text color"
+  "Màu chữ": "Text color",
+  "lỗi mới xuất hiện": "new findings"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

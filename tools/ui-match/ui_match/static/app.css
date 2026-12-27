@@ -132,6 +132,18 @@ tbody tr:last-child td { border-bottom: 0; }
 .verdict.RUNNING, .verdict.QUEUED, .verdict.CANCELLED { color: var(--ink-2); background: var(--sunken); }
 .verdict.big { font-size: 15px; padding: 4px 14px 4px 11px; border-radius: 16px; }
 .verdict.big svg { width: 16px; height: 16px; }
+/* Results of a run as cards. A zero stays grey, so that the eye goes to what happened. */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tile { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.tile > i { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; color: var(--ink-3); background: var(--sunken); }
+.tile svg { width: 22px; height: 22px; }
+.tile strong { display: block; font-size: 32px; line-height: 1.1; font-weight: 600; color: var(--ink-3); }
+.tile span { color: var(--ink-2); }
+.tile.PASS > i { color: var(--pass); background: var(--pass-soft); } .tile.PASS strong { color: var(--pass); }
+.tile.FAIL > i { color: var(--fail); background: var(--fail-soft); } .tile.FAIL strong { color: var(--fail); }
+.tile.ERROR > i { color: var(--error); background: var(--error-soft); } .tile.ERROR strong { color: var(--error); }
+.small-tiles .tile { padding: 12px 20px; } .small-tiles .tile > i { width: 36px; height: 36px; border-radius: 10px; } .small-tiles .tile strong { font-size: 22px; } .small-tiles svg { width: 16px; height: 16px; }
+@media (max-width: 700px) { .tile { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; } }
 .state { font: 500 12px/18px var(--mono); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px; white-space: nowrap; }
 .state.VERIFIED { color: var(--pass); border-color: var(--pass); }
 .state.CHANGED { color: var(--error); border-color: var(--error); }
@@ -304,8 +316,6 @@ summary { cursor: pointer; }
 .summary > div + .score { border-left: 1px solid var(--line-strong); padding-left: 32px; }
 .facts { display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 14px 20px; }
 .facts dt { font-size: 12px; color: var(--ink-2); } .facts dd { font-weight: 500; }
-.tally { display: flex; gap: 40px; flex-wrap: wrap; }
-.tally strong { display: block; font-size: 28px; line-height: 1.2; font-weight: 600; }
 
 /* Run */
 .log { background: var(--mat); color: #d4dde2; border-radius: var(--radius); padding: 14px 16px; font: 13px/1.6 var(--mono); height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
