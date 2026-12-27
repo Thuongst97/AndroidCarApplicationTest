@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from .i18n import t
-from .services import codegen, device, figma, pipeline, report, runner, setup, token, workflow
+from .services import codegen, device, figma, pipeline, report, runner, setup, start, token, workflow
 from .services.repo import find_repo, load_config
 from .store import Store, UserError, project_by_name, screens_of, text_of
 
@@ -41,6 +41,13 @@ def parser() -> argparse.ArgumentParser:
     c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
     c.add_argument("link", help=t("link file Figma"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
+    c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó"))
+    c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
+    c.add_argument("--frame", action="append", default=[], help=t("node id của frame cần lấy, dùng được nhiều lần"))
+    c.add_argument("--module", help=t("module của app, cần khi repo có nhiều app"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
     c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là agents (.agents/skills)"))
     c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
@@ -207,12 +214,36 @@ def do_frames(a, tools):
             [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
 
 
+def do_cases(a, tools):
+    if not token.get() and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    key, node = figma.parse_link(a.link)
+    client = tools["figma"](token.get() or "")
+    frames, skipped = start.choose(client.frames(key), node, a.frame, a.all)
+    store = Store(a.data)
+    with store.session() as s:
+        made = start.from_frames(store, s, Path.cwd(), client, key, frames, a.module)
+        s.commit()
+    config, ids = made["config"], made["ids"]
+    for f in skipped:
+        note(f"Bỏ qua frame “{f['name']}” ({f['w']} × {f['h']}) vì khác cỡ các màn hình. Muốn lấy thì thêm --frame {f['node_id']}.")
+    for h in made["hints"]:
+        note(h)
+    rows = [{"screen_id": i, "frame": f["name"], "case": f"ui-match/cases/{i}.md", "image": f"ui-match/specs/{i}.png",
+             "test": f"{config.test_class(config.screen(i))}#{i}", "checked_elements": len(codegen.read_spec(config, i)["elements"])}
+            for i, f in zip(ids, frames)]
+    data = {"schema_version": 1, "cases": rows, "changed_files": made["changed"], "empty_screens": made["empty"], "todo": [t(h) for h in made["hints"]],
+            "skipped_frames": [f["node_id"] for f in skipped]}
+    lines = [f"{r['screen_id']}: {r['case']}, {r['checked_elements']} thành phần" for r in rows]
+    return data, [*lines, "Xem và duyệt: chạy ui-match serve, mở project rồi vào trang Test case."], 0
+
+
 def do_install_skill(a, tools):
     return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md), 0
 
 
 # These work without a project.
-SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "install-skill": do_install_skill}
+SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "cases": do_cases, "install-skill": do_install_skill}
 DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "run": do_run, "verify": do_run}
 
 

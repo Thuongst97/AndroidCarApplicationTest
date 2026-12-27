@@ -20,6 +20,7 @@ class ManualAppFigmaTest {
     @Suppress("DEPRECATION")
     @get:Rule val rule = createComposeRule()
 
+    /** Expected: ui-match/specs/ambient_default.png, ui-match/cases/ambient_default.md */
     @Test
     fun ambient_default() {
         rule.setContent {
@@ -32,6 +33,7 @@ class ManualAppFigmaTest {
         rule.captureForUiMatch("ambient_default")
     }
 
+    /** Expected: ui-match/specs/home_default.png, ui-match/cases/home_default.md */
     @Test
     fun home_default() {
         rule.setContent {
@@ -44,6 +46,7 @@ class ManualAppFigmaTest {
         rule.captureForUiMatch("home_default")
     }
 
+    /** Expected: ui-match/specs/sunroof_open.png, ui-match/cases/sunroof_open.md */
     @Test
     fun sunroof_open() {
         rule.setContent {

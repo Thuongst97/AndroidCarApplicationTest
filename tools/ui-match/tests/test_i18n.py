@@ -11,7 +11,7 @@ from helpers import without
 
 ROOT = Path(i18n.__file__).parent
 VIETNAMESE = re.compile("[À-ÖØ-öø-ưẠ-ỹ]")
-NOT_SHOWN = {"mặc định", "% giống", " {} thành {}", ", dùng được nhiều lần"}  # stored as data, or part of a longer sentence
+NOT_SHOWN = {"mặc định", "% giống", " {} thành {}", ", dùng được nhiều lần", "đ"}  # stored as data, or part of a longer sentence
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def test_switching_the_language(store):
     assert '<html lang="vi">' in web.get("/").text
     r = web.get("/language/en", headers={"referer": f"http://127.0.0.1:8000/projects/{p}/designs?tab=upload"}, follow_redirects=False)
     assert r.headers["location"] == f"/projects/{p}/designs?tab=upload"
-    for url in ("/", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "capture", "mapping", "run", "reports", "settings")),
+    for url in ("/", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "cases", "capture", "mapping", "run", "reports", "settings")),
                 f"/runs/{run}", f"/runs/{run}/report", f"/runs/{run}/screens/1", f"/runs/{run}/export", f"/runs/{run}/events", "/app.en.js"):
         text = re.sub(r"data:[^\"')]+", "", web.get(url).text).replace("Tiếng Việt", "")
         assert not VIETNAMESE.search(text), (url, text[max(0, VIETNAMESE.search(text).start() - 60):][:150])

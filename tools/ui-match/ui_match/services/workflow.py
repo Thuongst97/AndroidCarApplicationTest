@@ -7,9 +7,9 @@ from PIL import Image
 from sqlmodel import Session
 
 from ..models import Design, Project, Screen
-from ..store import Store, UserError, add_design, create_project, latest_design, parse_spec, project_by_name, read_json, \
+from ..store import Store, UserError, add_design, create_project, latest_capture, latest_design, parse_spec, project_by_name, read_json, \
     screen_named, screens_of, spec_hash, text_of
-from . import approvals, codegen, figma
+from . import approvals, cases, codegen, figma
 from .repo import RepoConfig, load_config, write_if_changed
 
 
@@ -64,7 +64,6 @@ def save_approvals(s: Session, project: Project) -> None:
 
 def capture_scale(store: Store, s: Session, project: Project) -> float:
     """Export images at the pixel size of the device, so that both images have the same detail."""
-    from ..store import latest_capture
     captures = [c for x in screens_of(s, project.id) if (c := latest_capture(s, x.id))]
     if project.frame_unit == "px":
         return 1.0
@@ -113,6 +112,26 @@ def gen(s: Session, project: Project) -> list[str]:
     s.add(project)
     save_approvals(s, project)
     return changed
+
+
+def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str) -> bool:
+    """A person read the test cases of a screen. Approving them also confirms the list of elements of a screen that
+    was never captured: there is nothing to match it with yet."""
+    config = config_of(project)
+    if not config or not config.screen(screen.name):
+        raise UserError("Screen này không nằm trong screens.yaml nên không cần duyệt test case.")
+    rows = cases.behaviour(config, screen.name)
+    if seen != cases.content_hash(rows):
+        raise UserError("Test case đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
+    approved = cases.review(project, screen.name, rows, by, notes)
+    s.add(project)
+    spec, lock = codegen.read_spec(config, screen.name), config.read_lock()
+    entry = lock["screens"].get(screen.name)
+    if approved and spec and entry and not latest_capture(s, screen.id) and not codegen.removed_nodes(lock, screen.name, spec):
+        flags = flags_of(screen, codegen.with_tags(spec, lock), entry["elements"])
+        confirm_mapping(s, project, screen, by, [{"design_id": k, "capture_id": k, **v} for k, v in flags.items()], screen.masks)
+    save_approvals(s, project)
+    return approved
 
 
 def confirm_mapping(s: Session, project: Project, screen: Screen, by: str, pairs: list[dict], masks: list[dict]) -> None:

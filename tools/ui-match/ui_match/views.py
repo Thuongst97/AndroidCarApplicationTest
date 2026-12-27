@@ -9,6 +9,13 @@ STATUS_TEXT = {"open": "Chưa duyệt", "bug": "Lỗi thật", "accepted": "Ch�
 SETTLED = ("accepted", "false_positive")
 
 
+def shape(width: float, height: float) -> str:
+    """Displays in cars go from 5:3 to more than 10:1. A wide one needs the full width of the page,
+    and a strip is also looked at zone by zone."""
+    ratio = width / height if height else 1
+    return "strip" if ratio >= 3.5 else "wide" if ratio >= 2.2 else ""
+
+
 def number(value: float) -> str:
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return text if language() == "en" else text.replace(".", ",")

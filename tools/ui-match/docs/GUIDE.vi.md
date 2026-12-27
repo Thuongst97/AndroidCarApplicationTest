@@ -9,6 +9,49 @@ Có hai cách dùng, tùy việc ai viết code UI.
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
+## Tạo test case từ Figma trước
+
+Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
+
+1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
+2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
+3. Trang **Test case** mở ra: ảnh mẫu nằm cạnh test case. Màn hình rất dài (từ 4:1) thì ảnh nằm phía trên.
+
+![Trang Test case](images/cases.vi.png)
+
+Mỗi màn hình có hai loại case:
+
+| Loại | Ai viết | Ví dụ |
+|---|---|---|
+| Giao diện | UI Match, tự đo từ Figma | Nút + ở 400, 200, rộng 96 dp |
+| Hành vi | Agent, xem [phần 2](#2-dùng-agent-để-implement-full-workflow) | Bấm + thì nhiệt độ tăng 0,5 độ |
+
+Case nào agent tự đoán thì có nhãn **Agent tự đoán** và nằm trên cùng. Sai thì ghi góp ý, đúng thì để trống, rồi bấm nút
+**Duyệt màn hình này** ở cuối. Trang tự chuyển sang màn hình tiếp theo.
+
+Không có repo thì tạo project ở mục **Không có repo**, rồi sync frame ở trang **Thiết kế**. Bạn xem được ảnh mẫu và case giao diện.
+
+Làm bằng terminal thì đứng trong repo và chạy:
+
+```
+ui-match cases "https://www.figma.com/design/..." --all
+```
+
+Repo có nhiều app thì thêm `--module app`. Các file được tạo:
+
+| File | Là gì |
+|---|---|
+| `ui-match/specs/<tên>.png` | Ảnh mẫu từ Figma |
+| `ui-match/cases/<tên>.md` | Test case: ảnh mẫu, các bước, giá trị cần đạt |
+| `ui-match/behaviour/<tên>.yaml` | Case hành vi, do agent viết |
+| `...FigmaTest.kt` | Compose test để chạy trên device |
+| `...Screen.kt` | Màn hình trống để test biên dịch được, chỉ tạo khi app chưa có |
+| `ui-match/screens.yaml` | Frame nào ứng với composable nào |
+
+Chạy ngay thì test báo FAIL vì màn hình còn trống. Làm UI xong thì chính test đó chuyển sang PASS.
+Đặt tên frame dạng `Climate / Default` và `Climate / Off` thì công cụ hiểu là hai trạng thái của một màn hình.
+Màn hình app đã có sẵn thì không cần duyệt ở đây, chỉ cần xác nhận ở **Ghép thành phần** như phần 1.
+
 ## 1. Kiểm tra và Verify bằng web app
 
 Chạy trên PC đang cắm device, rồi mở http://127.0.0.1:8000.
@@ -33,8 +76,8 @@ Chỉ để xem sơ bộ: tìm được vùng khác nhau, không có tên thành
 Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với composable nào
 ([mẫu file](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)).
 
-1. **Tạo project**, chọn **Mở repo có Compose test** và nhập thư mục repo.
-2. **Thiết kế**: dán token Figma và link file, bấm kiểm tra, rồi sync các frame. Bước này cũng sinh luôn tag và test chụp UI.
+1. **Tạo project**, nhập thư mục repo.
+2. **Thiết kế**: dán token Figma và link file, bấm kiểm tra, chọn frame rồi bấm **Tạo test case**. Bước này cũng sinh luôn tag và test chụp UI.
 3. **Ghép thành phần**: xem mỗi layer Figma đã ghép đúng thành phần chưa, nhập tên rồi xác nhận. Mỗi màn hình chỉ làm một lần, và làm lại khi có thành phần thêm hoặc mất.
 
    ![Ghép thành phần](images/mapping.vi.png)
@@ -43,6 +86,9 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
    ![Report có hai lỗi](images/report.vi.png)
+
+   Màn hình dài như 1920 × 720 thì hai ảnh xếp chồng lên nhau cho to. Bấm **Trái**, **Giữa**, **Phải** để xem từng vùng,
+   dùng nút + và − để phóng to, rồi kéo ảnh để di chuyển. Hai ảnh luôn ở cùng một chỗ.
 
 ### Duyệt từng lỗi
 
@@ -63,8 +109,8 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 PASS chưa phải là xong. Một screen thành **VERIFIED** qua hai bước:
 
 1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **Verify** rồi chạy. Trong terminal thì dùng `ui-match verify`. Bước này
-   build sạch, chạy lại các screen, kiểm tra không ai sửa test được sinh, ngưỡng hay vùng che, và chạy các test có sẵn
-   của app. Nó lâu hơn một lần chạy thường.
+   build sạch, chạy lại các screen, kiểm tra không ai sửa test được sinh, ngưỡng hay vùng che, chạy các test có sẵn
+   của app, và kiểm tra mỗi case hành vi đã duyệt đều có test đạt. Nó lâu hơn một lần chạy thường.
 2. **Người duyệt.** Mở report của lần chạy đó, mở screen, so hai ảnh, nhập tên rồi bấm **Verify screen này**.
 
    ![Nút Verify](images/verify.vi.png)
@@ -88,7 +134,7 @@ Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều 
 
 Bạn làm hai việc:
 
-1. **Xác nhận một lần.** Agent dừng trước khi viết code UI và gửi danh sách test. Chạy `ui-match serve`, xác nhận ở trang **Ghép thành phần**, rồi nhắn agent làm tiếp.
+1. **Duyệt test case một lần.** Agent viết case hành vi rồi dừng, chưa viết code UI. Chạy `ui-match serve`, duyệt ở trang **Test case**, rồi nhắn agent làm tiếp. Có góp ý thì agent sửa case và gửi lại.
 2. **Duyệt ở cuối.** Agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
@@ -103,5 +149,6 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
 | ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |
+| Verify FAIL vì case chưa duyệt hoặc chưa có test | Duyệt ở trang **Test case**, hoặc nhắn agent viết test cho case đó |
 | Verify FAIL vì test có sẵn bị lỗi | Sửa app hoặc test, rồi chạy Verify lại |
 | Đồng hồ, bản đồ luôn bị báo khác | Vẽ vùng che ở trang **Ghép thành phần** |

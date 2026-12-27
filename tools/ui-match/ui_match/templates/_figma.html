@@ -11,12 +11,12 @@
   <div class="scroll"><table>
     <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th></tr></thead>
     <tbody>{% for f in frames %}<tr>
-      <td><input type="checkbox" name="node" value="{{ f.node_id }}" {{ "checked" if f.checked }} aria-label="Lấy frame {{ f.name }}"></td>
+      <td><input type="checkbox" name="node" value="{{ f.node_id }}" {{ "checked" if f.checked }} aria-label="Lấy frame {{ f.name }}"><input type="hidden" name="name_{{ f.node_id }}" value="{{ f.name }}"></td>
       <td>{{ f.name }} <span class="small muted mono">{{ f.node_id }}</span></td>
       <td class="num">{{ f.w }} × {{ f.h }}{% if f.warning %}<div class="small" style="color:var(--error)">{{ f.warning|t }}</div>{% endif %}</td>
       <td><input type="text" name="screen_{{ f.node_id }}" value="{{ f.screen_id }}" pattern="[A-Za-z0-9_\-]{1,80}" aria-label="Tên screen của {{ f.name }}"></td>
     </tr>{% endfor %}</tbody></table></div>
-  <div class="row"><button class="primary">Sync các frame đã chọn</button><span class="hint">Tạo version mới cho mỗi screen. App không tự tải lại từ Figma.</span></div>
+  <div class="row"><button class="primary">Tạo test case từ các frame đã chọn</button><span class="hint">Tạo version mới cho mỗi screen. App không tự tải lại từ Figma.</span></div>
 </form>
 {% endif %}
 </div>

@@ -69,7 +69,7 @@ class FigmaClient:
                     walk(child)
                 elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
                     box = child["absoluteBoundingBox"]
-                    found.append({"node_id": child["id"], "name": child["name"], "w": round(box["width"]), "h": round(box["height"])})
+                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "w": round(box["width"]), "h": round(box["height"])})
 
         for page in self._get(f"/files/{file_key}", depth=3)["document"]["children"]:
             walk(page)

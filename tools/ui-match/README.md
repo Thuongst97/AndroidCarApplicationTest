@@ -35,6 +35,7 @@ Run it in the root of the app's repository:
 
 | Command | Does |
 |---|---|
+| `cases <link>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
 | `sync` | Downloads the designs and writes the specs to the repository |
 | `gen` | Generates the tag files and the capture tests |
 | `status` | State and next step of each screen |

@@ -25,7 +25,7 @@ python -m venv .venv
 
 Mở http://127.0.0.1:8000 và bấm **Xem dữ liệu mẫu** để xem thử khi chưa có device và token.
 
-Đổi ngôn ngữ bằng nút **VI** và **EN** ở cuối menu bên trái; report HTML tải về cũng theo ngôn ngữ đang chọn.
+Đổi ngôn ngữ ở góc trên bên phải; report HTML tải về cũng theo ngôn ngữ đang chọn.
 Với lệnh trong terminal thì đặt `UI_MATCH_LANG=en`. JSON không đổi theo ngôn ngữ.
 
 ## So nhanh bằng ảnh
@@ -64,6 +64,9 @@ Màn hình cần nhiều hơn một tham số thì dùng `render` (một hàm `@
 `fixture`. Cần thao tác trước khi chụp thì thêm `prepare` (hàm mở rộng của `ComposeContentTestRule`).
 Mẫu thật: [`ui-match/screens.yaml`](../../ui-match/screens.yaml) và
 [`Fixtures.kt`](../../manual/src/uiMatch/java/com/aurelia/manual/uimatch/Fixtures.kt).
+
+Có link Figma thì `ui-match cases "<link>"` tự tạo file này, test case kèm ảnh mẫu và màn hình trống:
+[hướng dẫn](docs/GUIDE.vi.md#tạo-test-case-từ-figma-trước).
 
 | Bước | Lệnh hoặc nơi làm | Ai làm |
 |---|---|---|

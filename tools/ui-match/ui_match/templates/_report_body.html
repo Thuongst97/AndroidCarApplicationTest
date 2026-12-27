@@ -1,6 +1,6 @@
 <div class="stack">
 <div class="tally">
-  <div><strong class="num">{{ counts.PASS }}</strong>screen đạt</div>
+  <div><strong class="num" style="color:var(--pass)">{{ counts.PASS }}</strong>screen đạt</div>
   <div><strong class="num">{{ counts.FAIL }}</strong>screen không đạt</div>
   <div><strong class="num">{{ counts.ERROR }}</strong>screen lỗi khi chạy</div>
   {% if previous %}
@@ -13,15 +13,15 @@
 <dl class="facts panel">
   {% for k, v in facts %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}
 </dl>
-<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">
+<div class="cards big">
 {% for s in screens %}
-<article class="card">
-  <div class="mat" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}">{% endif %}</div>
+<article class="card {{ s.shape }}">
+  <div class="mat pair">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}">{% endif %}</div>
   <div class="body">
     <div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b>{{ m.verdict(s.result) }}</div>
     {% if s.error %}<p>{{ s.error|t }}</p>{% else %}<div>{{ m.score_line(s.score) }}</div>
     <p class="small">{{ s.high }} cao, {{ s.medium }} vừa, {{ s.low }} thấp{% if s.new %}. <b>{{ s.new }} lỗi mới</b>{% endif %}</p>
-    <a href="{{ s.href }}">Xem chi tiết</a>{% endif %}
+    <a class="cover" href="{{ s.href }}">Xem chi tiết</a>{% endif %}
   </div>
 </article>
 {% endfor %}

@@ -190,3 +190,24 @@ def test_bad_settings_are_refused(web):
     p = web.project(name="climate")
     assert web.post(f"/projects/{p}/settings", data={"position_dp": "abc"}).status_code == 400
     assert web.post(f"/projects/{p}/settings", data={"position_dp": "nan"}).status_code == 400
+
+
+def test_a_wide_display_gets_the_wide_layout(store):
+    from ui_match import views
+    assert [views.shape(*x) for x in ((800, 480), (1080, 1920), (1920, 720), (3840, 720), (7680, 660), (1, 0))] == ["", "", "wide", "strip", "strip", ""]
+    web = Web(store)
+    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    for name, size in (("normal", (800, 480)), ("wide", (1920, 720)), ("strip", (3840, 720))):
+        web.post(f"/projects/{p}/designs/upload", data={"screen_id": name}, files={"image": ("a.png", png(size=size), "image/png")})
+        page = web.get(f"/projects/{p}/cases?screen={name}").text
+        zones = re.findall(r'data-zone="([^"]*)"', page)
+        assert zones == {"normal": [], "wide": ["", "0 50", "25.0 50", "50 50"], "strip": ["", "0 33.4", "33.3 33.4", "66.6 33.4"]}[name]
+    page = web.get(f"/projects/{p}/pipeline").text
+    assert 'class="screen wide"' in page and 'class="screen strip"' in page
+
+
+def test_the_menu_switches_between_projects(store):
+    web = Web(store)
+    a, b = (web.post("/projects", data={"name": n}).json()["id"] for n in ("aa", "bb"))
+    page = web.get(f"/projects/{a}/pipeline").text
+    assert f'href="/projects/{b}/pipeline"' in page and 'href="/language/en"' in page

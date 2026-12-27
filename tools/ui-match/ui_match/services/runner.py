@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
 from ..store import Store, UserError, add_capture, latest_capture, latest_design, parse_capture, read_json
-from . import compare_image, compare_spec, matching, normalize, pipeline
+from . import cases, compare_image, compare_spec, matching, normalize, pipeline
 from .device import Device, DeviceError, TestRun
 from .figma import FigmaError
 from .process import Cancelled, run as run_process
@@ -160,7 +160,8 @@ class Execution:
             config = config_of(project)
             ids = [rs.id for rs in s.exec(select(RunScreen).where(RunScreen.run_id == run.id).order_by(RunScreen.id))]
             if run.kind == "verify":
-                violations = pipeline.integrity(self.store, s, project, config)
+                names = [rs.name for rs in s.exec(select(RunScreen).where(RunScreen.run_id == run.id))]
+                violations = pipeline.integrity(self.store, s, project, config) + cases.problems(project, config, names)
                 if violations:
                     self._violation(s, run, violations)
                     self._stop_rest("CANCELLED", "Không chạy, vì có thay đổi trái phép.")
@@ -194,7 +195,7 @@ class Execution:
             self._screen(rs_id, project, config, code, device, user)
 
         if run.kind == "verify":
-            self._existing_tests(project, config, device, user)
+            self._existing_tests(project, config, device, user, names)
             with self.store.session() as s:  # again: a verify takes minutes, and files can change meanwhile
                 if violations := pipeline.integrity(self.store, s, s.get(Project, project.id), config):
                     self._violation(s, s.get(Run, self.run_id), violations)
@@ -304,7 +305,7 @@ class Execution:
         run = s.get(Run, self.run_id)
         return add_capture(self.store, s, screen, png, parse_capture(raw, screen.name), device=run.device, build=run.device_build, code_hash=code)
 
-    def _existing_tests(self, project: Project, config: RepoConfig, device: Device, user: str) -> None:
+    def _existing_tests(self, project: Project, config: RepoConfig, device: Device, user: str, names: list[str]) -> None:
         for task in config.unit_tests:
             self._gradle(config, task)
         self.say("Chạy các test có sẵn của repo")
@@ -316,6 +317,7 @@ class Execution:
             gone = [t for t in row.known_tests if t not in passed and result.results.get(t, ("",))[0] != "FAIL"]
             found = [f"Test có sẵn bị lỗi: {p}" for p in result.problems]
             found += [f"Test có sẵn đã bị xóa hoặc tắt: {t}" for t in gone]
+            found += cases.problems(row, config, names, set(passed))
             if result.crash:
                 found.append(f"Test có sẵn không chạy hết: {result.crash}")
             self.say(f"Test có sẵn: {len(passed)}/{len(result.results)} đạt")

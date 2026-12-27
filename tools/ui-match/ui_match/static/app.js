@@ -12,6 +12,170 @@
     });
   }
 
+  // Menus in the top bar: one open at a time, closed by a click elsewhere or Escape.
+  const menus = $$("[data-menu]");
+  document.addEventListener("click", (e) => { for (const m of menus) if (!m.contains(e.target)) m.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    for (const m of menus) if (m.open) { m.open = false; $("summary", m).focus(); }
+  });
+
+  // ---- Looking at screens ------------------------------------------------------------------------
+  // Displays in cars are wide, so two pictures stand above each other, as large as the window allows.
+  // Zoomed in, a wide one (8:3) uses the room better side by side; a strip (4:1 and more) stays stacked.
+  // All pictures of one viewer always show the same area.
+  const lookers = new Map();
+  for (const viewer of $$("[data-look]")) {
+    const view = { width: 0, x: 0.5, y: 0.5 }; // width of the whole picture on the page in px, 0 = fit
+    const stages = $$(".stage", viewer);
+    const picture = $("img", viewer);
+    const listed = viewer.matches(".case-picture") && viewer.closest(".strip"); // stays in view over a list
+    const measure = (zoomed) => {
+      viewer.classList.toggle("zoomed", zoomed);
+      for (const stage of stages) stage.style.width = "";
+      const seen = stages.filter((el) => el.clientWidth);
+      const full = seen[0]?.clientWidth || 0;
+      const ratio = picture.naturalWidth / picture.naturalHeight;
+      const rows = new Set(seen.map((el) => Math.round(el.parentElement.getBoundingClientRect().top))).size || 1;
+      const room = (document.fullscreenElement === viewer ? innerHeight - 90 : innerHeight * (listed ? 0.42 : rows > 1 ? 0.96 : 0.84)) / rows - 34;
+      const w = Math.min(full, room * ratio);
+      return { full, room, w, h: w / ratio, ratio };
+    };
+    const apply = () => {
+      if (!picture.naturalWidth) return;
+      let m = measure(false);
+      if (!m.w) return;
+      const zoomed = view.width > m.w + 1;
+      if (zoomed) m = measure(true);
+      const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 2.5 * picture.naturalWidth)) : m.w;
+      const h = w / m.ratio, wide = Math.min(m.full, w), tall = Math.min(h, m.room), scale = w / m.w;
+      const shift = (centre, size, all) => Math.min(0, Math.max(size - all, size / 2 - centre * all));
+      const x = shift(view.x, wide, w), y = shift(view.y, tall, h);
+      if (zoomed) Object.assign(view, { width: w, x: (wide / 2 - x) / w, y: (tall / 2 - y) / h });
+      else view.width = 0;
+      for (const stage of stages) {
+        stage.style.width = `${wide}px`;
+        stage.style.height = `${tall}px`;
+        const z = $(".zoom", stage);
+        z.style.width = `${m.w}px`;
+        z.style.setProperty("--z", scale);
+        z.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      }
+      const mini = $("[data-mini]", viewer);
+      if (mini) {
+        const part = (v) => `${100 * v}%`;
+        mini.style.backgroundImage = `url("${picture.src}")`;
+        mini.style.aspectRatio = m.ratio;
+        Object.assign(mini.firstElementChild.style, { left: part(-x / w), top: part(-y / h), width: part(wide / w), height: part(tall / h) });
+      }
+      const label = $("[data-zoom=fit]", viewer);
+      if (label) label.textContent = `${Math.round((100 * w) / picture.naturalWidth)}%`;
+    };
+    const go = (width, x = view.x, y = view.y, zone = null) => {
+      Object.assign(view, { width, x, y });
+      apply();
+      for (const b of $$("[data-zone]", viewer)) b.setAttribute("aria-pressed", zone ? b.dataset.zone === zone : b.dataset.zone === "" && !view.width);
+    };
+    const fit = () => go(0, 0.5, 0.5);
+    const current = () => view.width || measure(false).w;
+    // A box in percent of the picture, with some of what is around it.
+    const show = (box, fill = 0.45, zone = null) => {
+      if (!box) return fit();
+      const least = measure(false).w;
+      const m = measure(true);
+      const width = Math.min((fill * m.full * 100) / box.w, (fill * m.room * m.ratio * 100) / box.h);
+      go(zone ? width : Math.max(1.4 * least, Math.min(width, 1.6 * picture.naturalWidth)), (box.x + box.w / 2) / 100, (box.y + box.h / 2) / 100, zone);
+    };
+    lookers.set(viewer, { show, apply });
+    for (const b of $$("[data-zone]", viewer)) b.addEventListener("click", () => {
+      if (!b.dataset.zone) return fit();
+      const [x, w] = b.dataset.zone.split(" ").map(Number);
+      show({ x, w, y: 0, h: 100 }, 1, b.dataset.zone);
+    });
+    $("[data-mini]", viewer)?.addEventListener("click", (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      go(view.width, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    });
+    for (const b of $$("[data-zoom]", viewer)) b.addEventListener("click", () => {
+      if (b.dataset.zoom === "fit") fit();
+      else go(current() * (b.dataset.zoom === "in" ? 1.5 : 1 / 1.5));
+    });
+    $("[data-full]", viewer)?.addEventListener("click", () => {
+      if (document.fullscreenElement) document.exitFullscreen(); else viewer.requestFullscreen?.();
+    });
+    for (const stage of stages) {
+      let from = null;
+      stage.addEventListener("pointerdown", (e) => {
+        if (!view.width || e.button || viewer.closest(".drawing")) return;
+        from = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (!from) return;
+        const dx = e.clientX - from.px, dy = e.clientY - from.py;
+        if (!from.moved && Math.hypot(dx, dy) < 5) return;
+        if (!from.moved) { from.moved = true; stage.setPointerCapture(e.pointerId); viewer.classList.add("moving"); }
+        const height = (view.width * picture.naturalHeight) / picture.naturalWidth;
+        go(view.width, from.x - dx / view.width, from.y - dy / height);
+      });
+      stage.addEventListener("pointerup", () => {
+        // The click that ends a drag must not select what is under it.
+        if (from?.moved) {
+          const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+          stage.addEventListener("click", swallow, { capture: true, once: true });
+          setTimeout(() => stage.removeEventListener("click", swallow, { capture: true }));
+        }
+        from = null;
+        viewer.classList.remove("moving");
+      });
+      stage.addEventListener("pointercancel", () => { from = null; viewer.classList.remove("moving"); });
+      stage.addEventListener("dragstart", (e) => e.preventDefault());
+      stage.addEventListener("wheel", (e) => {
+        if (e.ctrlKey || e.metaKey) { e.preventDefault(); go(current() * Math.exp(-e.deltaY / 200)); }
+        else if (view.width && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); go(view.width, view.x + e.deltaX / view.width); }
+      }, { passive: false });
+    }
+    addEventListener("resize", apply);
+    viewer.addEventListener("fullscreenchange", apply);
+    for (let d = viewer.closest("details"); d; d = d.parentElement.closest("details")) d.addEventListener("toggle", apply);
+    if (picture.complete) apply(); else picture.addEventListener("load", apply, { once: true });
+  }
+
+  // A form that takes a while says so, and cannot be sent twice.
+  for (const form of $$("form[data-busy]")) form.addEventListener("submit", () => {
+    const button = $("button", form);
+    button.disabled = true;
+    button.textContent = form.dataset.busy;
+  });
+
+  // ---- Test cases: one button, which sends notes as soon as there is one ------------------------
+  for (const form of $$("[data-cases]")) {
+    const button = $("[data-ok]", form);
+    const update = () => {
+      const noted = $$("[name^=note_]", form).some((el) => el.value.trim());
+      if (button) button.textContent = noted ? button.dataset.notes : button.dataset.ok;
+    };
+    form.addEventListener("input", update);
+    update();
+    const picture = $("[data-look]");
+    for (const row of $$("[data-spot]", form)) {
+      const spot = document.getElementById(row.dataset.spot);
+      const pick = () => {
+        const again = row.classList.contains("on");
+        for (const el of $$("tr.on", form)) el.classList.remove("on");
+        for (const el of $$(".spot.picked")) el.classList.remove("picked");
+        if (!spot) return;
+        const num = (p) => parseFloat(spot.style[p]);
+        lookers.get(picture).show(again ? null : { x: num("left"), y: num("top"), w: num("width"), h: num("height") });
+        row.classList.toggle("on", !again);
+        spot.classList.toggle("picked", !again);
+      };
+      row.addEventListener("click", pick);
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pick(); } });
+      row.addEventListener("mouseenter", () => spot?.classList.add("on"));
+      row.addEventListener("mouseleave", () => spot?.classList.remove("on"));
+    }
+  }
+
   for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
 
   // ---- Report: groups that open and close ------------------------------------------------------
@@ -39,41 +203,28 @@
 
   // ---- Report: view modes, opacity, synchronised zoom ----------------------------------------
   for (const viewer of $$("[data-viewer]")) {
-    const reset = $("[data-reset]", viewer);
     const section = viewer.parentElement;
 
     const setMode = (mode) => {
       viewer.dataset.mode = mode;
       for (const b of $$("[data-set-mode]", viewer)) b.setAttribute("aria-pressed", b.dataset.setMode === mode);
+      lookers.get(viewer).apply();
     };
     for (const b of $$("[data-set-mode]", viewer)) b.addEventListener("click", () => setMode(b.dataset.setMode));
     $("[data-opacity]", viewer).addEventListener("input", (e) => {
       $("[data-top]", viewer).style.opacity = e.target.value / 100;
     });
 
-    const zoomTo = (box) => {
-      const scale = box ? Math.min(6, Math.max(1.4, 55 / Math.max(box.w, box.h))) : 1;
-      // Keep the finding centred, without showing anything outside the image.
-      const shift = (centre) => Math.min(0, Math.max(100 - 100 * scale, 50 - centre * scale));
-      const x = box ? shift(box.x + box.w / 2) : 0;
-      const y = box ? shift(box.y + box.h / 2) : 0;
-      for (const z of $$(".zoom", viewer)) {
-        z.style.setProperty("--z", scale);
-        z.style.transform = `translate(${x}%, ${y}%) scale(${scale})`;
-      }
-    };
     const unfocus = () => {
-      zoomTo(null);
       delete viewer.dataset.focus;
-      reset.hidden = true;
       for (const el of $$(".focus", section)) el.classList.remove("focus");
     };
-    reset.addEventListener("click", unfocus);
+    for (const b of $$("[data-zoom=fit], [data-zone]", viewer)) b.addEventListener("click", unfocus);
 
     section.addEventListener("click", (e) => {
       const id = e.target.closest("[data-focus-finding]")?.dataset.focusFinding;
       if (!id) return;
-      if (viewer.dataset.focus === id) return unfocus();
+      if (viewer.dataset.focus === id) { unfocus(); return lookers.get(viewer).show(null); }
       unfocus();
       const boxes = $$(`.box[data-focus-finding="${id}"]`, viewer);
       if (!boxes.length) return;
@@ -84,14 +235,13 @@
       const x1 = Math.max(...boxes.map((b) => num(b, "left") + num(b, "width")));
       const y1 = Math.max(...boxes.map((b) => num(b, "top") + num(b, "height")));
       viewer.dataset.focus = id;
-      reset.hidden = false;
       for (const b of boxes) b.classList.add("focus");
       const row = $("#finding-" + id);
       if (row) {
         row.classList.add("focus");
         row.closest("details").open = true;
       }
-      zoomTo({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      lookers.get(viewer).show({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
       viewer.scrollIntoView({ block: "nearest" });
     });
   }
@@ -183,7 +333,13 @@
       const box = e.target.closest("[data-pair]");
       if (box) return select(box.dataset.pair, true);
       const row = e.target.closest("[data-row]");
-      if (row) return select(row.dataset.row, false);
+      if (row) {
+        select(row.dataset.row, false);
+        const pair = $(`[data-pair="${row.dataset.row}"]`, mapping);
+        const num = (p) => parseFloat(pair.style[p]);
+        if (pair && !e.target.closest("input, select, label")) lookers.get($("[data-look]", mapping)).show({ x: num("left"), y: num("top"), w: num("width"), h: num("height") });
+        return;
+      }
       e.target.closest("[data-mask]")?.remove();
     });
 
@@ -197,7 +353,7 @@
       mapping.classList.toggle("drawing", on);
     });
     const percent = (e) => {
-      const r = stage.getBoundingClientRect();
+      const r = $(".zoom", stage).getBoundingClientRect();
       const clamp = (v) => Math.min(100, Math.max(0, v));
       return [clamp((100 * (e.clientX - r.left)) / r.width), clamp((100 * (e.clientY - r.top)) / r.height)];
     };
