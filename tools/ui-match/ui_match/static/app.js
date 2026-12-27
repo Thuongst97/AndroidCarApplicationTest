@@ -27,7 +27,7 @@
   const lookers = new Map();
   const LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
   for (const viewer of $$("[data-look]")) {
-    const view = { width: 0, x: 0.5, y: 0.5 }; // width of the whole picture on the page in px, 0 = fit
+    const view = { width: 0, x: 0.5, y: 0.5, start: true }; // width of the whole picture on the page in px, 0 = fit
     const stages = $$(".stage", viewer);
     const picture = $("img", viewer);
     const measure = (zoomed) => {
@@ -47,7 +47,13 @@
       if (!picture.naturalWidth) return;
       let m = measure(false);
       if (!m.w) return;
+      if (view.start) {
+        // Pages open at 100%, from the left. Two pictures that are too large for that are shown whole, to compare them.
+        const whole = actual() > m.w && !("actual" in viewer.dataset);
+        Object.assign(view, whole ? { width: 0, x: 0.5, y: 0.5 } : { width: actual(), x: 0, y: 0 });
+      }
       if (Math.abs(view.width - m.w) <= 1) view.width = 0;
+      if (view.start) for (const b of $$("[data-zone]", viewer)) b.setAttribute("aria-pressed", b.dataset.zone === "" && view.width <= m.w);
       const zoomed = view.width > m.w; // larger than what fits: it can be dragged
       if (zoomed) m = measure(true);
       const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 8 * actual())) : view.width ? Math.min(m.w, Math.max(view.width, LEVELS[0] * actual())) : m.w;
@@ -75,15 +81,16 @@
       if (label) label.textContent = `${Math.round((100 * w) / actual())}%`;
     };
     const go = (width, x = view.x, y = view.y, zone = null) => {
-      Object.assign(view, { width, x, y });
+      Object.assign(view, { width, x, y, start: false });
       apply();
       for (const b of $$("[data-zone]", viewer)) b.setAttribute("aria-pressed", zone ? b.dataset.zone === zone : b.dataset.zone === "" && !view.width);
     };
     const fit = () => go(0, 0.5, 0.5);
+    const home = () => { view.start = true; apply(); };
     const current = () => view.width || measure(false).w;
     // A box in percent of the picture, with some of what is around it.
     const show = (box, fill = 0.45, zone = null) => {
-      if (!box) return fit();
+      if (!box) return home();
       const least = measure(false).w;
       const m = measure(true);
       const width = Math.min((fill * m.full * 100) / box.w, (fill * m.room * m.ratio * 100) / box.h);
@@ -677,7 +684,10 @@
     for (const b of filters) b.addEventListener("click", () => {
       b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
       const off = filters.filter((f) => f.getAttribute("aria-pressed") !== "true");
-      const hides = (el) => off.some((f) => el.dataset[f.dataset.filter] === f.dataset.value);
+      // Only "Certain" on, and no result: the results do not filter then. With everything off, the pictures are bare.
+      const unused = (kind) => off.length < filters.length && filters.every((f) => f.dataset.filter !== kind || off.includes(f));
+      const hides = (el) => off.some((f) => !unused(f.dataset.filter) && el.dataset[f.dataset.filter] === f.dataset.value);
+      for (const f of filters) f.classList.toggle("unused", unused(f.dataset.filter));
       for (const el of $$("[data-pair], [data-row]", mapping)) el.hidden = hides(el);
       $("[data-hidden-rows]", mapping).hidden = !$("[data-row][hidden]", mapping);
     });

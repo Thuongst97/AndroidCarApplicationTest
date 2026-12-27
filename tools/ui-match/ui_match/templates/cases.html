@@ -17,7 +17,7 @@
   {% for name, mark in marks.items() %}<tr data-name="{{ name|lower }}" {% if name == current %}class="on"{% endif %}><td><a class="cover mono" href="?screen={{ name }}" {% if name == current %}aria-current="page"{% endif %}>{{ name }}</a>{% if mark %}<small class="{{ mark }}">{{ {"wait": "Chờ duyệt", "notes": "Chờ agent sửa", "done": "Đã duyệt"}[mark] }}</small>{% endif %}</td>
     <td>{% if results[name] %}{{ m.verdict(results[name]) }}{% else %}<span class="small muted">Chưa chạy</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 </aside>
-<div class="viewer case-picture" data-look{% if case.width %} data-width="{{ case.width }}"{% endif %}>
+<div class="viewer case-picture" data-look data-actual{% if case.width %} data-width="{{ case.width }}"{% endif %}>
   <div class="toolbar"><p><button type="button" class="square" data-list-show aria-label="Hiện danh sách" title="Hiện danh sách" hidden>{{ m.sign("cases") }}</button><b class="mono">{{ current }}</b> <span class="dim">Ảnh mẫu từ Figma, {% if case.size %}{{ case.size }}, {% endif %}Version {{ case.version }}</span></p>
     <div class="row" style="gap:8px">{% if case.rows %}<button type="button" data-numbers aria-pressed="true">Đánh số</button>{% endif %}{{ m.zoom_tools(case.shape) }}</div></div>
   <figure>
