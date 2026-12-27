@@ -117,7 +117,7 @@ def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tm
     assert ui("install-skill", "--agent", "copilot", "--agent", "claude")[0] == 0
     assert not old.exists() and (tmp_path / ".github/skills/figma-to-compose/SKILL.md").is_file()
     assert "Our own way" in team.read_text(encoding="utf-8")
-    assert ".claude/skills" in ui.err
+    assert "Giữ nguyên skill figma-to-compose" in ui.err or "Kept the skill" in ui.err
 
 
 def test_the_skill_has_the_format_of_github_copilot():

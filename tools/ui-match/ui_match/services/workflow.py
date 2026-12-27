@@ -105,10 +105,12 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
         spec = specs[name]
         designs.append(add_design(store, s, screen, pictures[name], spec, "figma"))
         if config and config.screen(name):
-            old = codegen.read_spec(config, name)
-            if not old or spec_hash(old) != spec_hash(spec):  # keeps Git quiet when nothing changed
+            old, picture = codegen.read_spec(config, name), config.spec_path(name, "png")
+            same = bool(old) and spec_hash(old) == spec_hash(spec)  # keeps Git quiet when nothing changed
+            if not same:
                 write_if_changed(config.spec_path(name), text_of(spec))
-                config.spec_path(name, "png").write_bytes(pictures[name])
+            if not same or not picture.is_file() or image_size(picture) != image_size(io.BytesIO(pictures[name])):
+                picture.write_bytes(pictures[name])
     project.figma_file = key
     s.add(project)
     return designs
@@ -196,6 +198,6 @@ def flags_of(screen: Screen, spec: dict, lock_elements: dict | None = None) -> d
     return flags
 
 
-def image_size(path: Path) -> tuple[int, int]:
+def image_size(path: Path | io.BytesIO) -> tuple[int, int]:
     with Image.open(path) as im:
         return im.size

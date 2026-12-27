@@ -14,6 +14,9 @@ from .normalize import Side
 CELL = 16
 # For the red boxes in the report, not for the score: a difference that is easy to see, and how far one box reaches.
 SEEN_DELTA_E, JOIN_DP = 8, 12
+# What is drawn on the background of an element, such as an icon: how far (Lab, all three channels together) from the
+# background, how far off its place, up to which part of the element, and what the edges of the same icon may differ.
+DRAWN_LAB, DRAWN_MOVE_DP, DRAWN_PART, DRAWN_EDGE = 25, 2, 0.4, 0.05
 # Suggested severity of a differing region, by its size in dp²: a 48dp touch target or larger is high.
 HIGH_DP2, MEDIUM_DP2 = 48 * 48, 24 * 24
 
@@ -128,9 +131,47 @@ def likeness(design: np.ndarray, device: np.ndarray, width: float, thresholds: d
     return {"width": w, "height": h, "same": same, "marks": [m for m in marks if not any(within(m, o) for o in marks)]}
 
 
-def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, dict | None]] = (), slack_dp: float = 4) -> float | None:
+def _background(lab: np.ndarray, free: np.ndarray) -> np.ndarray:
+    colors, counts = np.unique(np.round(lab[free] / 4).astype(np.int16), axis=0, return_counts=True)
+    return colors[counts.argmax()] * 4.0
+
+
+def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float) -> float | None:
+    """How much of what is drawn on the background both sides have, 0 to 1. An icon covers a few percent of its button,
+    so another icon hardly changes the percentage of the whole button. None without a small drawing on a plain background."""
+    h, w = min(i.shape[0] for i in images), min(i.shape[1] for i in images)
+    images, free = [i[:h, :w] for i in images], [f[:h, :w] for f in free]
+    if (free[0] & free[1]).sum() < 64:
+        return None
+    ink = [(np.abs(i - _background(i, f)).sum(2) > DRAWN_LAB) & f for i, f in zip(images, free)]
+    if max(i.sum() for i in ink) < 8 or max(i.mean() for i in ink) > DRAWN_PART:
+        return None
+    near, move = 2 * max(1, round(scale)) + 1, max(1, round(DRAWN_MOVE_DP * scale))
+    ys, xs = np.nonzero(ink[0] | ink[1])
+    box = slice(max(ys.min() - move, 0), ys.max() + move + 1), slice(max(xs.min() - move, 0), xs.max() + move + 1)
+    images, free, ink = ([x[box] for x in v] for v in (images, free, ink))
+    wide = [cv2.dilate(i.astype(np.uint8), np.ones((near, near), np.uint8)).astype(bool) for i in ink]
+    h, w = ink[0].shape
+    best = 0.0
+    for dy in range(-move, move + 1):
+        for dx in range(-move, move + 1):
+            if abs(dy) >= h or abs(dx) >= w:
+                continue
+            one = slice(max(dy, 0), h + min(dy, 0)), slice(max(dx, 0), w + min(dx, 0))
+            two = slice(max(-dy, 0), h + min(-dy, 0)), slice(max(-dx, 0), w + min(-dx, 0))
+            both = free[0][one] & free[1][two]
+            drawn = (ink[0][one] | ink[1][two]) & both
+            alone = ((ink[0][one] & ~wide[1][two]) | (ink[1][two] & ~wide[0][one])) & both
+            alone &= np.abs(images[0][one] - images[1][two]).sum(2) > DRAWN_LAB / 2  # a step in a gradient is no edge
+            if drawn.any():
+                best = max(best, 1 - alone.sum() / drawn.sum())
+    return min(1.0, best + DRAWN_EDGE)
+
+
+def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, dict | None]] = (), slack_dp: float = 4, shapes: bool = False) -> float | None:
     """Percent of the pixels of one element that look the same, wherever it is on each side: its place and size are
-    checks of their own. `skip`: areas inside it on both sides. None when they leave too little to say anything."""
+    checks of their own. `skip`: areas inside it on both sides. None when they leave too little to say anything.
+    `shapes`: also compares what is drawn on the background, and gives the lower of the two."""
     # The part that both images show.
     left, top = max(0, -a["x"], -b["x"]), max(0, -a["y"], -b["y"])
     sizes = [(min(o["w"], side.width - o["x"]) - left, min(o["h"], side.height - o["y"]) - top) for side, o in ((design, a), (device, b))]
@@ -180,4 +221,6 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
     (w0, h0), (w1, h1) = sizes
     if abs(w0 - w1) > slack_dp or abs(h0 - h1) > slack_dp:
         same *= min(w0, w1) * min(h0, h1) / (max(w0, w1) * max(h0, h1))
+    if shapes and (drawn := drawing(images, free, scale)) is not None:
+        same = min(same, drawn)
     return int(1000 * same) / 10  # rounded down, so 100% means no difference

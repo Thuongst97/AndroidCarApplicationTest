@@ -40,6 +40,9 @@ def design_row(store, s, project: Project, screen) -> dict | None:
         spec = read_json(store.design_file(d.id, "json"))
         w, h = frame_dp(spec, project.density_dpi or 160)
         size, warning = f"{w:g} × {h:g} dp", None if background_of(spec) else size_warning(project, w, h, capture)
+        wide, tall = workflow.image_size(store.design_file(d.id))
+        if not warning and capture and wide < w * capture.density_dpi / 160 * 0.95:
+            warning = f"Ảnh Figma chỉ có {wide} × {tall} px, ít chi tiết hơn màn hình device nên so sánh kém chính xác. Đọc lại màn hình này từ Figma để có ảnh rõ hơn."
     else:
         w, h = workflow.image_size(store.design_file(d.id))
         size = f"{w} × {h} px"

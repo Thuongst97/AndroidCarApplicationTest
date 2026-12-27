@@ -79,7 +79,7 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
   picture looks the same. With only an image it counts
   cells of 16 × 16 px. The two scores cannot be compared with each other.
 - PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
-- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference.
+- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference. What is drawn on a plain background, such as an icon, is also compared alone and the lower of the two counts, because an icon covers only a few percent of its button.
 - The corner radius comes from Figma, or is measured in the image when an older spec does not have it. On the device it is measured in the image.
 - Not compared: shadows, borders, font family and line spacing. They only show in the picture.
 - What cannot be measured is listed as not checked, and never counts as passed.
@@ -100,6 +100,7 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
 
 ```bash
 pip install -e ".[test]"
+python -m playwright install chromium   # for the tests of the web pages; without it they are skipped
 python -m pytest
 ```
 
