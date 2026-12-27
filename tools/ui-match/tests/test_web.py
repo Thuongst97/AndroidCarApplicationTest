@@ -263,6 +263,12 @@ def test_match_page_has_numbers_and_the_last_result(web):
     assert "Có thể app chưa gắn testTag" in page
 
 
+def test_deleting_says_that_the_repository_stays(web, tmp_path):
+    p = web.project(repo_dir=str(make_repo(tmp_path)))
+    for page in ("/", f"/projects/{p}/settings"):
+        assert "Repo của app, file Figma" in web.get(page).text
+
+
 def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
     keep, gone = web.project(name="keep"), web.project(name="gone")
     for p in (keep, gone):
