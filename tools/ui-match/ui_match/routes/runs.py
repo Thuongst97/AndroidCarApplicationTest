@@ -89,6 +89,18 @@ def done_count(rows: list[dict]) -> int:
     return sum(r["result"] not in ("QUEUED", "RUNNING") for r in rows)
 
 
+def progress_of(run: Run, rows: list[dict], known_tests: int) -> dict:
+    """The bar and the words above it. A verify is not done with its screens: the existing tests of the app come next."""
+    done, total, tests, all_tests = done_count(rows), len(rows), run.tests_done or 0, run.tests_total or known_tests
+    if run.finished or run.kind != "verify":
+        return {"percent": round(100 * done / (total or 1)), "text": t(f"Xong {done}/{total} screen"), "now": ""}
+    percent = min(99, round(100 * (done + tests) / (total + (all_tests or 1))))
+    if run.tests_done is None:
+        return {"percent": percent, "text": t(f"Bước 1/2: đã so {done}/{total} screen"), "now": ""}
+    return {"percent": percent, "now": run.test_now or "",
+            "text": t(f"Bước 2/2: đang chạy test có sẵn của app, xong {tests}/{all_tests}") if all_tests else t("Bước 2/2: đang chạy test có sẵn của app")}
+
+
 def line(e: RunEvent) -> dict:
     return {"time": report.when(e.at)[-5:], "level": e.level, "message": t(e.message)}
 
@@ -100,22 +112,22 @@ def run_progress(request: Request, run_id: int, s: S):
     log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
     return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
                 run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": run.serial, "active": run.status in ("QUEUED", "RUNNING"),
-                     "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "done": done_count(rows)})
+                     "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "progress": progress_of(run, rows, len(find(s, Project, run.project_id).known_tests))})
 
 
 @router.get("/runs/{run_id}/events")
 async def events(request: Request, run_id: int, store: St, skip: int = 0):
-    def read(after: int) -> tuple[list[RunEvent], Run | None, list[dict]]:
+    def read(after: int) -> tuple[list[RunEvent], Run | None, list[dict], int]:
         with store.session() as s:
             run = s.get(Run, run_id)
             found = s.exec(select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.id > after).order_by(RunEvent.id)).all()
-            return found, run, rows_of(s, run) if run else []
+            return found, run, rows_of(s, run) if run else [], len(s.get(Project, run.project_id).known_tests) if run else 0
 
     async def stream():
         after, left, shown = 0, skip, None
         while not await request.is_disconnected():
             # The CLI may be the one running, so progress is read from the shared database.
-            found, run, rows = await run_in_threadpool(read, after)
+            found, run, rows, known_tests = await run_in_threadpool(read, after)
             if run is None:
                 break
             for e in found:
@@ -124,10 +136,11 @@ async def events(request: Request, run_id: int, store: St, skip: int = 0):
                     left -= 1
                     continue
                 yield f"event: log\ndata: {json.dumps(line(e))}\n\n"
-            if rows != shown:
-                shown = rows
+            state = progress_of(run, rows, known_tests)
+            if (rows, state) != shown:
+                shown = rows, state
                 html = environment(language()).get_template("_run_rows.html").render(screens=rows)
-                yield f"event: progress\ndata: {json.dumps({'done': done_count(rows), 'total': len(rows), 'rows': html})}\n\n"
+                yield f"event: progress\ndata: {json.dumps({**state, 'rows': html})}\n\n"
             if run.finished:
                 yield "event: end\ndata: {}\n\n"
                 break

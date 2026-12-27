@@ -93,6 +93,10 @@ class Run(SQLModel, table=True):
     status: str = "QUEUED"  # QUEUED | RUNNING | PASS | FAIL | ERROR | CANCELLED
     cancel: bool = False
     heartbeat: float = 0
+    # verify: how far the existing tests of the app are, None before they start
+    tests_done: int | None = None
+    tests_total: int | None = None
+    test_now: str | None = None
     violations: list = json_field(list)  # verify: what must not have changed, but did
     created: datetime = Field(default_factory=now)
     finished: datetime | None = None

@@ -484,9 +484,10 @@
       if (follow) log.scrollTop = log.scrollHeight;
     });
     events.addEventListener("progress", (e) => {
-      const { done, total, rows } = JSON.parse(e.data);
-      $("[data-progress]").style.width = `${total ? (100 * done) / total : 0}%`;
-      $("[data-progress-text]").textContent = `Xong ${done}/${total} screen`;
+      const { percent, text, now, rows } = JSON.parse(e.data);
+      $("[data-progress]").style.width = `${percent}%`;
+      $("[data-progress-text]").textContent = text;
+      $("[data-progress-now]").textContent = now;
       $("[data-screens]").innerHTML = rows; // rendered and escaped by the server
     });
     events.addEventListener("end", () => { events.close(); location.reload(); });

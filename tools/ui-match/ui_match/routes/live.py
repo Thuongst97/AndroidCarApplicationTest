@@ -46,6 +46,7 @@ def running_note(request: Request, s: S, skip: int = 0):
         rows.append({"id": run.id, "status": run.status, "device": run.device or run.serial, "agent": run.id not in jobs.ids,
                      "project": s.get(Project, run.project_id).title, "total": len(screens),
                      "done": sum(x.status not in ("QUEUED", "RUNNING") for x in screens),
+                     "tests": f"{run.tests_done}/{run.tests_total}" if run.tests_total else None,
                      "screen": next((x.name for x in screens if x.status == "RUNNING"), None)})
     return HTMLResponse(environment(language()).get_template("_running.html").render(runs=rows))
 

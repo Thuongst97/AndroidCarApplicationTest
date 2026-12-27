@@ -48,8 +48,10 @@ class Store:
 
         SQLModel.metadata.create_all(self.engine)
         with self.engine.begin() as c:  # a database of an older version
-            if "batch" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(run)")}:
-                c.exec_driver_sql("ALTER TABLE run ADD COLUMN batch INTEGER")
+            known = {row[1] for row in c.exec_driver_sql("PRAGMA table_info(run)")}
+            for name, kind in (("batch", "INTEGER"), ("tests_done", "INTEGER"), ("tests_total", "INTEGER"), ("test_now", "VARCHAR")):
+                if name not in known:
+                    c.exec_driver_sql(f"ALTER TABLE run ADD COLUMN {name} {kind}")
             if "device" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(project)")}:
                 c.exec_driver_sql("ALTER TABLE project ADD COLUMN device VARCHAR")
 

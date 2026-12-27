@@ -80,6 +80,7 @@ class Execution:
     def __init__(self, store: Store, run_id: int, device_factory=Device, process=run_process, echo=None):
         self.store, self.run_id = store, run_id
         self._device_factory, self._process, self._echo = device_factory, process, echo
+        self._tests: tuple[int, int, str] | None = None  # finished, all, the one that runs
         self._beat = 0.0
 
     # Bookkeeping ------------------------------------------------------------------------------------
@@ -99,6 +100,8 @@ class Execution:
         with self.store.session() as s:
             run = s.get(Run, self.run_id)
             run.heartbeat = self._beat
+            if self._tests:
+                run.tests_done, run.tests_total, run.test_now = self._tests
             s.add(run)
             s.commit()
             if run.cancel:
@@ -200,7 +203,12 @@ class Execution:
             self._screen(rs_id, project, config, code, device, user)
 
         if run.kind == "verify":
-            self._existing_tests(project, config, device, user, names)
+            with self.store.session() as s:
+                broken = s.exec(select(RunScreen).where(RunScreen.run_id == self.run_id, RunScreen.status == "ERROR")).first()
+            if broken:  # the result is certain, and these tests can take many minutes
+                self.say("Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.")
+            else:
+                self._existing_tests(project, config, device, user, names)
             with self.store.session() as s:  # again: a verify takes minutes, and files can change meanwhile
                 if violations := pipeline.integrity(self.store, s, s.get(Project, project.id), config):
                     self._violation(s, s.get(Run, self.run_id), violations)
@@ -325,7 +333,12 @@ class Execution:
             self._gradle(config, task)
         self.say("Chạy các test có sẵn của repo")
         generated = sorted({config.test_class(x) for x in config.screens})
-        result = device.instrument(f"{config.package}.test", user, timeout=3600, notClass=",".join(generated))
+        self._tests, self._beat = (0, len(project.known_tests), ""), 0
+        self.tick()
+        result = device.instrument(f"{config.package}.test", user, timeout=3600, notClass=",".join(generated),
+                                   on_test=lambda *now: setattr(self, "_tests", now))
+        self._tests, self._beat = (len(result.results), len(result.results), ""), 0
+        self.tick()
         with self.store.session() as s:
             row = s.get(Project, project.id)
             passed = sorted(t for t, (status, _) in result.results.items() if status == "PASS")

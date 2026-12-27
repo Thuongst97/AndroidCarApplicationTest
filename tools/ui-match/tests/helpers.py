@@ -108,7 +108,9 @@ class FakeDevice:
     def clear_capture(self, *a):
         pass
 
-    def instrument(self, package, user, timeout=300, **args):
+    def instrument(self, package, user, timeout=300, on_test=None, **args):
+        if on_test:
+            on_test(0, len(self.existing), "ClimateTest.opens")
         if "class" in args:
             name = args["class"]
             return device.TestRun({name: ("FAIL", "IllegalStateException") if name.split("#")[1] in self.broken else ("PASS", "")})

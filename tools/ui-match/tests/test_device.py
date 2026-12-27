@@ -98,3 +98,13 @@ def test_quick_capture_leaves_out_what_is_around_the_app():
     out = io.BytesIO()
     Image.new("RGB", (800, 480)).save(out, "PNG")
     assert Image.open(io.BytesIO(device.crop(out.getvalue(), area))).size == (700, 360)
+
+
+def test_the_tests_are_followed_while_they_run():
+    import sys
+    from ui_match.services.device import started_tests
+    seen = []
+    code = "print('INSTRUMENTATION_STATUS: class=com.a.HomeTest\\nINSTRUMENTATION_STATUS: current=2\\nINSTRUMENTATION_STATUS: numtests=9\\n" \
+           "INSTRUMENTATION_STATUS: test=opens\\nINSTRUMENTATION_STATUS_CODE: 1\\nINSTRUMENTATION_STATUS_CODE: 0')"
+    done = run([sys.executable, "-c", code], on_line=started_tests(lambda *now: seen.append(now)))
+    assert seen == [(1, 9, "HomeTest.opens")] and done.code == 0 and done.text.count("INSTRUMENTATION") == 6
