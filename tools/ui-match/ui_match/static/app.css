@@ -47,7 +47,7 @@ h1.mono { font-size: 24px; font-weight: 500; }
 .project-menu::before { content: ""; position: absolute; left: -4px; top: 9px; height: 18px; border-left: 1px solid var(--line-strong); }
 .project-menu .cut { max-width: 32ch; }
 .language-menu { margin-left: auto; flex: none; }
-.sheet { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; max-width: 80vw; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(23 24 27 / .14); }
+.sheet { position: absolute; z-index: 10; top: calc(100% + 6px); left: 0; min-width: 210px; max-width: 80vw; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(23 24 27 / .14); }
 .language-menu .sheet { left: auto; right: 0; min-width: 170px; }
 .sheet a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; color: var(--ink); text-decoration: none; }
 .sheet a:hover { background: var(--sunken); }
@@ -86,7 +86,7 @@ button.large { padding: 10px 20px; font-size: 15px; }
 button.square { padding: 7px; }
 button.danger { color: var(--fail); border-color: var(--fail); }
 button:disabled { color: var(--ink-3); background: var(--sunken); border-color: var(--line); cursor: not-allowed; }
-input[type=text], input[type=password], input[type=number], input[type=url], select, textarea { font: 14px/20px var(--sans); padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 100%; }
+input:not([type]), input[type=text], input[type=password], input[type=number], input[type=url], select, textarea { font: 14px/20px var(--sans); padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 100%; }
 input[type=checkbox], input[type=radio] { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; flex: none; }
 label.field { display: grid; gap: 6px; font-weight: 500; }
 label.field .hint { font-weight: 400; }
