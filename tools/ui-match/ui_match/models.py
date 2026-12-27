@@ -16,6 +16,12 @@ def json_field(default=dict) -> Any:
     return Field(default_factory=default, sa_column=Column(JSON, nullable=False))
 
 
+class Setting(SQLModel, table=True):
+    """Of UI Match itself, for all projects."""
+    key: str = Field(primary_key=True)
+    value: str = Field(repr=False)
+
+
 class Project(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(unique=True)

@@ -6,6 +6,7 @@ from helpers import FakeFigma, make_repo
 
 from ui_match import cli
 from ui_match.services import setup, token
+from ui_match.store import Store
 
 LINK = "https://www.figma.com/design/FILE/Climate?node-id=1-1"
 
@@ -26,12 +27,12 @@ def ui(tmp_path, monkeypatch, capsys):
 
 
 def test_doctor_says_what_is_missing(ui, tmp_path, monkeypatch):
-    monkeypatch.setattr(token, "get", lambda: None)
+    monkeypatch.setattr(token, "get", lambda store: None)
     ui.serials = []
     code, out = ui("doctor", "--json")
     assert code == 2 and {c["check"]: c["ok"] for c in json.loads(out)["checks"]} == {"device": False, "figma_token": False, "java": True, "repo": False}
     assert not (tmp_path / "data").exists(), "a check leaves nothing behind"
-    monkeypatch.setattr(token, "get", lambda: "figd_secret")
+    monkeypatch.setattr(token, "get", lambda store: "figd_secret")
     root = make_repo(tmp_path / "repo")
     for name in ("gradlew", "gradlew.bat"):
         (root / name).touch()
@@ -48,14 +49,23 @@ def test_frames_of_a_link(ui):
     assert ui("frames", "https://example.com/x")[0] == 2
 
 
-def test_token_is_tried_then_saved_and_never_shown(ui, monkeypatch):
-    saved = []
+def test_token_is_tried_then_saved_and_never_shown(ui, tmp_path, monkeypatch):
     monkeypatch.setattr(cli.getpass, "getpass", lambda _: " figd_secret ")
-    monkeypatch.setattr(token, "save", lambda v: saved.append(v) or True)
     code, out = ui("token", LINK)
-    assert code == 0 and saved == ["figd_secret"] and "figd" not in out + ui.err
-    monkeypatch.setattr(token, "save", lambda v: False)
-    assert ui("token")[0] == 2 and "FIGMA_TOKEN" in ui.err
+    assert code == 0 and "figd" not in out + ui.err
+    assert token.get(Store(tmp_path / "data")) == "figd_secret"
+    code, out = ui("doctor", "--json")
+    assert {c["check"]: c["ok"] for c in json.loads(out)["checks"]}["figma_token"] and "figd" not in out
+
+
+def test_token_of_an_older_version_moves_to_the_database(store, no_real_token):
+    assert token.get(store) is None
+    no_real_token["figma"] = "figd_old"
+    assert token.get(None) == "figd_old" and token.get(store) == "figd_old"
+    no_real_token.clear()
+    assert token.get(store) == "figd_old"
+    token.save(store, "figd_new")
+    assert token.get(Store(store.dir)) == "figd_new"
 
 
 def test_install_skill(ui, tmp_path):
@@ -72,7 +82,7 @@ def test_install_skill(ui, tmp_path):
 
 
 def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
-    monkeypatch.setattr(token, "get", lambda: None)
+    monkeypatch.setattr(token, "get", lambda store: None)
     folder = tmp_path / "app" / "ui-match"
     folder.mkdir(parents=True)
     assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 2 and "settings.gradle" in ui.err
@@ -86,7 +96,7 @@ def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
 
 def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
     pages = []
-    monkeypatch.setattr(token, "get", lambda: "figd_secret")
+    monkeypatch.setattr(token, "get", lambda store: "figd_secret")
     monkeypatch.setattr(cli, "serve", lambda a, page=None: pages.append(page) or 0)
     new = tmp_path / "new"
     new.mkdir()

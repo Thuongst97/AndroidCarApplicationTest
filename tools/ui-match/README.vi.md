@@ -140,8 +140,9 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 
 ## Bảo mật và giới hạn
 
-- Token chỉ cần quyền `file_content:read`, được lưu trong kho mật khẩu của hệ điều hành. Máy không có kho
-  mật khẩu thì token chỉ nằm trong bộ nhớ đến khi tắt.
+- Token chỉ cần quyền `file_content:read`, được lưu dạng chữ thường trong `ui-match.db` của thư mục dữ liệu, nên cả team
+  dùng chung khi mở cùng một server. Ai có file này thì đọc được các file Figma mà token đọc được, nên không commit hay gửi file này đi.
+  Nếu có biến môi trường `FIGMA_TOKEN` thì dùng biến đó trước.
 - Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Với `serve --share` thì mọi máy trong mạng mở được mà không cần
   mật khẩu, và điều khiển được device, chạy test, duyệt kết quả. Chỉ dùng trong mạng bạn tin tưởng.
 - Thư mục `data/` không vào Git.

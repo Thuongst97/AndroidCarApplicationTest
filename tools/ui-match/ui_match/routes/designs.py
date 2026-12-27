@@ -54,7 +54,7 @@ def designs(request: Request, project_id: int, s: S, store: St, tab: str = "figm
     rows = [r for x in screens_of(s, project.id) if (r := design_row(store, s, project, x))]
     link = f"https://www.figma.com/design/{project.figma_file}" if project.figma_file else None
     return page(request, "designs.html", project=project, page="designs", tab="upload" if tab == "upload" else "figma", screens=rows,
-                link=link, token={"saved": bool(token.get()), "where": token.where()})
+                link=link, token={"saved": bool(token.get(request.app.state.store)), "where": token.where()})
 
 
 @router.post("/projects/{project_id}/designs/upload")
@@ -81,12 +81,12 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
     context = {"project": project_info(project), "link": link}
     value = new_token.strip()
     try:
-        if not value and not token.get():
+        if not value and not token.get(request.app.state.store):
             raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
         key, node = parse_link(link)
         frames = request.app.state.figma(value or None).frames(key)
         if value:
-            token.save(value)  # only a token that works
+            token.save(request.app.state.store, value)  # only a token that works
         project.figma_file = key
         s.add(project)
         s.commit()
@@ -105,7 +105,7 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
                     "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
-    context["token"] = {"saved": bool(token.get()), "where": token.where()}
+    context["token"] = {"saved": bool(token.get(request.app.state.store)), "where": token.where()}
     return page(request, "_figma.html", **context)
 
 
@@ -163,6 +163,7 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         w, h = workflow.image_size(store.design_file(design.id))
         if spec := workflow.screen_design(store, project, design):
             w, h = frame_dp(spec, project.density_dpi or 160)
+            case["width"] = w
             case["size"] = f"{w:g} × {h:g} dp"
             case["rows"] = [{**e, "box": views.box(e["bounds"], w, h)} for e in cases.expected(spec)]
         case["shape"] = views.shape(w, h)

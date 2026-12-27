@@ -120,7 +120,7 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
         "look": like, "alike": like and views.number(like["same"]),
         "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
         "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
-        "href": f"/runs/{run.id}/screens/{rs.id}", "shape": views.shape(rs.width or 1, rs.height or 1),
+        "href": f"/runs/{run.id}/screens/{rs.id}", "shape": views.shape(rs.width or 1, rs.height or 1), "width": rs.width,
     }
 
 

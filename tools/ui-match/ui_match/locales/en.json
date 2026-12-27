@@ -228,7 +228,6 @@
   "Tạo test case cho từng màn hình, kèm ảnh mẫu. App chưa có UI cũng được.": "Creates a test case with a reference picture for every screen. The app does not need a UI yet.",
   "Link Figma": "Figma link",
   "Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu repo đã có ui-match/screens.yaml.": "The link of a file takes every screen, the link of a frame takes only that one. Leave empty if the repository already has ui-match/screens.yaml.",
-  "Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong kho mật khẩu của máy.": "In Figma: Settings, Security, Personal access tokens. It only needs file_content:read. The token is kept in the password store of this machine.",
   "Đang đọc Figma…": "Reading Figma…",
   "Không có repo": "Without a repository",
   "So nhanh bằng ảnh, hoặc chỉ xem test case từ Figma.": "Compare images quickly, or only look at the test cases from Figma.",
@@ -353,7 +352,9 @@
   "Repo của app, file Figma và token Figma không bị xóa.": "The repository of the app, the Figma file and the Figma token are not deleted.",
   "File Figma và token Figma không bị xóa.": "The Figma file and the Figma token are not deleted.",
   "Giữ lại": "Keep it",
-  "Xóa project này và mọi report của nó khỏi UI Match.": "Removes this project and all its reports from UI Match."
+  "Xóa project này và mọi report của nó khỏi UI Match.": "Removes this project and all its reports from UI Match.",
+  "Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong database của UI Match.": "In Figma: Settings, Security, Personal access tokens. It only needs file_content:read. The token is kept in the database of UI Match.",
+  "Về 100%": "Show at 100%"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -568,9 +569,7 @@
   "Chưa có thiết kế cho screen này.": "This screen has no design yet.",
   "Chưa có ảnh chụp từ device cho screen này.": "This screen has no capture from a device yet.",
   "không tìm thấy test trong APK, cần build lại": "the test is not in the APK, rebuild it",
-  "Token được lưu trong kho mật khẩu của máy.": "The token is stored in this computer's password store.",
   "Đang dùng biến môi trường FIGMA_TOKEN.": "Using the environment variable FIGMA_TOKEN.",
-  "Máy này không có kho mật khẩu, nên token chỉ được giữ đến khi tắt UI Match.": "This computer has no password store, so the token is only kept until UI Match stops.",
   "Project “{}” đang gắn với repo khác: {}. Dùng --data để có database riêng cho repo này.": "Project “{}” is connected to another repository: {}. Use --data for a separate database for this one.",
   "Project chưa có link file Figma.": "The project has no Figma file link.",
   "Chưa chọn frame nào.": "No frame selected.",
@@ -601,7 +600,6 @@
   "thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng": "data folder, by default UI_MATCH_DATA or .ui-match in your home folder",
   "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app.": "No Figma token yet. Run ui-match token, or save the token on the Design page of the web app.",
   "kiểm tra máy đã đủ device, token và repo chưa": "check this machine: device, token and repository",
-  "lưu token Figma vào kho mật khẩu của máy": "save the Figma token in the keyring of this machine",
   "link file Figma để thử token trước khi lưu": "link of a Figma file, to try the token before saving it",
   "liệt kê các frame trong một file Figma": "list the frames of a Figma file",
   "link file Figma": "link of a Figma file",
@@ -610,7 +608,6 @@
   "thư mục skill riêng của agent": "the agent's own skills folder",
   "thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill": "add a pointer to AGENTS.md, for an agent that does not read a skills folder",
   "Dán token Figma (không hiện khi gõ): ": "Paste the Figma token (it is not shown): ",
-  "Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.": "This machine has no keyring. Set the environment variable FIGMA_TOKEN instead.",
   "Đã lưu token.": "Token saved.",
   "Chưa có device. Cắm cáp hoặc mở emulator, rồi kiểm tra bằng adb devices.": "No device. Plug one in or start an emulator, then check with adb devices.",
   "Chưa có token. Chạy ui-match token.": "No token yet. Run ui-match token.",
@@ -706,6 +703,8 @@
   "Bo nhiều hơn {}": "{} rounder",
   "Đã xóa project.": "Project deleted.",
   "Chưa xác nhận xóa project.": "Deleting the project was not confirmed.",
-  "Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.": "A run of this project has not finished. Wait for it or stop it, then delete."
+  "Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.": "A run of this project has not finished. Wait for it or stop it, then delete.",
+  "Token được lưu trong database của UI Match, dùng chung cho mọi người mở web app này.": "The token is kept in the database of UI Match, for everyone who opens this web app.",
+  "lưu token Figma vào database của UI Match": "save the Figma token in the database of UI Match"
  }
 }

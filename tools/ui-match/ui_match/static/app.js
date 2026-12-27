@@ -25,6 +25,7 @@
   // Zoomed in, a wide one (8:3) uses the room better side by side; a strip (4:1 and more) stays stacked.
   // All pictures of one viewer always show the same area.
   const lookers = new Map();
+  const LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
   for (const viewer of $$("[data-look]")) {
     const view = { width: 0, x: 0.5, y: 0.5 }; // width of the whole picture on the page in px, 0 = fit
     const stages = $$(".stage", viewer);
@@ -41,18 +42,21 @@
       const w = Math.min(full, room * ratio);
       return { full, room, w, h: w / ratio, ratio };
     };
+    // 100% is one dp of the design on one px of the page, whatever size Figma exported the image in.
+    const actual = () => Number(viewer.dataset.width) || picture.naturalWidth;
     const apply = () => {
       if (!picture.naturalWidth) return;
       let m = measure(false);
       if (!m.w) return;
-      const zoomed = view.width > m.w + 1;
+      if (Math.abs(view.width - m.w) <= 1) view.width = 0;
+      const zoomed = view.width > m.w; // larger than what fits: it can be dragged
       if (zoomed) m = measure(true);
-      const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 2.5 * picture.naturalWidth)) : m.w;
+      const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 8 * actual())) : view.width ? Math.min(m.w, Math.max(view.width, LEVELS[0] * actual())) : m.w;
       const h = w / m.ratio, wide = Math.min(m.full, w), tall = Math.min(h, m.room), scale = w / m.w;
       const shift = (centre, size, all) => Math.min(0, Math.max(size - all, size / 2 - centre * all));
       const x = shift(view.x, wide, w), y = shift(view.y, tall, h);
       if (zoomed) Object.assign(view, { width: w, x: (wide / 2 - x) / w, y: (tall / 2 - y) / h });
-      else view.width = 0;
+      else if (view.width) view.width = w;
       for (const stage of stages) {
         stage.style.width = `${wide}px`;
         stage.style.height = `${tall}px`;
@@ -68,8 +72,8 @@
         mini.style.aspectRatio = m.ratio;
         Object.assign(mini.firstElementChild.style, { left: part(-x / w), top: part(-y / h), width: part(wide / w), height: part(tall / h) });
       }
-      const label = $("[data-zoom=fit]", viewer);
-      if (label) label.textContent = `${Math.round((100 * w) / picture.naturalWidth)}%`;
+      const label = $("[data-zoom=actual]", viewer);
+      if (label) label.textContent = `${Math.round((100 * w) / actual())}%`;
     };
     const go = (width, x = view.x, y = view.y, zone = null) => {
       Object.assign(view, { width, x, y });
@@ -97,8 +101,11 @@
       go(view.width, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     });
     for (const b of $$("[data-zoom]", viewer)) b.addEventListener("click", () => {
+      const now = current() / actual();
       if (b.dataset.zoom === "fit") fit();
-      else go(current() * (b.dataset.zoom === "in" ? 1.5 : 1 / 1.5));
+      else if (b.dataset.zoom === "actual") go(actual());
+      else if (b.dataset.zoom === "in") go(actual() * (LEVELS.find((v) => v > now * 1.01) || LEVELS.at(-1)));
+      else go(actual() * (LEVELS.findLast((v) => v < now * 0.99) || LEVELS[0]));
     });
     $("[data-full]", viewer)?.addEventListener("click", () => {
       if (document.fullscreenElement) document.exitFullscreen(); else viewer.requestFullscreen?.();
@@ -106,7 +113,7 @@
     for (const stage of stages) {
       let from = null;
       stage.addEventListener("pointerdown", (e) => {
-        if (!view.width || e.button || viewer.closest(".drawing")) return;
+        if (!viewer.classList.contains("zoomed") || e.button || viewer.closest(".drawing")) return;
         from = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
       });
       stage.addEventListener("pointermove", (e) => {
@@ -131,7 +138,7 @@
       stage.addEventListener("dragstart", (e) => e.preventDefault());
       stage.addEventListener("wheel", (e) => {
         if (e.ctrlKey || e.metaKey) { e.preventDefault(); go(current() * Math.exp(-e.deltaY / 200)); }
-        else if (view.width && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); go(view.width, view.x + e.deltaX / view.width); }
+        else if (viewer.classList.contains("zoomed") && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); go(view.width, view.x + e.deltaX / view.width); }
       }, { passive: false });
     }
     addEventListener("resize", apply);

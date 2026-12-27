@@ -6,7 +6,7 @@ import pytest
 from helpers import LAYERS, FakeDevice, FakeFigma, fake_process, figma_frame, png
 
 from ui_match import cli
-from ui_match.services import cases, start, workflow
+from ui_match.services import cases, start, token, workflow
 from ui_match.services.repo import load_config
 from ui_match.store import Store, UserError, screens_of
 
@@ -274,7 +274,7 @@ def test_a_screen_the_app_already_has_is_not_reviewed_here(flow):
     assert 'name="by"' not in Web(flow.store).get(f"/projects/{flow.project.id}/cases").text
 
 
-def test_a_new_app_from_the_web(ui, store, no_real_token):
+def test_a_new_app_from_the_web(ui, store):
     from test_web import Web
     web = Web(store)
     web.figma = ui.figma
@@ -285,7 +285,7 @@ def test_a_new_app_from_the_web(ui, store, no_real_token):
     assert "Không có thư mục" in web.post("/projects", data={"repo_dir": folder + "x"}).json()["detail"]
     r = web.post("/projects", data={"repo_dir": folder, "link": f"{FILE}?node-id=3-1", "token": "figd_x"}, headers={"accept": "text/html"})
     assert r.status_code == 200 and "btn_temp_up" in r.text and "home" in r.text, r.text
-    assert "figd_x" in no_real_token.values()
+    assert token.get(store) == "figd_x"
     p = r.url.path.split("/")[2]
     text = web.post(f"/projects/{p}/designs/figma-check", data={"link": FILE}).text
     assert 'name="name_1:1"' in text

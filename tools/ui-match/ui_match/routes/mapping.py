@@ -47,6 +47,7 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
         context["masks"] = [m for m in context["masks"] if m["box"]]
     if spec:
         dw, dh = normalize.frame_dp(spec, project.density_dpi or 160)
+        context["design"]["width"] = dw
         cut = normalize.insets_of(project.insets, spec)
         dx, dy = cut.design_cut(), cut.capture_cut()
 

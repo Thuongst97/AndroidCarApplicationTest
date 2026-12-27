@@ -19,7 +19,7 @@ from urllib.parse import quote
 from .i18n import t
 from .services import codegen, device, figma, pipeline, report, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
-from .store import Store, UserError, project_by_name, screens_of, text_of
+from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
 NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
 EXIT = {"PASS": 0, "FAIL": 1}
@@ -49,11 +49,14 @@ def parser() -> argparse.ArgumentParser:
 
     c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
-    c = commands.add_parser("token", help=t("lưu token Figma vào kho mật khẩu của máy"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
+    c = commands.add_parser("token", help=t("lưu token Figma vào database của UI Match"))
     c.add_argument("link", nargs="?", help=t("link file Figma để thử token trước khi lưu"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
     c.add_argument("link", help=t("link file Figma"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
     c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó"))
     c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
@@ -110,12 +113,23 @@ def chosen(s, project, names: list[str] | None) -> list:
     return [x for x in screens if not names or x.name in names]
 
 
+def kept(a) -> Store | None:
+    """The data of this machine, if there is any: only looking must not make a data folder."""
+    folder = Path(a.data) if a.data else default_data_dir()
+    return Store(folder) if (folder / "ui-match.db").is_file() else None
+
+
+def figma_of(store: Store | None, tools):
+    value = token.get(store)
+    if not value and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    return tools["figma"](value or "")
+
+
 def do_sync(a, store, s, project, tools):
     config = workflow.config_of(project)
     nodes = {x.name: x.figma_node for x in chosen(s, project, a.screen) if x.figma_node and (not config or config.screen(x.name))}
-    client = tools["figma"](token.get() or "")
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(store, tools)
     done = workflow.sync(store, s, project, client, nodes)
     s.commit()
     rows = [{"screen_id": n, "version": d.version} for n, d in zip(nodes, done)]
@@ -227,7 +241,7 @@ def do_run(a, store, s, project, tools):
 
 
 def do_doctor(a, tools):
-    rows = setup.doctor(Path.cwd(), tools["serials"])
+    rows = setup.doctor(Path.cwd(), tools["serials"], kept(a))
     rows = [{**r, "detail": t(r["detail"])} for r in rows]
     ok = all(r["ok"] for r in rows)
     return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
@@ -239,20 +253,20 @@ def do_setup(a, tools) -> str:
     if not root:
         raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
     note(f"Repo: {root}")
-    if not token.get() and person_at_keyboard():
+    store = Store(a.data)
+    if not token.get(store) and person_at_keyboard():
         note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.")
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
-        if value and not token.save(value):
-            note("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+        if value:
+            token.save(store, value)
     folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False) if f.endswith("SKILL.md"))
     note(f"Skill cho agent: {', '.join(folders)}")
-    for r in setup.doctor(root, tools["serials"]):
+    for r in setup.doctor(root, tools["serials"], store):
         if r["check"] != "repo" or find_repo(root):
             note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
     if not find_repo(root):
         note("Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.")
         return f"/projects/new?repo={quote(str(root))}"
-    store = Store(a.data)
     with store.session() as s:
         project = workflow.open_repo(store, s, root)
         s.commit()
@@ -284,25 +298,21 @@ def do_token(a, tools):
         raise UserError("Chưa có token.")
     if a.link:
         tools["figma"](value).frames(figma.parse_link(a.link)[0])
-    if not token.save(value):
-        raise UserError("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+    token.save(Store(a.data), value)
     return {}, ["Đã lưu token."], 0
 
 
 def do_frames(a, tools):
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    frames = tools["figma"](token.get() or "").frames(key)
+    frames = client.frames(key)
     return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
             [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
 
 
 def do_cases(a, tools):
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    client = tools["figma"](token.get() or "")
     listed = client.frames(key)
     frames, skipped = start.choose(listed, node, a.frame, a.all)
     frames = [{**f, "component": start.is_component(f, listed)} for f in frames]

@@ -65,8 +65,8 @@ def projects(request: Request, s: S, store: St, deleted: int = 0):
 
 
 @router.get("/projects/new")
-def new_project(request: Request, repo: str = ""):
-    return page(request, "project_new.html", has_token=bool(token.get()), repo=repo)
+def new_project(request: Request, store: St, repo: str = ""):
+    return page(request, "project_new.html", has_token=bool(token.get(store)), repo=repo)
 
 
 @router.post("/projects")
@@ -84,14 +84,14 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
             if not link.strip():
                 raise UserError("Repo này chưa dùng UI Match. Dán link Figma để tạo test case.")
             value = new_token.strip()
-            if not value and not token.get():
+            if not value and not token.get(store):
                 raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
             key, node = figma.parse_link(link)
             client = request.app.state.figma(value or None)
             with progress.track(progress_key):
                 frames, _ = start.choose(client.frames(key), node, [], False)
                 if value:
-                    token.save(value)  # only a token that works
+                    token.save(store, value)  # only a token that works
                 project = start.from_frames(store, s, folder, client, key, frames)["project"]
             then = "cases"
         if title.strip():

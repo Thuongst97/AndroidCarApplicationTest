@@ -26,7 +26,7 @@ web app. After that: `ui-match\ui-match.bat serve`, or `sh ui-match/ui-match.sh 
 
 ```bash
 pip install .                                 # in this folder; with the kit: pip install <the .whl file in it>
-ui-match token "https://www.figma.com/design/..."   # type the token yourself; it goes to the keyring of the PC
+ui-match token "https://www.figma.com/design/..."   # type the token yourself; it goes to the database of UI Match
 ui-match setup                                # in the root of the app's repository: token, checks, skill, web app
 ui-match doctor
 ui-match serve                                # http://127.0.0.1:8000
@@ -88,6 +88,8 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
 - The server only listens on `127.0.0.1` and refuses requests from other websites. With `serve --share` everyone on the network can open it, without a
   password: they can control the devices, start runs and approve. Use it only on a network you trust.
 - Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
+- The Figma token is in `ui-match.db` in that folder, as plain text, so everyone who uses this server shares it. Whoever has the file can read what the token
+  can read: give it only `file_content:read`, and do not commit or send that file. `FIGMA_TOKEN` in the environment comes first.
 - `verify` finds edits of files and settings. It cannot stop a program with full access to the PC that also edits the database, so a
   person always approves last. Look at `ui-match/approvals.json` in code review.
 - A quick capture only reads the main display, without font sizes and colours.

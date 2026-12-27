@@ -17,7 +17,7 @@
 </div>
 {% if s.error %}<div class="notice bad"><p><b>Không so được screen này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
 {% if s.design_url and s.device_url %}
-<div class="viewer {{ s.shape }}" data-viewer data-look data-mode="side">
+<div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="side">
   <div class="toolbar">
     {{ m.mode_buttons() }}
     {{ m.overlay_tools() }}

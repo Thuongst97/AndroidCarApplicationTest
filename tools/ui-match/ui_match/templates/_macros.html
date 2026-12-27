@@ -28,7 +28,7 @@
 {% macro zoom_tools(shape) %}<div class="zooms">
   {% if shape %}<span class="mini" data-mini title="Vị trí đang xem"><i></i></span>{% endif %}
   {% if shape %}<div class="segments" role="group" aria-label="Vùng màn hình"><button type="button" data-zone="" aria-pressed="true">Tất cả</button>{% set part = 33.4 if shape == "strip" else 50 %}<button type="button" data-zone="0 {{ part }}" aria-pressed="false">Trái</button><button type="button" data-zone="{{ 50 - part / 2 }} {{ part }}" aria-pressed="false">Giữa</button><button type="button" data-zone="{{ 100 - part }} {{ part }}" aria-pressed="false">Phải</button></div>{% endif %}
-  <div class="segments zoomer" role="group" aria-label="Phóng to, thu nhỏ"><button type="button" data-zoom="out" aria-label="Thu nhỏ">{{ sign("minus") }}</button><button type="button" data-zoom="fit" title="Vừa khung" class="num">%</button><button type="button" data-zoom="in" aria-label="Phóng to">{{ sign("plus") }}</button></div>
+  <div class="segments zoomer" role="group" aria-label="Phóng to, thu nhỏ"><button type="button" data-zoom="out" aria-label="Thu nhỏ">{{ sign("minus") }}</button><button type="button" data-zoom="actual" title="Về 100%" class="num">%</button><button type="button" data-zoom="in" aria-label="Phóng to">{{ sign("plus") }}</button>{% if not shape %}<button type="button" data-zoom="fit">Vừa khung</button>{% endif %}</div>
   <button type="button" class="square" data-full aria-label="Toàn màn hình" title="Toàn màn hình">{{ sign("expand") }}</button></div>{% endmacro %}
 
 {# The live screen of a device. app.js connects it, and connects it again after a restart. #}

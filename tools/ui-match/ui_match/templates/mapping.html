@@ -10,7 +10,7 @@
 <div class="notice">{% if not design %}<p>Screen này chưa có thiết kế. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></p>{% endif %}{% if not capture %}<p>Screen này chưa có ảnh từ device. <a href="/projects/{{ project.id }}/device?screen={{ screen_id }}">Chụp UI</a> hoặc <a href="/projects/{{ project.id }}/run">chạy Compose test</a></p>{% endif %}</div>
 {% else %}
 <div class="stack" data-mapping data-url="/projects/{{ project.id }}/mappings" data-screen="{{ screen_id }}">
-<div class="viewer {{ design.shape }}" data-look {{ "data-mode=side" if compared }}>
+<div class="viewer {{ design.shape }}" data-look{% if design.width %} data-width="{{ design.width }}"{% endif %} {{ "data-mode=side" if compared }}>
   <div class="toolbar">
     {% if compared %}{{ m.mode_buttons() }}
     {{ m.overlay_tools() }}{% endif %}

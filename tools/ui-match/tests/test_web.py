@@ -10,7 +10,7 @@ from sqlmodel import select
 
 from ui_match.main import create_app
 from ui_match.models import Finding, Run
-from ui_match.services import figma
+from ui_match.services import figma, token
 
 
 class Web(TestClient):
@@ -84,24 +84,29 @@ def test_other_websites_are_refused(web):
     assert web.post("/projects", data={"name": "x"}, headers={"origin": "http://127.0.0.1:8000"}).status_code == 200
 
 
-def test_token_is_only_in_the_keyring(web, store, no_real_token, caplog):
+def test_token_is_only_in_the_database(web, store, caplog):
     caplog.set_level("DEBUG")
     p = web.project(name="climate")
     r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "figd_verysecret", "link": "https://www.figma.com/design/FILE/x"})
     assert "climate" in r.text.lower() and "figd_verysecret" not in r.text
-    assert no_real_token == {"figma": "figd_verysecret"}
+    assert token.get(store) == "figd_verysecret"
     assert web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate"}).status_code == 200
     for file in store.dir.rglob("*"):
-        assert not file.is_file() or b"figd_verysecret" not in file.read_bytes(), file
+        assert not file.is_file() or file.name.startswith("ui-match.db") or b"figd_verysecret" not in file.read_bytes(), file
     assert "figd_verysecret" not in caplog.text
+    web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    run, _ = web.compare(p)
+    for page in ("/", "/projects/new", f"/projects/{p}/designs?tab=figma", f"/projects/{p}/settings", f"/runs/{run}/export?format=json", f"/runs/{run}/export"):
+        r = web.get(page)
+        assert r.status_code == 200 and "figd_" not in r.text.replace("figd_…", ""), page
 
 
-def test_wrong_token_is_explained_and_not_saved(web, no_real_token):
+def test_wrong_token_is_explained_and_not_saved(web, store):
     import httpx
     p = web.project(name="climate")
     web.figma.failure = httpx.Response(403, json={"err": "Invalid token"})
     r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "bad", "link": "https://www.figma.com/design/FILE/x"})
-    assert "Sai token Figma" in r.text and no_real_token == {}
+    assert "Sai token Figma" in r.text and token.get(store) is None
 
 
 def spec_project(web):
