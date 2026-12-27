@@ -1,0 +1,32 @@
+// Runs the capture tests of UI Match on this computer with Robolectric. UI Match passes this file to Gradle with
+// --init-script, so nothing changes in the build files of the app.
+def module = System.getProperty("uiMatch.module")
+def folder = System.getProperty("uiMatch.folder").replace('\\', '/')
+def version = System.getProperty("uiMatch.robolectric")
+
+gradle.beforeProject { p ->
+    if (p.path != module) return
+    p.pluginManager.withPlugin("com.android.base") {
+        def android = p.extensions.getByName("android")
+        android.testOptions.unitTests.includeAndroidResources = true
+        def test = android.sourceSets.getByName("test")
+        test.java.srcDir("$folder/src")
+        if (test.hasProperty("kotlin")) test.kotlin.srcDir("$folder/src")
+        test.resources.srcDir("$folder/resources")
+        // The libraries of the tests on a device, in the versions that the app was built for.
+        p.configurations.named("testImplementation") { it.extendsFrom(p.configurations.getByName("androidTestImplementation")) }
+        p.dependencies.add("testImplementation", "org.robolectric:robolectric:$version")
+    }
+    p.tasks.withType(Test).configureEach {
+        ignoreFailures = true // a failed test is a result for UI Match, not a failed build
+        afterTest { test, result ->
+            def why = (result.exception?.message ?: result.exception?.toString() ?: "").readLines().find { it.trim() } ?: ""
+            new File("$folder/results.txt").append("${test.className}#${test.name}\t${result.resultType}\t${why.trim().replace('\t', ' ')}\n", "UTF-8")
+        }
+        outputs.upToDateWhen { false }
+        systemProperty("ui-match.out", "$folder/captures")
+        systemProperty("robolectric.graphicsMode", "NATIVE")
+        systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        maxHeapSize = "2g"
+    }
+}
