@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from helpers import LAYERS, capture, figma_frame, moved, png, without
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from ui_match.services import compare_image, compare_spec, figma, matching, normalize
 from ui_match.services.compare_spec import DEFAULT_THRESHOLDS
@@ -165,7 +165,6 @@ def test_red_boxes_go_around_what_differs():
 
 def rounded(radius, at=(100, 100), size=(200, 80), scale=1.0, border=None, background=(16, 18, 22)):
     """One button on a background, drawn smooth as Figma and Android draw it."""
-    from PIL import ImageDraw
     im = Image.new("RGB", (1600, 960), background)
     x, y = (v * 4 for v in at)
     ImageDraw.Draw(im).rounded_rectangle([x, y, x + size[0] * 4 - 1, y + size[1] * 4 - 1], radius * 4, fill=(200, 140, 90), outline=border, width=4)
@@ -239,9 +238,88 @@ def test_corner_radius_comes_from_figma_when_it_says_so():
 
 
 def test_one_square_corner_is_seen():
-    from PIL import ImageDraw
     box = {"x": 100, "y": 100, "w": 200, "h": 80}
     im = Image.fromarray(rounded(24).image)
     ImageDraw.Draw(im).rectangle([260, 140, 299, 179], fill=(200, 140, 90))
     found = judge(rounded(24), normalize.Side(np.asarray(im), 400, 240, []), box).findings
     assert [f.check for f in found] == ["radius"] and found[0].actual < 1.5
+
+
+# What is drawn on an element -------------------------------------------------------------------------------------------
+
+def button(*lines, at=(0, 0), wide=3, background=(38, 41, 48)):
+    """A round button of 64 dp with a drawing in its middle."""
+    im = Image.new("RGB", (400, 400), (14, 15, 18))
+    draw = ImageDraw.Draw(im)
+    draw.ellipse([100, 100, 163, 163], fill=background)
+    for line in lines:
+        draw.line([(120 + x + at[0], 120 + y + at[1]) for x, y in line], fill=(255, 255, 255), width=wide)
+    return normalize.Side(np.asarray(im), 400, 400, [])
+
+
+BOX = {"x": 100, "y": 100, "w": 64, "h": 64}
+CHEVRON = [(14, 4), (6, 12), (14, 20)]
+
+
+def looks(a, b, **kw):
+    return compare_image.alike(a, b, BOX, BOX, shapes=True, **kw)
+
+
+def test_another_icon_in_the_same_button_is_seen():
+    arrow = button(CHEVRON, [(6, 12), (24, 12)])
+    assert compare_image.alike(button(CHEVRON), arrow, BOX, BOX) > 95, "it covers too little of the button"
+    assert looks(button(CHEVRON), arrow) < 85
+    assert looks(button(CHEVRON), button()) < 10, "no icon at all"
+
+
+def test_the_same_icon_a_little_off_is_the_same():
+    assert looks(button(CHEVRON), button(CHEVRON)) == 100
+    assert looks(button(CHEVRON), button(CHEVRON, at=(1, 1))) > 95
+    assert looks(button(CHEVRON), button(CHEVRON, wide=4)) > 95
+
+
+def test_no_drawing_and_gradients_are_left_to_the_whole_picture():
+    assert looks(button(), button()) == 100
+    ramp = np.linspace(20, 90, 400).astype(np.uint8)
+    side = normalize.Side(np.dstack([np.tile(ramp, (400, 1))] * 3), 400, 400, [])
+    assert looks(side, side) == 100
+    small = {"x": 100, "y": 100, "w": 6, "h": 6}
+    assert compare_image.alike(button(), button(), small, small, shapes=True) == 100
+
+
+def test_nothing_to_compare():
+    a = button()
+    outside = {"x": 500, "y": 10, "w": 10, "h": 10}
+    assert compare_image.alike(a, a, outside, outside) is None
+    thin = {"x": 10, "y": 399.9, "w": 10, "h": 0.05}
+    assert compare_image.alike(a, a, thin, thin) is None
+    assert compare_image.alike(a, a, BOX, BOX, [(BOX, BOX)]) is None, "all of it belongs to other elements"
+
+
+def test_values_that_one_side_does_not_have():
+    assert compare_spec.parse_color(None) is None
+    pairs, _ = matching.match(spec_of()["elements"], capture()["elements"])
+    pair = next(p for p in pairs if p.design["id"] == "label_temp")
+
+    def reasons(**style):
+        pair.capture = {**pair.capture, **style}
+        return {(x["check"], x["reason"]) for x in compare_spec.compare([pair], DEFAULT_THRESHOLDS).not_checked}
+    assert ("text_color", "Độ trong suốt khác nhau, không so được màu") in reasons(text_style={"font_size_sp": 24, "font_weight": 400, "color": "#80FFFFFF"})
+    assert ("font_weight", "Không lấy được từ device") in reasons(text_style={"font_size_sp": 24})
+    assert ("text", "Không đọc được chữ trên device") in reasons(text=None)
+    assert compare_spec.Result("spec", passed=1).as_dict()["passed"] == 1
+
+
+def test_sizes_that_cannot_be_compared():
+    with pytest.raises(normalize.SizeMismatch, match="Phần bù"):
+        normalize.prepare(rgb(png()), spec_of(), rgb(png()), capture(), normalize.Insets(top=300, bottom=300))
+    component = spec_of()
+    component["frame"]["background"] = "#FFFFFF"
+    with pytest.raises(normalize.SizeMismatch, match="Component"):
+        normalize.prepare(rgb(png()), component, rgb(png()), capture(source="uiautomator"), normalize.Insets())
+    with pytest.raises(normalize.SizeMismatch, match="đơn vị của frame"):
+        normalize.prepare(rgb(png()), component, rgb(png(size=(400, 240))), {**capture(), "display": {"width_px": 400, "height_px": 240, "density_dpi": 160}}, normalize.Insets())
+    with pytest.raises(normalize.SizeMismatch):
+        normalize.prepare(rgb(png(size=(400, 480))), None, rgb(png()), capture(), normalize.Insets())
+    side = normalize.Side(rgb(png()), 800, 480, [])
+    assert normalize.dominant_color(side, {"x": 1, "y": 1, "w": 1, "h": 1}) is None

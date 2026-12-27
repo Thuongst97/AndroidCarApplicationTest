@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ui-match"
-version = "0.5.3"
+version = "1.0.0"
 description = "Compares an Android app's UI on a real device with its Figma design"
 requires-python = ">=3.11"
 dependencies = [
@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "playwright>=1.50"]
 
 [project.scripts]
 ui-match = "ui_match.cli:main"

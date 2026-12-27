@@ -381,8 +381,9 @@ def measure(store: Store, project: Project, screen: Screen, design: Design, capt
             skip = [(p.design["bounds_dp"], p.capture and p.capture["bounds_dp"]) for p in inside] + [(m, m) for m in screen.masks]
             # The box of a text depends on the font. Of anything else, only the rounding of its bounds is allowed: 2 dp is
             # nothing on a card, but a quarter of a small dot.
-            slack = thresholds["text_size_dp"] if compare_spec.is_bare_text(pair.design) else 1
-            return compare_image.alike(d, c, pair.design["bounds_dp"], pair.capture["bounds_dp"], skip, slack)
+            bare = compare_spec.is_bare_text(pair.design)
+            slack = thresholds["text_size_dp"] if bare else 1
+            return compare_image.alike(d, c, pair.design["bounds_dp"], pair.capture["bounds_dp"], skip, slack, shapes=not bare)
 
         result = compare_spec.compare(pairs, thresholds, flags,
                                       lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked, alike,
