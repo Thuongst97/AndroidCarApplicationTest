@@ -105,7 +105,7 @@ label.check:has(.hint) { align-items: flex-start; } label.check:has(.hint) input
 .segments button { border: 0; border-radius: 0; }
 .segments button + button { border-left: 1px solid var(--line); }
 .segments button[aria-pressed=true] { background: var(--ink); color: #fff; }
-.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .tabs a { padding: 8px 0 10px; text-decoration: none; color: var(--ink-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a[aria-current] { color: var(--ink); border-color: var(--ink); }
 

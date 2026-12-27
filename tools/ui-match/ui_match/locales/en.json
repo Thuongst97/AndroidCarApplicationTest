@@ -301,7 +301,9 @@
   "Device đang khởi động, sẽ tự nối lại": "The device is starting. UI Match connects by itself",
   "Trực tiếp": "Live",
   "Mất kết nối với UI Match, đang nối lại": "No connection to UI Match. Trying again",
-  "Đang khởi động": "Starting"
+  "Đang khởi động": "Starting",
+  "Tạo token trong Figma": "Create a token in Figma",
+  "Trong Figma: Security, Personal access tokens": "In Figma: Security, Personal access tokens"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
