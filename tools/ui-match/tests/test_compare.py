@@ -52,7 +52,7 @@ def test_insets_cut_only_the_side_that_has_the_bar():
 
 
 def test_other_size_is_an_error_not_a_fail():
-    with pytest.raises(normalize.SizeMismatch):
+    with pytest.raises(normalize.SizeMismatch, match="wm size 800x480"):
         normalize.prepare(rgb(png()), spec_of(), rgb(png(size=(1280, 720))),
                           {**capture(), "display": {"width_px": 1280, "height_px": 720, "density_dpi": 160}}, normalize.Insets())
 

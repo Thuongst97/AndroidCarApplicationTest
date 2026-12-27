@@ -733,6 +733,7 @@
   "Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.": "This Figma link does not point to a screen. Select the whole frame of the screen in Figma and copy its link, or remove everything from “?node-id” in the link to take every screen.",
   "Chưa có APK trong {}. UI Match build lại.": "No APK in {}. UI Match builds it.",
   "{} cũ hơn code trong {}. UI Match build lại.": "{} is older than the code in {}. UI Match builds it again.",
-  "Build xong nhưng không có APK trong {}.": "The build is done, but there is no APK in {}."
+  "Build xong nhưng không có APK trong {}.": "The build is done, but there is no APK in {}.",
+  "Kích thước khác nhau: Figma {}×{} dp, device {}×{} dp ({}×{} px, density {}). Nếu là máy thử, chạy: adb shell wm size {}x{}, rồi adb shell wm density 160. Nếu là màn hình thật, kiểm tra đơn vị của frame và phần bù trong Cài đặt.": "Different sizes: Figma {}×{} dp, device {}×{} dp ({}×{} px, density {}). On a test device, run: adb shell wm size {}x{}, then adb shell wm density 160. On the real display, check the frame unit and insets in Settings."
  }
 }
