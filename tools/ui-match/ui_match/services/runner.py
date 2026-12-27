@@ -1,11 +1,13 @@
 """Executes a run: get the UI, compare, store. Used by the web job queue and by the CLI."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from PIL import Image
 from sqlalchemy import text
@@ -331,7 +333,8 @@ class Execution:
 
 # ---- Comparing one screen -----------------------------------------------------------------------------------------
 
-def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: RunScreen, screen: Screen, design: Design, capture: Capture) -> None:
+def measure(store: Store, project: Project, screen: Screen, design: Design, capture: Capture):
+    """Both sides at the same scale, what their images say, and the result that counts."""
     spec = screen_design(store, project, design)
     data = read_json(store.capture_file(capture.id, "json"))
     d, c = normalize.prepare(normalize.load_rgb(store.design_file(design.id)), spec, normalize.load_rgb(store.capture_file(capture.id)),
@@ -351,6 +354,33 @@ def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: Run
                                       lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked)
     else:
         result = image.result
+    return d, c, image, result
+
+
+def look_file(store: Store, rs: RunScreen) -> Path:
+    return store.run_file(rs.run_id, rs.id, "look").with_suffix(".json")
+
+
+def look(store: Store, s: Session, project: Project, rs: RunScreen) -> dict:
+    """What the report draws besides the findings: where the images differ, and the elements that passed.
+    Older runs do not have it. It is made from what they kept, and only used if it leads to the result they had."""
+    file = look_file(store, rs)
+    if not file.exists():
+        screen = s.get(Screen, rs.screen_id)
+        images = [normalize.load_rgb(store.run_file(rs.run_id, rs.id, side)) for side in ("design", "device")]
+        good = []
+        try:
+            *_, result = measure(store, project, screen, s.get(Design, rs.design_id), s.get(Capture, rs.capture_id))
+            if (result.kind, result.passed, result.total) == (rs.kind, rs.passed, rs.total):
+                good = result.good
+        except (UserError, OSError, AttributeError):
+            pass  # the design or the capture is gone
+        file.write_text(json.dumps({**compare_image.likeness(*images, rs.width, project.thresholds, screen.masks), "good": good}), encoding="utf-8")
+    return read_json(file)
+
+
+def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: RunScreen, screen: Screen, design: Design, capture: Capture) -> None:
+    d, c, image, result = measure(store, project, screen, design, capture)
     if not result.total:
         raise UserError("Không có gì để so: ảnh trống, hoặc chưa ghép được thành phần nào.")
 
@@ -358,6 +388,8 @@ def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: Run
         Image.fromarray(picture).save(store.run_file(run.id, rs.id, what))
     rs.kind, rs.passed, rs.total, rs.not_checked = result.kind, result.passed, result.total, result.not_checked
     rs.width, rs.height, rs.pass_percent = d.width, d.height, project.thresholds["pass_percent"]
+    look_file(store, rs).write_text(json.dumps({**compare_image.likeness(d.image, c.image, rs.width, project.thresholds, screen.masks),
+                                                "good": result.good}), encoding="utf-8")
 
     texts = {e["id"]: e["text"] for e in d.elements}
     before = previous_findings(s, run, rs)

@@ -237,3 +237,16 @@ def test_a_run_without_captures_says_so_before_it_starts(web):
     assert "Chưa chạy được" in page and f"/projects/{p}/device" in page and '<button class="primary large" disabled>' in page
     r = web.post(f"/projects/{p}/runs", data={"source": "existing"})
     assert r.status_code == 400 and "climate" in r.json()["detail"]
+
+
+def test_report_shows_the_details_of_each_difference(web):
+    web.post("/sample", follow_redirects=False)
+    web.jobs.wait()
+    page = web.get("/runs/1/screens/1").text
+    assert page.count("data-closer aria-expanded") == page.count("data-area=") > 2
+    assert 'class="box good' in page and 'data-tone="good"' in page and "<rect " in page
+    # Runs of older versions did not keep this, so the page makes it again.
+    file = web.store.dir / "runs/1/1-look.json"
+    before = file.read_text()
+    file.unlink()
+    assert web.get("/runs/1/screens/1").text == page and file.read_text() == before

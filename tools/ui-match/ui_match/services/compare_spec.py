@@ -43,6 +43,7 @@ class Result:
     total: int = 0
     not_checked: list[dict] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    good: list[dict] = field(default_factory=list)  # elements that passed every check, for the report
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -120,6 +121,7 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
                 result.findings.append(Finding(d["id"], name, severity, expected, actual, unit,
                                                d["bounds_dp"], c["bounds_dp"]))
 
+        before, wrong = result.passed, len(result.findings)
         check("presence", True, "high", "có", "có")
 
         bare = is_bare_text(d)
@@ -145,6 +147,10 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
             else:
                 hexes = ["#%02X%02X%02X" % tuple(v) for v in (a, b)]
                 check("bg_color", delta_e(a, b) <= thresholds["delta_e"], "medium", *hexes)
+
+        if len(result.findings) == wrong:
+            result.good.append({"element_id": d["id"], "label": d["text"], "checks": result.passed - before,
+                                "design_bounds": d["bounds_dp"], "device_bounds": c["bounds_dp"]})
     return result
 
 

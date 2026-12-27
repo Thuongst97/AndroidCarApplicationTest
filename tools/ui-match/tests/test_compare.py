@@ -145,3 +145,20 @@ def test_mask_hides_and_is_counted_as_not_checked():
     result = compare_images(without("btn_temp_up"), [{"x": 390, "y": 190, "w": 120, "h": 120}])
     assert result.findings == []
     assert result.not_checked[0]["cells"] > 0
+
+
+# ---- What the report draws ------------------------------------------------------------------------------
+
+def test_red_boxes_go_around_what_differs():
+    a = np.full((480, 800, 3), 20, np.uint8)
+    b = a.copy()
+    b[100:140, 200:300] = 200
+    b[400, 700] = 200  # too small to be seen
+    look = compare_image.likeness(a, b, 800, DEFAULT_THRESHOLDS)
+    assert len(look["marks"]) == 1
+    x, y, w, h = look["marks"][0]
+    assert 190 <= x <= 200 and 90 <= y <= 100 and 300 <= x + w <= 310 and 140 <= y + h <= 150
+    assert 98 < compare_image.alike(look) < 99
+    assert compare_image.alike(look, {"x": 26, "y": 22, "w": 10, "h": 5}) == 0
+    assert compare_image.alike(compare_image.likeness(a, a, 800, DEFAULT_THRESHOLDS)) == 100
+    assert compare_image.likeness(a, b, 800, DEFAULT_THRESHOLDS, [{"x": 190, "y": 90, "w": 120, "h": 60}])["marks"] == []

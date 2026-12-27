@@ -35,7 +35,6 @@
   "Vừa": "Medium",
   "Thấp": "Low",
   "MỚI": "NEW",
-  "Lệch": "Off by",
   "Duyệt lỗi": "Review finding",
   "Lỗi thật": "Real bug",
   "Chấp nhận": "Accepted",
@@ -321,7 +320,23 @@
   "chụp ở trang Device": "capture it on the Device page",
   "Cần project gắn với repo app.": "Needs a project with the app's repository.",
   "Chưa có ảnh": "No capture yet",
-  "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại": "The device is busy installing the app or running a test. The picture comes back by itself"
+  "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại": "The device is busy installing the app or running a test. The picture comes back by itself",
+  "Khác nhau": "Difference",
+  "Phóng tới phần tử": "Zoom to element",
+  "Đạt cả": "Passed all",
+  "tiêu chí đã kiểm tra": "checks",
+  "Chi tiết": "Details",
+  ">giống ": ">similar ",
+  "Hai ảnh giống nhau": "Pictures alike",
+  "Ẩn UI device": "Hide device UI",
+  "Hiện UI device": "Show device UI",
+  "Khoanh đỏ chỗ khác nhau": "Outline differences in red",
+  "Khoanh đỏ": "Red outlines",
+  "Hiện trên ảnh": "Show in the pictures",
+  "Đường đỏ khoanh chỗ hai ảnh khác nhau": "Red lines go around what differs between the pictures",
+  "Chồng lên nhau": "One on the other",
+  "Giống nhau": "Similar",
+  "Phần ảnh không bị khoanh đỏ, chỉ để tham khảo": "The part without red outlines, for reference only"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -648,6 +663,16 @@
   "Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.": "The repository has no screens yet: paste a Figma link in the web app to create the test cases.",
   "Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.": "If other computers cannot open it, allow Python in Windows Firewall, also for public networks.",
   "{}: ERROR. {}": "{}: ERROR. {}",
-  "Chưa có ảnh từ device cho: {}. Vào trang Device, chụp các screen này rồi chạy lại.": "No capture from a device yet for: {}. Capture these screens on the Device page, then run again."
+  "Chưa có ảnh từ device cho: {}. Vào trang Device, chụp các screen này rồi chạy lại.": "No capture from a device yet for: {}. Capture these screens on the Device page, then run again.",
+  "Lệch trái {}": "{} too far left",
+  "Lệch phải {}": "{} too far right",
+  "Lệch lên {}": "{} too high",
+  "Lệch xuống {}": "{} too low",
+  "Hẹp hơn {}": "{} narrower",
+  "Rộng hơn {}": "{} wider",
+  "Thấp hơn {}": "{} shorter",
+  "Cao hơn {}": "{} taller",
+  "Nhỏ hơn {}": "{} smaller",
+  "Lớn hơn {}": "{} larger"
  }
 }

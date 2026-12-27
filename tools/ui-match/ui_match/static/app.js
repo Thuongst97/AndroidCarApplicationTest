@@ -261,7 +261,52 @@
   addEventListener("beforeprint", () => { closed = folds.filter((d) => !d.open); for (const d of closed) d.open = true; });
   addEventListener("afterprint", () => { for (const d of closed) d.open = false; });
 
-  // ---- Report: view modes, opacity, synchronised zoom ----------------------------------------
+  // ---- Report: one image on the other, in the viewer and in the details of a finding --------------
+  function overlay(root) {
+    const top = $("[data-top]", root), slider = $("[data-opacity]", root), hide = $("[data-hide-device]", root), marks = $("[data-marks]", root);
+    const press = (b, on) => b.setAttribute("aria-pressed", on);
+    const hidden = (on) => { press(hide, on); top.style.visibility = on ? "hidden" : ""; };
+    slider.addEventListener("input", () => { hidden(false); top.style.opacity = slider.value / 100; });
+    hide.addEventListener("click", () => hidden(hide.getAttribute("aria-pressed") !== "true"));
+    marks.addEventListener("click", () => {
+      const on = marks.getAttribute("aria-pressed") !== "true";
+      press(marks, on);
+      $(".marks", root).style.display = on ? "" : "none";
+    });
+  }
+
+  // The details of a finding: the same part of both images. Reviewing reloads the page, so what is open is kept.
+  const openKey = `ui-match.details.${location.pathname}`;
+  const opened = () => { try { return JSON.parse(sessionStorage.getItem(openKey)) || []; } catch { return []; } };
+  const setDetails = (finding, open) => {
+    const id = finding.dataset.finding, button = $("[data-closer]", finding);
+    button.setAttribute("aria-expanded", open);
+    try { sessionStorage.setItem(openKey, JSON.stringify([...opened().filter((x) => x !== id), ...(open ? [id] : [])])); } catch { /* storage is blocked */ }
+    let view = $("[data-closer-view]", finding);
+    if (view) { view.hidden = !open; return; }
+    const section = finding.closest("[data-fold-scope]:has([data-viewer])");
+    view = $("[data-closer-template]", section).content.firstElementChild.cloneNode(true);
+    const area = JSON.parse(finding.dataset.area);
+    for (const crop of $$(".crop", view)) {
+      crop.style.aspectRatio = area.ratio;
+      Object.assign($(".whole", crop).style, { width: `${10000 / area.w}%`, height: `${10000 / area.h}%`, left: `${(-100 * area.x) / area.w}%`, top: `${(-100 * area.y) / area.h}%` });
+    }
+    const [design, device] = $$("[data-viewer] .only-side img", section);
+    for (const img of $$("[data-design]", view)) img.src = design.src;
+    for (const img of $$("[data-device]", view)) img.src = device.src;
+    for (const side of ["design", "device"]) {
+      const box = JSON.parse(finding.dataset[`${side}Box`]), mark = $(`.mark.${side}`, view);
+      if (box) Object.assign(mark.style, { left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` });
+      else mark.remove();
+    }
+    if (finding.dataset.alike) { const same = $("[data-alike]", view); same.hidden = false; $("b", same).textContent = `${finding.dataset.alike}%`; }
+    finding.append(view);
+    overlay(view);
+  };
+  for (const b of $$("[data-closer]")) b.addEventListener("click", () => setDetails(b.closest(".finding"), b.getAttribute("aria-expanded") !== "true"));
+  for (const id of opened()) { const finding = document.getElementById(`finding-${id}`); if (finding?.dataset.area) setDetails(finding, true); }
+
+  // ---- Report: view modes, synchronised zoom -----------------------------------------------------
   for (const viewer of $$("[data-viewer]")) {
     const section = viewer.parentElement;
 
@@ -271,8 +316,9 @@
       lookers.get(viewer).apply();
     };
     for (const b of $$("[data-set-mode]", viewer)) b.addEventListener("click", () => setMode(b.dataset.setMode));
-    $("[data-opacity]", viewer).addEventListener("input", (e) => {
-      $("[data-top]", viewer).style.opacity = e.target.value / 100;
+    overlay(viewer);
+    for (const b of $$("[data-tone]", viewer)) b.addEventListener("click", () => {
+      b.setAttribute("aria-pressed", !viewer.classList.toggle(`no-${b.dataset.tone}`));
     });
 
     const unfocus = () => {

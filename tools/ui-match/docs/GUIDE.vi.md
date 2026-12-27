@@ -99,7 +99,14 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 4. **Chạy so sánh**: chọn *Compose test trong repo*, đánh dấu *Build lại APK trước khi chạy*, chọn device và screen, rồi chạy.
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
-   ![Report có hai lỗi](images/report.vi.png)
+   ![Report đang mở chi tiết một lỗi](images/report.vi.png)
+
+   Số trên ảnh: đỏ là mức Cao, cam là Vừa, xám là Thấp, xanh lá **PASS** là phần tử đạt mọi tiêu chí. Các nút phía trên
+   ảnh dùng để ẩn hoặc hiện từng loại.
+
+   Nút **Chi tiết** ở mỗi lỗi mở đúng phần đó của hai ảnh và ảnh chồng lên nhau. **Ẩn UI device** tắt và bật ảnh của
+   device, thanh trượt trộn hai ảnh, đường đỏ khoanh chỗ khác nhau. Số % là phần ảnh không bị khoanh đỏ, chỉ để tham khảo
+   và không làm đổi điểm.
 
    Màn hình dài như 1920 × 720 thì hai ảnh xếp chồng lên nhau cho to. Bấm **Trái**, **Giữa**, **Phải** để xem từng vùng,
    dùng nút + và − để phóng to, rồi kéo ảnh để di chuyển. Hai ảnh luôn ở cùng một chỗ.

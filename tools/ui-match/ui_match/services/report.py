@@ -13,7 +13,7 @@ from .. import views
 from ..i18n import environment, language, script
 from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
 from ..store import Store
-from . import runner
+from . import compare_image, runner
 from .compare_spec import CHECK_TEXT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -42,14 +42,25 @@ def sorted_findings(s: Session, rs: RunScreen) -> list[Finding]:
     return sorted(runner.findings_of(s, rs.id), key=lambda f: (f.status in runner.SETTLED, views.SEVERITY_ORDER[f.severity], -size(f)))
 
 
-def finding_views(findings: list[Finding], rs: RunScreen) -> list[dict]:
+def finding_views(findings: list[Finding], rs: RunScreen, like: dict | None) -> list[dict]:
     seen, result = set(), []
     for n, f in enumerate(findings, 1):
         v = views.finding({**f.model_dump(), "reviewed_at": when(f.reviewed_at)}, n, rs.width, rs.height)
         v["same_place"] = f.element_id in seen
         seen.add(f.element_id)
+        if like and v["area"]:
+            v["alike"] = views.number(compare_image.alike(like, v["area"]))
         result.append(v)
     return result
+
+
+def good_views(rs: RunScreen, like: dict | None, first: int) -> list[dict]:
+    """The numbers go on after those of the findings. The frame itself is left out: its box is the whole picture."""
+    good = [views.good(g, rs.width, rs.height) for g in (like or {}).get("good", [])]
+    good = [g for g in good if g["design_box"] and g["device_box"] and g["design_box"]["w"] * g["design_box"]["h"] < 9000]
+    for n, g in enumerate(good, first):
+        g.update(number=n, id=f"ok-{rs.id}-{n}", alike=views.number(compare_image.alike(like, g["area"])))
+    return good
 
 
 def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) -> dict:
@@ -57,9 +68,10 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
     design = s.get(Design, rs.design_id) if rs.design_id else None
     capture = s.get(Capture, rs.capture_id) if rs.capture_id else None
     screen = s.get(Screen, rs.screen_id)
-    has_images = rs.status in ("PASS", "FAIL")
-    open_findings = [f for f in findings if f.status not in runner.SETTLED]
     project = s.get(Project, run.project_id)
+    has_images = rs.status in ("PASS", "FAIL")
+    like = runner.look(store, s, project, rs) if has_images else None
+    open_findings = [f for f in findings if f.status not in runner.SETTLED]
     needs_verify_run = bool(project.repo_dir) and run.kind != "verify"
     verified = screen.verified if screen.verified.get("run_id") == run.id else None
     hint = None
@@ -80,7 +92,8 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
         "device_label": f"{capture.device or 'Device'}, {when(capture.created)}" if capture else "",
         **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
         "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
-        "findings": finding_views(findings, rs),
+        "findings": finding_views(findings, rs, like), "good": good_views(rs, like, len(findings) + 1),
+        "look": like, "alike": like and views.number(compare_image.alike(like)),
         "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
         "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
         "href": f"/runs/{run.id}/screens/{rs.id}", "shape": views.shape(rs.width or 1, rs.height or 1),

@@ -102,7 +102,14 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 4. **Run comparison**: choose *Compose tests in the repository*, tick *Rebuild the APK first*, choose the device and the screens, and run.
 5. Open the report. Click a number in the image to see that difference.
 
-   ![Report with two differences](images/report.png)
+   ![Report with the details of one difference](images/report.png)
+
+   Numbers in the pictures: red is High, orange is Medium, grey is Low and green **PASS** means that the element passed
+   every check. The buttons above the pictures show or hide each kind.
+
+   **Details** next to a difference shows that part of both pictures and one on the other. **Hide device UI** switches
+   the picture of the device off and on, the slider mixes the two, and red outlines go around what differs. The
+   percentage is the part without red outlines. It is for reference and does not change the score.
 
    On a wide display such as 1920 × 720 the two pictures stand above each other, so that they stay large. **Left**,
    **Centre** and **Right** show one zone, + and − zoom, and you can drag the picture. Both pictures always show the same area.

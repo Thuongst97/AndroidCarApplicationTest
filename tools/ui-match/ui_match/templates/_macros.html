@@ -60,3 +60,9 @@
 {% macro fold_buttons(kind) %}<div class="folds" role="group" aria-label="Mở hoặc thu gọn"><button type="button" data-fold-all="open" data-kind="{{ kind }}">Mở tất cả</button><button type="button" data-fold-all="close" data-kind="{{ kind }}">Thu gọn tất cả</button></div>{% endmacro %}
 
 {% macro place(box) %}left:{{ box.x }}%;top:{{ box.y }}%;width:{{ box.w }}%;height:{{ box.h }}%{% endmacro %}
+
+{# Everything app.js needs to show one element in both images. #}
+{% macro closer_data(f) %}data-area="{{ f.area|tojson|forceescape }}" data-design-box="{{ f.design_box|tojson|forceescape }}" data-device-box="{{ f.device_box|tojson|forceescape }}"{% if f.alike %} data-alike="{{ f.alike }}"{% endif %}{% endmacro %}
+{% macro closer_button(f) %}<button type="button" class="detail" data-closer aria-expanded="false">{{ sign("down") }}Chi tiết{% if f.alike %}<span class="muted num">giống {{ f.alike }}%</span>{% endif %}</button>{% endmacro %}
+{# Numbers of boxes at the edge of the picture stay inside it. #}
+{% macro edges(box) %}{{ "edge" if box.x < 2 }} {{ "ceiling" if box.y < 3 }}{% endmacro %}
