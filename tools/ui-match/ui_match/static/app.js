@@ -235,6 +235,9 @@
         lookers.get(picture).show(again ? null : { x: num("left"), y: num("top"), w: num("width"), h: num("height") });
         row.classList.toggle("on", !again);
         spot.classList.toggle("picked", !again);
+        // The picture of a wide display does not stay in view over the list.
+        const top = picture.getBoundingClientRect().top;
+        if (!again && top < 0) picture.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       };
       row.addEventListener("click", pick);
       row.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pick(); } });

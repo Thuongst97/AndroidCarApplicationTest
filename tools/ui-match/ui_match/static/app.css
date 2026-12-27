@@ -341,10 +341,11 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .case > *, .case-lists > * { min-width: 0; }
 .case-lists { display: grid; gap: 16px; }
 .case-picture { position: sticky; top: 16px; z-index: 5; }
-/* A strip: the picture over the whole page and always in view, the lists next to each other under it */
-.case.wide { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
-.case.strip { grid-template-columns: minmax(0, 1fr); }
-.strip > .case-lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+/* Wide displays: the picture over the whole page, the lists next to each other under it. A strip is low enough to stay in view. */
+.case.wide, .case.strip { grid-template-columns: minmax(0, 1fr); }
+.wide > .case-picture { position: static; }
+.case-lists:not(:has(.approve)) > .stack:first-child { display: none; }
+.wide > .case-lists:has(.approve), .strip > .case-lists:has(.approve) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .case-lists > .approve { grid-column: 1 / -1; justify-self: end; }
 .spot { position: absolute; border-radius: 2px; }
 .spot.picked { outline: calc(2px / var(--z, 1)) solid #ffc98a; outline-offset: calc(2px / var(--z, 1)); }
@@ -392,7 +393,7 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .lives { display: grid; gap: 24px; margin-top: 24px; } .lives h2 { margin-bottom: 8px; }
 
 @media (max-width: 1000px) {
-  .case, .case.wide, .strip > .case-lists { grid-template-columns: minmax(0, 1fr); }
+  .case, .wide > .case-lists:has(.approve), .strip > .case-lists:has(.approve) { grid-template-columns: minmax(0, 1fr); }
   .case-picture { position: static; }
   .bar1 { padding: 0 16px; } .pages { padding: 0 8px; } .pages .aside { margin-left: 0; }
   .main, .main.full { padding: 24px 16px 56px; }
