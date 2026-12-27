@@ -9,6 +9,9 @@ Có hai cách dùng, tùy việc ai viết code UI.
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
+Nếu cài bằng setup trong repo của app, đứng ở gốc repo và gõ `ui-match\ui-match.bat` (Windows) hoặc `sh ui-match/ui-match.sh`
+(macOS, Linux) ở mọi chỗ hướng dẫn này viết `ui-match`.
+
 ## Tạo test case từ Figma trước
 
 Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
@@ -68,8 +71,19 @@ Chỉ để xem sơ bộ: tìm được vùng khác nhau, không có tên thành
 
 1. **Tạo project**, đặt tên.
 2. **Thiết kế**, **Upload ảnh**: file PNG xuất từ Figma.
-3. Mở màn hình cần kiểm tra trên device. Vào **Chụp UI** và bấm chụp.
+3. Mở màn hình cần kiểm tra trên device. Vào trang **Device** và bấm **Chụp**.
 4. **Chạy so sánh**.
+
+### Xem và điều khiển device
+
+Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạm, kéo để vuốt, gõ bằng bàn phím, và có nút Quay lại, Màn hình chính, App gần đây.
+
+![Trang Device](images/device.vi.png)
+
+- **Chọn device** ở phía trên khi có nhiều device. Coding agent cũng chạy test trên device đó.
+- **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
+- **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
+- **Device reboot xong** thì trang tự nối lại.
 
 ### Kiểm tra đầy đủ bằng Compose test
 
@@ -119,6 +133,18 @@ Nút này chỉ hiện trong report của lần chạy Verify đã đạt. Khôn
 Tên người duyệt, build của device và version thiết kế được lưu lại. Khi designer đổi frame và bạn sync lại, screen
 chuyển thành **CHANGED** và cần kiểm tra lại.
 
+### Một máy test dùng chung
+
+UI Match và device ở một PC, những người khác mở web app bằng trình duyệt.
+
+1. Trên máy test, chạy `ui-match serve --share`. Lệnh in ra địa chỉ cho máy khác, ví dụ `http://192.168.1.20:8000`.
+2. Ở trang **Device**, mở **Nối device qua mạng** và nhập địa chỉ của device, ví dụ `192.168.1.50:5555`. Việc này giống `adb connect`.
+3. Trên máy khác trong cùng mạng, mở địa chỉ ở bước 1.
+
+Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
+
+Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả.
+
 ## 2. Dùng agent để implement (full workflow)
 
 Skill `ui-match` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
@@ -146,6 +172,7 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 | Thấy gì | Làm gì |
 |---|---|
 | Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
+| Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
 | ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |

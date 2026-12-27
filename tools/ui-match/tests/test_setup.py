@@ -71,6 +71,33 @@ def test_install_skill(ui, tmp_path):
     assert text.startswith("# Ours\n") and text.count(setup.MARK) == 1 and ".claude/skills/ui-match/SKILL.md" in text
 
 
+def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
+    monkeypatch.setattr(token, "get", lambda: None)
+    folder = tmp_path / "app" / "ui-match"
+    folder.mkdir(parents=True)
+    assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 2 and "settings.gradle" in ui.err
+    (folder.parent / "settings.gradle.kts").touch()
+    (folder.parent / ".cursor").mkdir()
+    for _ in range(2):  # the setup is also how one updates
+        assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 0
+    skills = sorted(p.relative_to(folder.parent).as_posix() for p in folder.parent.rglob("SKILL.md"))
+    assert skills == [".agents/skills/ui-match/SKILL.md", ".cursor/skills/ui-match/SKILL.md"]
+
+
+def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
+    pages = []
+    monkeypatch.setattr(token, "get", lambda: "figd_secret")
+    monkeypatch.setattr(cli, "serve", lambda a, page=None: pages.append(page) or 0)
+    new = tmp_path / "new"
+    new.mkdir()
+    (new / "settings.gradle").touch()
+    assert ui("setup", "--repo", str(new))[0] == 0 and pages[0].startswith("/projects/new?repo=")
+    old = make_repo(tmp_path / "old")
+    (old / "settings.gradle").touch()
+    assert ui("setup", "--repo", str(old))[0] == 0, ui.err
+    assert pages[1] == "/projects/1/pipeline"
+
+
 def test_the_skill_only_names_commands_and_files_that_exist():
     import re
     commands = set(cli.parser()._subparsers._group_actions[0].choices)

@@ -9,12 +9,25 @@ much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 ## Install
 
-Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`). Commands for a new environment on Windows, macOS
-and Linux: [README of the repository](../../README.md#run-ui-match).
+Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`).
+
+**In the repository of your app** (recommended): make the kit once with `python kit/make_kit.py <folder>`, unzip `ui-match-kit.zip`
+into the root of the app's repository, and run the setup. Colleagues pull the repository and only run the setup.
+
+| Windows | macOS, Linux |
+|---|---|
+| double-click `ui-match\setup.bat` | `sh ui-match/setup.sh` |
+
+It installs UI Match in its own environment, asks for the Figma token, checks the PC, adds the skill for the coding agent and opens the
+web app. After that: `ui-match\ui-match.bat serve`, or `sh ui-match/ui-match.sh serve`. For PCs without access to PyPI, make the kit with
+`--offline`, on the same operating system and version of Python. Details: [kit/README.md](kit/README.md).
+
+**By hand**, in a [new environment](../../README.md#run-ui-match):
 
 ```bash
 pip install .                                 # in this folder; with the kit: pip install <the .whl file in it>
 ui-match token "https://www.figma.com/design/..."   # type the token yourself; it goes to the keyring of the PC
+ui-match setup                                # in the root of the app's repository: token, checks, skill, web app
 ui-match doctor
 ui-match serve                                # http://127.0.0.1:8000
 ```
@@ -36,6 +49,8 @@ Run it in the root of the app's repository:
 
 | Command | Does |
 |---|---|
+| `setup` | Prepares a repository: token, checks, skill, web app |
+| `serve` | Opens the web app. `--share` lets other computers on the network open it |
 | `cases <link>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
 | `sync` | Downloads the designs and writes the specs to the repository |
 | `gen` | Generates the tag files and the capture tests |
@@ -50,6 +65,11 @@ gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 E
 With several devices, use `--all-devices` or repeat `--device <serial>`. They run at the same time after one build, and the worst result
 counts. The JSON is then `{"result", "report_url", "runs": [...]}`.
 
+### A test machine for the team
+
+Run UI Match on one PC, reach the devices over the network, and open the web app from any other computer:
+[guide](docs/GUIDE.md#a-test-machine-for-the-team).
+
 Commit `ui-match/` and the generated files. After a colleague's change, press **Reload from repository** in Settings.
 
 ## How the score is made
@@ -61,7 +81,9 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
 
 ## Security and limits
 
-- The server only listens on `127.0.0.1` and refuses requests from other websites. Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
+- The server only listens on `127.0.0.1` and refuses requests from other websites. With `serve --share` everyone on the network can open it, without a
+  password: they can control the devices, start runs and approve. Use it only on a network you trust.
+- Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
 - `verify` finds edits of files and settings. It cannot stop a program with full access to the PC that also edits the database, so a
   person always approves last. Look at `ui-match/approvals.json` in code review.
 - A quick capture only reads the main display, without font sizes and colours.
@@ -75,4 +97,4 @@ python -m pytest
 ```
 
 The source text of the web app is Vietnamese, the English is in `ui_match/locales/en.json`; a test fails when a translation is missing. The tests use
-a fake Figma and a fake device.
+a fake Figma and a fake device. The live screen uses the server part of scrcpy (Apache 2.0): [vendor](ui_match/vendor/README.md).

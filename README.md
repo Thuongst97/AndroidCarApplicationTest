@@ -29,9 +29,20 @@ pip install ./tools/ui-match
 ui-match serve
 ```
 
-Open http://127.0.0.1:8000. **Open the sample** shows a report without a device or a Figma token. The language is at the top right.
+Open http://127.0.0.1:8000 (`ui-match serve --share` also opens it to other computers on your network). **Open the sample** shows a report without a device or a Figma token. The language is at the top right.
 
-To work with your own design:
+### In the repository of your own app
+
+One folder and one setup, also for your colleagues:
+
+1. `python tools/ui-match/kit/make_kit.py kit` makes `kit/ui-match-kit.zip`.
+2. Unzip it into the root of your app's repository. This adds the folder `ui-match`.
+3. Run the setup: double-click `ui-match\setup.bat` on Windows, or `sh ui-match/setup.sh` on macOS and Linux.
+
+The setup installs UI Match, asks for the Figma token, checks the PC, adds the skill for the coding agent and opens the web app.
+
+### By hand
+
 
 1. `ui-match token "<link of the Figma file>"` stores a Figma token that can only read files.
 2. `ui-match doctor` checks the device, the token, Java and the repository, and says how to fix what is missing.

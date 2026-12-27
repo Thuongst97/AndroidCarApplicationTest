@@ -105,8 +105,8 @@ Code rules:
 
 ## 6. Run and fix
 
-`ui-match run --screen <id> --build --json`, and run your behaviour tests. With several devices connected
-add `--all-devices`, or `--device <serial>`.
+`ui-match run --screen <id> --build --json`, and run your behaviour tests. With several devices connected,
+the one chosen on the **Device** page is used; `--device <serial>` or `--all-devices` overrides it.
 
 | Exit code | Meaning | Do |
 |---|---|---|

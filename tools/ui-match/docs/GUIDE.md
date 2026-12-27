@@ -9,6 +9,9 @@ There are two ways to work. Choose by who writes the UI code.
 
 Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.vi.md](GUIDE.vi.md).
 
+When UI Match was installed with the setup in your app's repository, type `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh`
+(macOS, Linux) in the root of that repository wherever this guide says `ui-match`.
+
 ## Test cases from Figma first
 
 There is no need for a UI yet. Each screen in Figma becomes a test case with its reference picture and the expected values of
@@ -70,8 +73,20 @@ Only for a first impression: it finds areas that differ, without names or measur
 
 1. **Create project** with a name.
 2. **Designs**, **Upload image**: the PNG that you exported from Figma.
-3. Open the screen on the device. **Capture UI**, then capture.
+3. Open the screen on the device. On the page **Device**, press **Capture**.
 4. **Run comparison**.
+
+### Watch and control the device
+
+The page **Device** shows the screen of the device live. Click to tap, drag to swipe, type on the keyboard, and use the buttons for Back,
+Home and Recent apps.
+
+![The page Device](images/device.png)
+
+- **Choose the device** at the top when several are connected. The coding agent uses the same one for its tests.
+- **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
+- **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
+- **After a restart of the device**, the page connects again by itself.
 
 ### Full check with Compose tests
 
@@ -121,6 +136,20 @@ The button only appears in the report of a verify run that passed. If it is miss
 The name, the build of the device and the version of the design are saved. When the designer changes the frame and you sync again, the screen
 becomes **CHANGED** and needs a new check.
 
+### A test machine for the team
+
+UI Match and the devices are at one PC, and everyone else opens the web app in a browser.
+
+1. On the test machine, run `ui-match serve --share`. It prints the address for other computers, such as `http://192.168.1.20:8000`.
+2. On the page **Device**, open **Connect over the network** and enter its address, such as `192.168.1.50:5555`. This is the same as
+   `adb connect`.
+3. Open the address of step 1 on any other computer in the same network.
+
+When Windows asks whether Python may use the network, allow it. Without that permission other computers cannot open the page, or they see the
+screen as slow pictures instead of a video.
+
+There is no password. Everyone on the network can control the device, start runs and approve.
+
 ## 2. Build a screen with an agent (full workflow)
 
 The `ui-match` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
@@ -148,6 +177,7 @@ To check an existing screen without code changes:
 | What you see | What to do |
 |---|---|
 | Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
+| The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
 | ERROR: the APK is older than the code | Tick *Rebuild the APK first*, or add `--build` |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |

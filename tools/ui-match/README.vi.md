@@ -14,7 +14,20 @@ Có hai cách dùng:
 
 ## Cài đặt
 
-Cần Python 3.11 trở lên và `adb` trong PATH (hoặc đặt `ANDROID_HOME`).
+Cần Python 3.11 trở lên, JDK và `adb` trong PATH (hoặc đặt `ANDROID_HOME`).
+
+**Cài vào repo của app** (nên dùng): tạo bộ cài một lần bằng `python kit/make_kit.py <thư mục>`, giải nén `ui-match-kit.zip` vào gốc
+repo của app rồi chạy setup. Đồng nghiệp pull repo về và chỉ cần chạy setup.
+
+| Windows | macOS, Linux |
+|---|---|
+| bấm đúp `ui-match\setup.bat` | `sh ui-match/setup.sh` |
+
+Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra máy, thêm skill cho coding agent rồi mở web app. Những lần sau
+chỉ cần `ui-match\ui-match.bat serve` hoặc `sh ui-match/ui-match.sh serve`. Máy không vào được PyPI thì tạo bộ cài với `--offline`, trên máy
+cùng hệ điều hành và cùng version Python. Chi tiết: [kit/README.vi.md](kit/README.vi.md).
+
+**Cài bằng tay** từ source:
 
 ```bash
 cd tools/ui-match
@@ -31,7 +44,7 @@ Với lệnh trong terminal thì đặt `UI_MATCH_LANG=en`. JSON không đổi t
 ## So nhanh bằng ảnh
 
 1. **Tạo project**, rồi ở trang **Thiết kế** chọn **Upload ảnh**.
-2. Mở màn hình cần kiểm tra trên device, vào **Chụp UI** và bấm chụp.
+2. Mở màn hình cần kiểm tra trên device, vào trang **Device** và bấm **Chụp**.
 3. **Chạy so sánh** và xem report.
 
 ## Luồng đầy đủ với repo và skill
@@ -92,6 +105,10 @@ Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0
 so được (build lỗi, mất device, sai kích thước), không phải UI sai. Thêm `--out report/`
 để lưu file HTML và JSON.
 
+### Một máy test dùng chung
+
+Chạy UI Match trên một PC, nối device qua mạng, rồi mở web app từ máy khác: [hướng dẫn](docs/GUIDE.vi.md#một-máy-test-dùng-chung).
+
 ### Nhiều device
 
 Chọn nhiều device ở trang **Chạy so sánh**, hoặc dùng `--all-devices` (hay `--device A --device B`) với `run` và
@@ -125,7 +142,9 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 
 - Token chỉ cần quyền `file_content:read`, được lưu trong kho mật khẩu của hệ điều hành. Máy không có kho
   mật khẩu thì token chỉ nằm trong bộ nhớ đến khi tắt.
-- Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Thư mục `data/` không vào Git.
+- Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Với `serve --share` thì mọi máy trong mạng mở được mà không cần
+  mật khẩu, và điều khiển được device, chạy test, duyệt kết quả. Chỉ dùng trong mạng bạn tin tưởng.
+- Thư mục `data/` không vào Git.
 - `verify` phát hiện việc sửa file và cấu hình. Nó không chặn được một chương trình có toàn quyền trên máy
   và cố ý sửa cả database. Vì vậy bước cuối luôn là người duyệt, và `ui-match/approvals.json` nên được xem khi
   review code.
@@ -141,3 +160,4 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 
 Chữ trong code là tiếng Việt, bản tiếng Anh ở `ui_match/locales/en.json`. Thiếu bản dịch thì `tests/test_i18n.py` báo lỗi.
 Test dùng Figma giả và device giả, không cần mạng.
+Màn hình trực tiếp dùng phần server của scrcpy (Apache 2.0): [vendor](ui_match/vendor/README.md).
