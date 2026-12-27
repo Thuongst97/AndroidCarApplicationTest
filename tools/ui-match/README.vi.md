@@ -25,7 +25,7 @@ python -m venv .venv
 
 Mở http://127.0.0.1:8000 và bấm **Xem dữ liệu mẫu** để xem thử khi chưa có device và token.
 
-Đổi ngôn ngữ bằng nút **VI** và **EN** ở cuối menu bên trái; report HTML tải về cũng theo ngôn ngữ đang chọn.
+Đổi ngôn ngữ ở góc trên bên phải; report HTML tải về cũng theo ngôn ngữ đang chọn.
 Với lệnh trong terminal thì đặt `UI_MATCH_LANG=en`. JSON không đổi theo ngôn ngữ.
 
 ## So nhanh bằng ảnh

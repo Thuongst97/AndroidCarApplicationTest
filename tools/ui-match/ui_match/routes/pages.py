@@ -14,7 +14,7 @@ from ..sample import load_sample
 from ..services import approvals, figma, pipeline, start, token, workflow
 from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
 from ..services.report import not_checked_count, run_screens, when
-from ..store import UserError, create_project, screens_of
+from ..store import UserError, create_project, latest_design, screens_of
 from .. import views
 from .common import S, St, find, go, page, project_info, statuses, wants_json
 
@@ -52,7 +52,8 @@ def projects(request: Request, s: S, store: St):
             waiting = sum(r["next_step"] in pipeline.FOR_A_PERSON for r in statuses(store, s, p))
         except (UserError, OSError, ValueError):
             waiting = 0
-        rows.append({**project_info(p), "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
+        shown = [d for x in screens_of(s, p.id) if (d := latest_design(s, x.id))]
+        rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
                      "last_run": run_row(s, last) if last else None})
     return page(request, "projects.html", projects=rows)
 
@@ -118,9 +119,11 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
             r, rs = last
             run = {"id": r.id, "screen_run_id": rs.id, "result": rs.status,
                    "score": views.score(rs.kind, rs.passed, rs.total, not_checked_count(rs)) if rs.kind else {}}
+        design = latest_design(s, screen.id)
+        look = {"image_url": f"/designs/{design.id}/image", "shape": views.shape(*workflow.image_size(store.design_file(design.id)))} if design else {}
         state = states.get(screen.name)
         if not state:  # not declared in screens.yaml: compared by hand, outside the flow
-            rows.append({"screen_id": screen.name, "state": "VERIFIED" if screen.verified else "Ngoài luồng", "step": 6 if run else 1, "run": run, "outside": True,
+            rows.append({**look, "screen_id": screen.name, "state": "VERIFIED" if screen.verified else "Ngoài luồng", "step": 6 if run else 1, "run": run, "outside": True,
                          "next_text": "Xong" if screen.verified else "So thủ công, không nằm trong screens.yaml" if config else "So thủ công"})
             continue
         step = {"edit_cases": 2, "review_cases": 3, "confirm_mapping": 3, "implement": 4, "run": 5, "review": 7, "done": 7}[state["next_step"]]
@@ -137,7 +140,7 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
         elif waiting == "review" and run:
             action = {"label": "Duyệt kết quả", "href": f"/runs/{run['id']}/screens/{run['screen_run_id']}"}
         by = screen.verified.get("by")
-        rows.append({"screen_id": screen.name, "state": state["state"], "missing": state["missing_tags"], "step": step, "waiting": waiting,
+        rows.append({**look, "screen_id": screen.name, "state": state["state"], "missing": state["missing_tags"], "step": step, "waiting": waiting,
                      "action": action, "run": run, "rounds": pipeline.fix_rounds(s, screen),
                      "skipped_implement": state["state"] == "IMPLEMENTED",
                      "next_text": f"Xong, {by} đã duyệt" if state["next_step"] == "done" and by else NEXT_TEXT.get(state["next_step"], "")})

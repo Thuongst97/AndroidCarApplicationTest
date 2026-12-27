@@ -15,7 +15,7 @@ Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với �
 
 1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
 2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
-3. Trang **Test case** mở ra: ảnh mẫu bên trái, test case bên phải.
+3. Trang **Test case** mở ra: ảnh mẫu nằm cạnh test case. Màn hình rất dài (từ 4:1) thì ảnh nằm phía trên.
 
 ![Trang Test case](images/cases.vi.png)
 
@@ -86,6 +86,9 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
    ![Report có hai lỗi](images/report.vi.png)
+
+   Màn hình dài như 1920 × 720 thì hai ảnh xếp chồng lên nhau cho to. Bấm **Trái**, **Giữa**, **Phải** để xem từng vùng,
+   dùng nút + và − để phóng to, rồi kéo ảnh để di chuyển. Hai ảnh luôn ở cùng một chỗ.
 
 ### Duyệt từng lỗi
 

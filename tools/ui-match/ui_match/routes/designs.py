@@ -44,7 +44,7 @@ def design_row(store, s, project: Project, screen) -> dict | None:
         if capture and abs((w / h) / (capture.width_px / capture.height_px) - 1) > 0.01 and not project.insets:
             warning = f"Tỷ lệ ảnh khác màn hình device ({capture.width_px} × {capture.height_px} px)."
     return {"screen_id": screen.name, "version": d.version, "has_spec": d.has_spec, "size": size, "when": when(d.created),
-            "image_url": f"/designs/{d.id}/image", "warning": warning}
+            "image_url": f"/designs/{d.id}/image", "warning": warning, "shape": views.shape(w, h)}
 
 
 @router.get("/projects/{project_id}/designs")
@@ -149,10 +149,12 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
     if current:
         row, design = found[current]
         case = {"image_url": f"/designs/{design.id}/image", "version": design.version, "rows": [], "behaviour": [], "review": None}
+        w, h = workflow.image_size(store.design_file(design.id))
         if spec := workflow.screen_design(store, project, design):
             w, h = frame_dp(spec, project.density_dpi or 160)
             case["size"] = f"{w:g} × {h:g} dp"
             case["rows"] = [{**e, "box": views.box(e["bounds"], w, h)} for e in cases.expected(spec)]
+        case["shape"] = views.shape(w, h)
         if marks[current]:  # a screen that the app already has is not reviewed here
             case["behaviour"] = behaviour = cases.behaviour(config, current)
             case["review"] = cases.review_of(project, current, behaviour)
@@ -190,7 +192,7 @@ def shot(store, s, project: Project, name: str | None) -> dict | None:
         return None
     row = design_row(store, s, project, screen)
     return {"screen_id": screen.name, "when": when(c.created), "elements": c.elements, "image_url": f"/captures/{c.id}/image",
-            "source": "Compose test" if c.source == "compose_test" else "chụp nhanh", "warning": row and row["warning"]}
+            "source": "Compose test" if c.source == "compose_test" else "chụp nhanh", "warning": row and row["warning"], "shape": views.shape(c.width_px, c.height_px)}
 
 
 @router.get("/projects/{project_id}/capture")

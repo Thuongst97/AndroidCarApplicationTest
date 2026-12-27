@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from ..i18n import environment, language, t
 from ..models import Project
@@ -53,6 +53,7 @@ def page(request: Request, name: str, **context):
                 context.setdefault("waiting", sum(r["next_step"] in pipeline.FOR_A_PERSON for r in rows))
             except (UserError, OSError, ValueError) as e:
                 context.setdefault("flash", {"kind": "bad", "text": f"Không đọc được repo của project: {e}"})
+            context["other_projects"] = [project_info(p) for p in s.exec(select(Project).where(Project.id != project.id).order_by(Project.title))]
         context["project"] = project_info(project)
     return render(request, name, context)
 

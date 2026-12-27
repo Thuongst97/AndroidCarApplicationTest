@@ -3,14 +3,15 @@
 {% block main %}
 <div class="head"><div><h1>Thiết kế</h1><p>Dùng Figma token để có số đo từng thành phần. Upload ảnh chỉ tìm được vùng khác nhau.</p></div></div>
 <div class="stack">
+<details class="panel flush fold" {{ "open" if not screens or request.query_params.get("tab") }}><summary><b>{{ "Thêm hoặc cập nhật thiết kế" if screens else "Thêm thiết kế" }}</b></summary><div class="inside">
 <nav class="tabs" aria-label="Cách lấy thiết kế">
   <a href="?tab=figma" {% if tab == "figma" %}aria-current="page"{% endif %}>Figma token</a>
   <a href="?tab=upload" {% if tab == "upload" %}aria-current="page"{% endif %}>Upload ảnh</a>
 </nav>
 {% if tab == "figma" %}
-<section class="panel" id="figma">{% include "_figma.html" %}</section>
+<section id="figma">{% include "_figma.html" %}</section>
 {% else %}
-<section class="panel">
+<section>
   <form method="post" enctype="multipart/form-data" action="/projects/{{ project.id }}/designs/upload" class="stack" style="gap:16px">
     <label class="drop" data-drop><b>Kéo ảnh PNG vào đây, hoặc bấm để chọn</b><span class="hint" data-filename>Trong Figma: chọn frame, Export, PNG. Tối đa 20 MB.</span>
       <input type="file" name="image" accept="image/png" required style="max-width:260px"></label>
@@ -22,17 +23,18 @@
   </form>
 </section>
 {% endif %}
-<section>
-  <h2 style="margin-bottom:12px">Đã có {{ screens|length }} screen</h2>
+</div></details>
+{% if screens %}<section>
+  <h2 class="group">Screen <span class="count">{{ screens|length }}</span></h2>
   <div class="cards">
   {% for s in screens %}
-    <article class="card"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}"></div>
+    <article class="card {{ s.shape }}"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}"></div>
       <div class="body"><div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b><span class="small muted">Version {{ s.version }}</span></div>
       <p class="small muted">{{ "Figma, có spec" if s.has_spec else "Chỉ có ảnh" }}, {{ s.size }}. {{ s.when }}</p>
-      <p class="small"><a href="/projects/{{ project.id }}/cases?screen={{ s.screen_id }}">Xem test case</a></p>
+      <p class="small"><a class="cover" href="/projects/{{ project.id }}/cases?screen={{ s.screen_id }}">Xem test case</a></p>
       {% if s.warning %}<p class="notice warn small">{{ s.warning|t }}</p>{% endif %}</div></article>
-  {% else %}<p class="muted">Chưa có thiết kế nào.</p>{% endfor %}
+  {% endfor %}
   </div>
-</section>
+</section>{% endif %}
 </div>
 {% endblock %}

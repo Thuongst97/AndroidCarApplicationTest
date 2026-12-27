@@ -62,8 +62,8 @@ Skip this step for a screen the app already has, when the user only wants it che
 `ui-match status --json`. When a screen says `review_cases` (a new screen) or `confirm_mapping` (a screen the app
 already has), send one message with:
 
-- the request to run `ui-match serve`, open http://127.0.0.1:8000 and open the project (**EN** at the bottom of the menu
-  switches the language). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
+- the request to run `ui-match serve`, open http://127.0.0.1:8000 and open the project (the language is
+  at the top right). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
   case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
 - how many behaviour cases there are and which ones you assumed, one line each.
 

@@ -16,7 +16,7 @@ every element.
 
 1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
 2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
-3. The **Test case** page opens: the reference picture on the left, the test cases on the right.
+3. The **Test case** page opens: the reference picture next to the test cases. A very wide screen (4:1 or more) is above them.
 
 ![Test case page](images/cases.png)
 
@@ -56,7 +56,7 @@ A screen the app already has needs no review here, only the confirmation on **Ma
 
 ## 1. Check and verify with the web app
 
-Start it on the PC that has the device, and open http://127.0.0.1:8000. **EN** at the bottom of the menu shows the pages in English.
+Start it on the PC that has the device, and open http://127.0.0.1:8000. Choose **English** at the top right to see the pages in English.
 
 ```
 ui-match serve
@@ -88,6 +88,9 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 5. Open the report. Click a number in the image to see that difference.
 
    ![Report with two differences](images/report.png)
+
+   On a wide display such as 1920 × 720 the two pictures stand above each other, so that they stay large. **Left**,
+   **Centre** and **Right** show one zone, + and − zoom, and you can drag the picture. Both pictures always show the same area.
 
 ### Decide on each difference
 

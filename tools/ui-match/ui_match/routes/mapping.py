@@ -35,7 +35,8 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
     in_flow = bool(config and config.screen(current.name))
     lock = config.read_lock()["screens"].get(current.name, {}).get("elements", {}) if in_flow else {}
     if design:
-        context["design"] = {"version": design.version, "image_url": f"/designs/{design.id}/image", "has_spec": bool(spec)}
+        context["design"] = {"version": design.version, "image_url": f"/designs/{design.id}/image", "has_spec": bool(spec),
+                             "shape": views.shape(*workflow.image_size(store.design_file(design.id)))}
     pairs, elements = [], []
     if capture:
         w, h, by = _area(project, capture, spec)
