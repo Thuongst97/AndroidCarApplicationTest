@@ -209,7 +209,7 @@ class Execution:
 
     def _gradle(self, config: RepoConfig, *tasks: str) -> None:
         self.say(f"Gradle: {' '.join(tasks)}")
-        wrapper = ["cmd", "/c", "gradlew.bat"] if os.name == "nt" else ["sh", "gradlew"]
+        wrapper = ["cmd", "/c", ".\\gradlew.bat"] if os.name == "nt" else ["sh", "gradlew"]
         done = self._process([*wrapper, *tasks, "--console=plain"], timeout=3600, cwd=config.root, tick=self.tick)
         if done.code:
             lines = done.text.splitlines()

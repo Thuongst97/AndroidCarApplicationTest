@@ -24,6 +24,7 @@ from .common import S, find, go, wants_json
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
 CHECK_S = 3
+PATIENCE = 3  # unanswered checks in a row, of up to 20 s each, until the connection counts as lost
 RECENT_S = 60  # a finished run stays on every page this long
 
 
@@ -102,6 +103,7 @@ class Viewer:
         self.peer = self.pictures = None
         self.lock: dict | None = None
         self.foreign_test, self.last_reset = False, 0.0
+        self.worked = False  # whether this connection to the device has shown a picture
         self.video = rtc.Video(self.new_key_frame)
         self.sending = asyncio.Lock()
         self.background: set[asyncio.Task] = set()
@@ -141,7 +143,7 @@ class Viewer:
                 await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
                 encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0) % len(live.ENCODERS)]
                 async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
-                    self.screen = screen
+                    self.screen, self.worked = screen, False
                     checks = asyncio.create_task(self.check(device))
                     try:
                         await self.show(screen, checks)
@@ -151,6 +153,10 @@ class Viewer:
             except live.NotReady as e:
                 state = {"state": str(e)}
             except live.EncoderFailed as e:
+                if self.worked:  # the encoder is fine: something else, such as a new size of the display, ended it
+                    log.warning("%s: %s. Same encoder again", self.serial, e)
+                    await asyncio.sleep(1)
+                    continue
                 tried = self.app.encoders[self.serial] = (self.app.encoders.get(self.serial, 0) + 1) % len(live.ENCODERS)
                 self.store.encoders_file.write_text(json.dumps(self.app.encoders), encoding="utf-8")
                 log.warning("%s: %s. Next encoder: %s", self.serial, e, live.ENCODERS[tried] or "default")
@@ -184,13 +190,22 @@ class Viewer:
             self.video.feed(kind, data)
             if size and kind == "key":  # an encoder that fails does so before its first picture
                 await self.tell(state="live", w=int.from_bytes(size[:4]), h=int.from_bytes(size[4:]), locked=self.lock)
-                size = None
+                size, self.worked = None, True
 
     async def check(self, device) -> None:
         """Notices tests that UI Match did not start, and a device on the network that went away silently."""
+        failed = 0
         while True:
             begun = time.monotonic()
-            self.foreign_test = await asyncio.to_thread(live.testing, device)
+            if self.lock and self.lock["run"]:  # known already, and the test needs the device and its network more
+                self.foreign_test, failed = False, 0
+            else:
+                try:
+                    self.foreign_test, failed = await asyncio.to_thread(live.testing, device), 0
+                except DeviceError:  # it may only be busy, for example with an app that is being installed
+                    failed += 1
+                    if failed == PATIENCE:
+                        raise
             await asyncio.sleep(max(CHECK_S, 5 * (time.monotonic() - begun)))  # a slow device keeps its time for the test
 
     # Who may touch it -----------------------------------------------------------------------------------
@@ -240,6 +255,8 @@ class Viewer:
             pass  # not something the page sends, or the device just left
 
     def new_key_frame(self) -> None:
+        if self.video.repeat():
+            return
         if self.screen and time.monotonic() - self.last_reset > 1:
             self.last_reset = time.monotonic()
             self.later(self.screen.reset())

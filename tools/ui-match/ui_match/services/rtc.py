@@ -25,6 +25,7 @@ class Video(MediaStreamTrack):
         super().__init__()
         self._queue: asyncio.Queue[Packet] = asyncio.Queue()
         self._config, self._waiting, self._ask = b"", True, new_key_frame
+        self._still: bytes | None = None  # the key frame, while nothing came after it: then it is the whole picture
 
     def feed(self, kind: str, data: bytes) -> None:
         if kind == "config":
@@ -32,12 +33,25 @@ class Video(MediaStreamTrack):
             return
         if self._queue.qsize() > BEHIND:
             self._queue = asyncio.Queue()
-            self._waiting = True
+            self._waiting, self._still = True, None
             self._ask()
         if kind == "key":
             self._waiting, data = False, self._config + data
         if self._waiting:
             return
+        self._still = data if kind == "key" else None
+        self._send(data)
+
+    def repeat(self) -> bool:
+        """Browsers ask for a key frame every few seconds while the screen does not change. Sending the last one
+        again is enough then, and leaves the encoder of the device alone. False: only the device can help."""
+        if not self._still:
+            return False
+        if self._queue.empty():
+            self._send(self._still)
+        return True
+
+    def _send(self, data: bytes) -> None:
         packet = Packet(data)
         # The clock of this computer: that of the device starts again when it restarts.
         packet.pts, packet.time_base = time.monotonic_ns() // 1000, MICRO

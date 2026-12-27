@@ -40,7 +40,7 @@ class Phone(FakeDevice):
 
 class FakeScreen:
     """Plays one connection per entry of `script`: packets, then the way it ends."""
-    script, used, sent, released = [], [], [], 0
+    script, used, sent, released, after_picture = [], [], [], 0, None
 
     def __init__(self, device, display, wake, encoder):
         FakeScreen.used.append(encoder)
@@ -57,8 +57,9 @@ class FakeScreen:
         if isinstance(end, live.EncoderFailed):
             raise end
         yield "key", b"picture"
-        if end:
-            raise end
+        broken, FakeScreen.after_picture = FakeScreen.after_picture, None
+        if end or broken:
+            raise end or broken
         await asyncio.sleep(60)
 
     async def send(self, m):
@@ -128,6 +129,42 @@ def test_nobody_touches_the_device_while_a_test_runs(web):
             s.commit()
         until(socket, lambda m: "locked" in m and not m["locked"])
         assert len(FakeScreen.sent) == sent
+
+
+def test_a_still_screen_does_not_restart_the_encoder():
+    from ui_match.services.rtc import Video
+
+    async def play():
+        asked = []
+        video = Video(lambda: asked.append(1))
+        assert not video.repeat(), "nothing to show yet"
+        video.feed("config", b"c")
+        video.feed("key", b"k")
+        assert bytes(await video.recv()) == b"ck" and video.repeat() and bytes(await video.recv()) == b"ck"
+        video.feed("delta", b"d")
+        assert not video.repeat(), "the last key frame is an old picture now"
+        video.stop()
+    asyncio.run(play())
+
+
+def test_a_busy_device_keeps_its_connection_and_its_encoder(web, monkeypatch):
+    from ui_match.routes import live as routes
+    calls = []
+
+    def testing(device):
+        calls.append(1)
+        if len(calls) < routes.PATIENCE:
+            raise live.DeviceError("timeout")
+        return False
+    monkeypatch.setattr(live, "testing", testing)
+    monkeypatch.setattr(routes, "CHECK_S", 0.01)
+    FakeScreen.after_picture = live.EncoderFailed("codec")
+    with page(web) as socket:
+        until(socket, lambda m: m.get("state") == "live")
+        until(socket, lambda m: m.get("state") == "live")
+        while len(calls) < 6:
+            time.sleep(0.05)
+        assert FakeScreen.used == [None, None], "one end by the encoder after a picture, none by the unanswered checks"
 
 
 def test_a_test_that_ui_match_did_not_start_locks_too(web):

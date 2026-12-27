@@ -411,6 +411,7 @@
   // ---- The live screen of a device ------------------------------------------------------------------
   // Video comes over WebRTC, touches go over a WebSocket. Both the page and the server connect again by themselves.
   const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
+  const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
     let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false;
@@ -421,6 +422,8 @@
       $("[data-live-veil]", box).textContent = text || "";
       for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
     };
+
+    const waiting = (state) => (locked?.run && state !== "booting" ? BUSY : WAITING[state]);
 
     const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); };
     const call = async () => {
@@ -469,7 +472,7 @@
           run.hidden = !locked?.run || location.pathname === `/runs/${locked.run}`;
           run.href = `/runs/${locked?.run}`;
           box.classList.toggle("locked", !!locked);
-          if (!m.state) say(box.dataset.state, $("[data-live-veil]", box).textContent);
+          if (!m.state) say(box.dataset.state, box.dataset.state in WAITING ? waiting(box.dataset.state) : $("[data-live-veil]", box).textContent);
         }
         if (m.displays?.length > 1 && pick.options.length !== m.displays.length) {
           pick.replaceChildren(...m.displays.map((d) => new Option(d.name, d.id)));
@@ -479,7 +482,7 @@
           size = m;
           stage.style.setProperty("--ratio", m.w / m.h);
         }
-        if (m.state) say(m.state, m.message || WAITING[m.state]);
+        if (m.state) say(m.state, m.message || (m.state in WAITING ? waiting(m.state) : ""));
       });
       mine.addEventListener("close", () => {
         if (mine !== socket) return;

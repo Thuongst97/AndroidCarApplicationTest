@@ -320,7 +320,8 @@
   "Hoặc mở màn hình cần kiểm tra trên device rồi": "Or open the screen on the device and",
   "chụp ở trang Device": "capture it on the Device page",
   "Cần project gắn với repo app.": "Needs a project with the app's repository.",
-  "Chưa có ảnh": "No capture yet"
+  "Chưa có ảnh": "No capture yet",
+  "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại": "The device is busy installing the app or running a test. The picture comes back by itself"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
