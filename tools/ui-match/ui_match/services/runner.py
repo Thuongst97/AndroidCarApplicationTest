@@ -4,13 +4,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
@@ -507,6 +508,34 @@ def review(s: Session, f: Finding, status: str, by: str, reason: str) -> None:
     s.add(rs)
     s.flush()
     finish(s, s.get(Run, rs.run_id))
+
+
+def delete_project(store: Store, s: Session, project: Project) -> None:
+    """Everything that UI Match keeps about a project. The app's repository and Figma are left as they are."""
+    # Takes the lock for writing, so that no run can start between the check and the end.
+    s.execute(text("UPDATE project SET title = title WHERE id = :id"), {"id": project.id})
+    runs = s.exec(select(Run).where(Run.project_id == project.id)).all()
+    if any(r.status == "QUEUED" or r.status == "RUNNING" and r.heartbeat > time.time() - STALE_S for r in runs):
+        raise UserError("Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.")
+    screen_ids = [x.id for x in s.exec(select(Screen).where(Screen.project_id == project.id))]
+    run_ids = [r.id for r in runs]
+    designs, captures = ([x.id for x in s.exec(select(table).where(table.screen_id.in_(screen_ids)))] for table in (Design, Capture))
+    s.execute(delete(Finding).where(Finding.project_id == project.id))
+    for table, column, ids in ((RunEvent, RunEvent.run_id, run_ids), (RunScreen, RunScreen.run_id, run_ids), (Run, Run.id, run_ids),
+                               (Design, Design.id, designs), (Capture, Capture.id, captures), (Screen, Screen.id, screen_ids)):
+        s.execute(delete(table).where(column.in_(ids)))
+    s.execute(delete(Project).where(Project.id == project.id))
+    s.commit()
+    # SQLite gives the numbers out again, so nothing may be left of the old ones.
+    for key in [k for k in _builds if k[1] in run_ids]:
+        _builds.pop(key, None)
+    for file in [f(i, ext) for f, ids in ((store.design_file, designs), (store.capture_file, captures)) for i in ids for ext in ("png", "json")]:
+        try:
+            file.unlink(missing_ok=True)
+        except OSError:  # open in another program: it is overwritten when the number is used again
+            log.warning("Could not delete %s", file)
+    for run_id in run_ids:
+        shutil.rmtree(store.dir / "runs" / str(run_id), ignore_errors=True)
 
 
 def release_stale(store: Store) -> None:

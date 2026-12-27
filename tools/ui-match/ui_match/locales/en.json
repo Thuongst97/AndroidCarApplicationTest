@@ -344,7 +344,16 @@
   "Gồm cả các dòng đang ẩn": "Includes the hidden rows",
   ">Số<": ">No.<",
   "Ảnh của run": "Pictures of run",
-  "Tính trên cả màn hình, chỉ để tham khảo": "Of the whole screen, for reference only"
+  "Tính trên cả màn hình, chỉ để tham khảo": "Of the whole screen, for reference only",
+  "Xóa project": "Delete project",
+  "Xóa project “": "Delete project “",
+  "Mất luôn": "This also deletes",
+  "screen,": "screens,",
+  "lần chạy, cùng ảnh, report và các quyết định duyệt trong UI Match. Không lấy lại được.": "runs, with their pictures, reports and review decisions in UI Match. It cannot be undone.",
+  "Repo của app, file Figma và token Figma không bị xóa.": "The repository of the app, the Figma file and the Figma token are not deleted.",
+  "File Figma và token Figma không bị xóa.": "The Figma file and the Figma token are not deleted.",
+  "Giữ lại": "Keep it",
+  "Xóa project này và mọi report của nó khỏi UI Match.": "Removes this project and all its reports from UI Match."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -694,6 +703,9 @@
   "dp, 0 là không kiểm tra": "dp, 0 turns this off",
   "Ảnh quá nhỏ, hoặc viền ngoài không đủ rõ để đo bo góc": "The picture is too small, or the edge too faint, to measure the corners",
   "Bo ít hơn {}": "{} less round",
-  "Bo nhiều hơn {}": "{} rounder"
+  "Bo nhiều hơn {}": "{} rounder",
+  "Đã xóa project.": "Project deleted.",
+  "Chưa xác nhận xóa project.": "Deleting the project was not confirmed.",
+  "Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.": "A run of this project has not finished. Wait for it or stop it, then delete."
  }
 }

@@ -141,7 +141,7 @@ def progress_of(key: str):
 
 @router.get("/designs/{design_id}/image")
 def design_image(design_id: int, s: S, store: St):
-    return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png")
+    return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 # ---- Test cases ------------------------------------------------------------------------------------------------
@@ -266,4 +266,4 @@ async def capture(request: Request, project_id: int, s: S, store: St):
 
 @router.get("/captures/{capture_id}/image")
 def capture_image(capture_id: int, s: S, store: St):
-    return FileResponse(store.capture_file(find(s, Capture, capture_id).id), media_type="image/png")
+    return FileResponse(store.capture_file(find(s, Capture, capture_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})

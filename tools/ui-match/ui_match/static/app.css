@@ -85,6 +85,8 @@ button.primary:hover:not(:disabled), .button.primary:hover { background: #34363c
 button.large { padding: 10px 20px; font-size: 15px; }
 button.square { padding: 7px; }
 button.danger { color: var(--fail); border-color: var(--fail); }
+button.danger.solid { background: var(--fail); color: #fff; }
+button.danger.solid:hover:not(:disabled) { background: var(--fail); filter: brightness(.9); }
 button:disabled { color: var(--ink-3); background: var(--sunken); border-color: var(--line); cursor: not-allowed; }
 input:not([type]), input[type=text], input[type=password], input[type=number], input[type=url], select, textarea { font: 14px/20px var(--sans); padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 100%; }
 input[type=checkbox], input[type=radio] { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; flex: none; }
@@ -410,6 +412,10 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .working { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px rgb(23 24 27 / .28); }
 .working::backdrop { background: rgb(23 24 27 / .45); }
 .working h2 { margin: 0 0 14px; }
+.ask { white-space: normal; text-align: left; }
+.ask h2 { overflow-wrap: anywhere; }
+.ask p { margin: 0 0 10px; }
+.ask .row { justify-content: flex-end; margin-top: 18px; }
 .working ol { list-style: none; margin: 0 0 14px; padding: 0; }
 .working li { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--ink-3); }
 .working li [data-count] { margin-left: auto; }

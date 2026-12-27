@@ -169,7 +169,7 @@ def run_image(rs_id: int, what: str, s: S, store: St):
     path = store.run_file(rs.run_id, rs.id, what) if what in ("design", "device", "diff") else None
     if not path or not path.is_file():
         raise HTTPException(404, t("Không có ảnh."))
-    return FileResponse(path, media_type="image/png")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/runs/{run_id}/export")

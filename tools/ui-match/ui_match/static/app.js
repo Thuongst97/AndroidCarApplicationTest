@@ -384,6 +384,12 @@
     else button.closest(".finding").insertAdjacentHTML("beforeend", '<p class="notice bad" role="alert">Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.</p>');
   });
 
+  document.addEventListener("click", (e) => {
+    const open = e.target.closest("[data-open]");
+    if (open) document.getElementById(open.dataset.open).showModal();
+    else if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+  });
+
   function askReason(title) {
     const dialog = document.createElement("dialog");
     dialog.innerHTML = '<form method="dialog" class="stack" style="gap:14px;min-width:min(360px,80vw)"><h2></h2><label class="field">Lý do<input type="text" name="reason" required maxlength="300"></label><div class="row"><button class="primary" value="ok">Lưu</button><button value="cancel" formnovalidate>Đóng</button></div></form>';

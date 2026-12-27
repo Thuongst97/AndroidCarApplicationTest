@@ -6,12 +6,13 @@ from typing import Annotated
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Form, Request, Response
+from sqlalchemy import func
 from sqlmodel import select
 
 from ..i18n import LANGUAGES, script
 from ..models import Finding, Project, Run, RunScreen
 from ..sample import load_sample
-from ..services import approvals, figma, pipeline, progress, start, token, workflow
+from ..services import approvals, figma, pipeline, progress, runner, start, token, workflow
 from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS, limits
 from ..services.report import not_checked_count, run_screens, when
 from ..store import UserError, create_project, latest_design, screens_of
@@ -43,8 +44,13 @@ def run_row(s, run: Run) -> dict:
             "error": sum(r.status == "ERROR" for r in rows)}
 
 
+def contents(s, p: Project) -> dict:
+    """What goes away with a project."""
+    return {"screens": len(screens_of(s, p.id)), "runs": s.exec(select(func.count()).select_from(Run).where(Run.project_id == p.id)).one()}
+
+
 @router.get("/")
-def projects(request: Request, s: S, store: St):
+def projects(request: Request, s: S, store: St, deleted: int = 0):
     rows = []
     for p in s.exec(select(Project).order_by(Project.title)):
         last = s.exec(select(Run).where(Run.project_id == p.id).order_by(Run.id.desc())).first()
@@ -53,9 +59,9 @@ def projects(request: Request, s: S, store: St):
         except (UserError, OSError, ValueError):
             waiting = 0
         shown = [d for x in screens_of(s, p.id) if (d := latest_design(s, x.id))]
-        rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
+        rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, **contents(s, p), "waiting": waiting,
                      "last_run": run_row(s, last) if last else None})
-    return page(request, "projects.html", projects=rows)
+    return page(request, "projects.html", projects=rows, **({"flash": {"kind": "good", "text": "Đã xóa project."}} if deleted else {}))
 
 
 @router.get("/projects/new")
@@ -192,7 +198,7 @@ def settings(request: Request, project_id: int, s: S, saved: int = 0):
     for f in s.exec(select(Finding).join(RunScreen, RunScreen.id == Finding.run_screen_id)
                     .where(Finding.project_id == project.id, Finding.status == "false_positive")):
         rejected[CHECK_TEXT[f.check]] = rejected.get(CHECK_TEXT[f.check], 0) + 1
-    return page(request, "settings.html", project=project, page="settings", p=project,
+    return page(request, "settings.html", project=project, page="settings", p=project, holds=contents(s, project),
                 thresholds=[(k, *THRESHOLD_TEXT[k], limits(project.thresholds)[k]) for k in DEFAULT_THRESHOLDS],
                 rejected=sorted(rejected.items(), key=lambda x: -x[1]),
                 **({"flash": {"kind": "good", "text": "Đã lưu."}} if saved else {}))
@@ -223,6 +229,15 @@ async def save_settings(request: Request, project_id: int, s: S):
     workflow.save_approvals(s, project)
     s.commit()
     return go(f"/projects/{project.id}/settings?saved=1")
+
+
+@router.post("/projects/{project_id}/delete")
+def delete_project(project_id: int, s: S, store: St, confirm: Annotated[str, Form()] = ""):
+    project = find(s, Project, project_id)
+    if confirm != project.name:
+        raise UserError("Chưa xác nhận xóa project.")
+    runner.delete_project(store, s, project)
+    return go("/?deleted=1")
 
 
 @router.post("/projects/{project_id}/reload-repo")

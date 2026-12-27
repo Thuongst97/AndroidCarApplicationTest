@@ -74,3 +74,12 @@
     <label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label></div>{% endmacro %}
 {% macro overlay_figures(s) %}<figure class="only-overlay"><figcaption><b>Chồng lớp</b><span>{% if s.run %}Ảnh của run {{ s.run }}. {% endif %}Đường đỏ khoanh chỗ hai ảnh khác nhau</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt=""><img class="over" data-top src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"><svg class="over marks" viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ s.look.height / 100 }}"/>{% endfor %}</svg></div></div></figure>
     <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>{% if s.run %}Ảnh của run {{ s.run }}. {% endif %}Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>{% endmacro %}
+
+{# A button, and the question that it asks first. `p`: id, name, title, repo_dir; `holds`: screens, runs. #}
+{% macro delete_project(p, holds) %}<button type="button" class="danger" data-open="delete-{{ p.id }}">Xóa project</button>
+<dialog class="working ask" id="delete-{{ p.id }}" aria-labelledby="delete-title-{{ p.id }}"><form method="post" action="/projects/{{ p.id }}/delete">
+<h2 id="delete-title-{{ p.id }}">Xóa project “{{ p.title }}”?</h2>
+<p>Mất luôn <b class="num">{{ holds.screens }}</b> screen, <b class="num">{{ holds.runs }}</b> lần chạy, cùng ảnh, report và các quyết định duyệt trong UI Match. Không lấy lại được.</p>
+<p class="hint">{% if p.repo_dir %}Repo của app, file Figma và token Figma không bị xóa.{% else %}File Figma và token Figma không bị xóa.{% endif %}</p>
+<input type="hidden" name="confirm" value="{{ p.name }}">
+<div class="row"><button type="button" data-close autofocus>Giữ lại</button><button class="danger solid">Xóa project</button></div></form></dialog>{% endmacro %}

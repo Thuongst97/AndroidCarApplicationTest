@@ -6,6 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, make_repo, png, without
 
+from sqlmodel import select
+
 from ui_match.main import create_app
 from ui_match.models import Finding, Run
 from ui_match.services import figma
@@ -259,3 +261,31 @@ def test_match_page_has_numbers_and_the_last_result(web):
     assert page.count("data-row=") > 5 and 'data-filter="result" data-value="FAIL"' in page and 'data-filter="match" data-value="sure"' in page
     assert page.count('class="badge ') == page.count("data-row=")
     assert "Có thể app chưa gắn testTag" in page
+
+
+def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
+    keep, gone = web.project(name="keep"), web.project(name="gone")
+    for p in (keep, gone):
+        web.upload(p)
+        web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    kept_run, _ = web.compare(keep)
+    run, _ = web.compare(gone)
+    assert f'action="/projects/{gone}/delete"' in web.get("/").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
+    files = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
+
+    assert web.post(f"/projects/{gone}/delete").status_code == 400  # not confirmed
+    with web.store.session() as s:
+        s.add(waiting := Run(project_id=gone))
+        s.commit()
+        assert web.post(f"/projects/{gone}/delete", data={"confirm": "gone"}).status_code == 400  # a run is waiting
+        s.delete(waiting)
+        s.commit()
+
+    assert web.post(f"/projects/{gone}/delete", data={"confirm": "gone"}).status_code == 200
+    assert web.get(f"/projects/{gone}/pipeline").status_code == 404 and web.get(f"/runs/{run}").status_code == 404
+    left = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
+    assert len(left) == len(files) / 2 and not (web.store.dir / "runs" / str(run)).exists()
+    assert web.get(f"/runs/{kept_run}/export?format=json").status_code == 200
+    with web.store.session() as s:
+        assert {f.project_id for f in s.exec(select(Finding))} <= {keep}
+    assert web.project(name="gone")  # the name is free again
