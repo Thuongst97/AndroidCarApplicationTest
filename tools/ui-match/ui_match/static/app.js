@@ -30,7 +30,6 @@
     const view = { width: 0, x: 0.5, y: 0.5 }; // width of the whole picture on the page in px, 0 = fit
     const stages = $$(".stage", viewer);
     const picture = $("img", viewer);
-    const listed = viewer.matches(".case-picture") && viewer.closest(".strip"); // stays in view over a list
     const measure = (zoomed) => {
       viewer.classList.toggle("zoomed", zoomed);
       for (const stage of stages) stage.style.width = "";
@@ -38,7 +37,7 @@
       const full = seen[0]?.clientWidth || 0;
       const ratio = picture.naturalWidth / picture.naturalHeight;
       const rows = new Set(seen.map((el) => Math.round(el.parentElement.getBoundingClientRect().top))).size || 1;
-      const room = (document.fullscreenElement === viewer ? innerHeight - 90 : innerHeight * (listed ? 0.42 : rows > 1 ? 0.96 : 0.84)) / rows - 34;
+      const room = (document.fullscreenElement === viewer ? innerHeight - 90 : innerHeight * (rows > 1 ? 0.96 : 0.84)) / rows - 34;
       const w = Math.min(full, room * ratio);
       return { full, room, w, h: w / ratio, ratio };
     };
@@ -223,27 +222,64 @@
     };
     form.addEventListener("input", update);
     update();
+    // What was typed is not lost by a click on another test case.
+    const written = () => $$("[name^=note_]", form).some((el) => el.value !== el.defaultValue);
+    let sending = false;
+    form.addEventListener("submit", () => { sending = true; });
+    addEventListener("beforeunload", (e) => { if (!sending && written()) e.preventDefault(); });
+
     const picture = $("[data-look]");
-    for (const row of $$("[data-spot]", form)) {
-      const spot = document.getElementById(row.dataset.spot);
-      const pick = () => {
-        const again = row.classList.contains("on");
-        for (const el of $$("tr.on", form)) el.classList.remove("on");
-        for (const el of $$(".spot.picked")) el.classList.remove("picked");
-        if (!spot) return;
-        const num = (p) => parseFloat(spot.style[p]);
-        lookers.get(picture).show(again ? null : { x: num("left"), y: num("top"), w: num("width"), h: num("height") });
-        row.classList.toggle("on", !again);
-        spot.classList.toggle("picked", !again);
-        // The picture of a wide display does not stay in view over the list.
-        const top = picture.getBoundingClientRect().top;
-        if (!again && top < 0) picture.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      };
-      row.addEventListener("click", pick);
-      row.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pick(); } });
-      row.addEventListener("mouseenter", () => spot?.classList.add("on"));
-      row.addEventListener("mouseleave", () => spot?.classList.remove("on"));
+    const all = [...$$("[data-spot]", form), ...$$("[data-box]", picture)];
+    const same = (n) => all.filter((el) => (el.dataset.spot || el.dataset.box) === n);
+    const unpick = () => {
+      delete picture.dataset.focus;
+      for (const el of all) el.classList.remove("focus");
+    };
+    const pick = (n) => {
+      const again = picture.dataset.focus === n;
+      unpick();
+      const box = same(n).find((el) => el.dataset.box);
+      if (again || !box) { lookers.get(picture).show(null); return; }
+      const num = (p) => parseFloat(box.style[p]);
+      picture.dataset.focus = n;
+      for (const el of same(n)) el.classList.add("focus");
+      lookers.get(picture).show({ x: num("left"), y: num("top"), w: num("width"), h: num("height") });
+    };
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    for (const el of all) {
+      const n = el.dataset.spot || el.dataset.box;
+      el.addEventListener("click", () => {
+        pick(n);
+        if (el.dataset.spot && picture.dataset.focus && picture.getBoundingClientRect().top < 0) picture.scrollIntoView({ block: "start", behavior });
+      });
+      el.addEventListener("mouseenter", () => { for (const x of same(n)) x.classList.add("on"); });
+      el.addEventListener("mouseleave", () => { for (const x of same(n)) x.classList.remove("on"); });
+      if (el.dataset.spot) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.click(); } });
     }
+    for (const b of $$("[data-zoom=fit], [data-zone]", picture)) b.addEventListener("click", unpick);
+    $("[data-numbers]", picture)?.addEventListener("click", (e) => {
+      const on = !picture.classList.toggle("no-numbers");
+      e.currentTarget.setAttribute("aria-pressed", on);
+    });
+  }
+
+  // The list of test cases: hide it for a long display, find a name in it.
+  const caseArea = $("[data-case]");
+  if (caseArea) {
+    const showList = (on) => {
+      caseArea.classList.toggle("alone", !on);
+      $("[data-list-show]", caseArea).hidden = on;
+      try { localStorage.setItem("ui-match.case-list", on ? "" : "hidden"); } catch { /* storage is blocked */ }
+      lookers.get($("[data-look]", caseArea)).apply();
+    };
+    $("[data-list]", caseArea).addEventListener("click", () => showList(false));
+    $("[data-list-show]", caseArea).addEventListener("click", () => showList(true));
+    try { if (localStorage.getItem("ui-match.case-list")) showList(false); } catch { /* storage is blocked */ }
+    $("[data-find]", caseArea)?.addEventListener("input", (e) => {
+      for (const row of $$("[data-name]", caseArea)) row.hidden = !row.dataset.name.includes(e.target.value.trim().toLowerCase());
+    });
+    const names = $(".case-names", caseArea), now = $("tr.on", names);
+    if (now) names.scrollTop = now.offsetTop - names.clientHeight / 2;
   }
 
   for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());

@@ -258,6 +258,8 @@ def test_review_in_the_web_app(new):
     html = {"accept": "text/html"}
     text = web.get(f"/projects/{p}/cases").text
     assert "Agent tự đoán" in text and text.index("Tap + at 30") < text.index("24.0 becomes 24.5"), "guesses come first"
+    assert text.index('class="case-names"') < text.index('class="viewer case-picture"') < text.index('data-key="case-behaviour"') < text.index('data-key="case-appearance"')
+    assert "Chưa chạy" in text and set(re.findall('data-box="(.*?)"', text)) == set(re.findall('data-spot="(.*?)"', text)) != set()
     seen = re.search('name="seen" value="(.*?)"', text)[1]
     r = web.post(f"/projects/{p}/cases/{SCREEN}", data={"seen": seen, "by": "An", "note_temp_up": "No <b>", "note_": ""}, headers=html)
     assert "Đã gửi góp ý" in r.text and "No &lt;b&gt;" in r.text

@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
-from ..services import cases, progress, start, token, workflow
+from ..services import cases, pipeline, progress, start, token, workflow
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
 from ..services.normalize import background_of, frame_dp, px_to_dp
@@ -165,13 +165,14 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
             w, h = frame_dp(spec, project.density_dpi or 160)
             case["width"] = w
             case["size"] = f"{w:g} × {h:g} dp"
-            case["rows"] = [{**e, "box": views.box(e["bounds"], w, h)} for e in cases.expected(spec)]
+            case["rows"] = [{**e, "n": n, "box": views.box(e["bounds"], w, h), "css": views.css(e["color"])} for n, e in enumerate(cases.expected(spec), 1)]
         case["shape"] = views.shape(w, h)
         if marks[current]:  # a screen that the app already has is not reviewed here
             case["behaviour"] = behaviour = cases.behaviour(config, current)
             case["review"] = cases.review_of(project, current, behaviour)
             case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
     left = sum(m == "wait" for m in marks.values())
+    results = {n: (last := pipeline.latest_result(s, x)) and last[1].status for n, (x, _) in found.items()}
     flash = {}
     result, _, name = (sent or "").partition(":")
     if name in found and result in ("ok", "notes"):
@@ -179,7 +180,7 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         if result == "ok" and not left:
             text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, **flash)
+    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, **flash)
 
 
 @router.post("/projects/{project_id}/cases/{screen}")

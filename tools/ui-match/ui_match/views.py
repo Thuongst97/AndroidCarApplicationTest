@@ -42,6 +42,14 @@ def good(g: dict, width: float, height: float) -> dict:
     return {**v, "area": around(v["design_box"], v["device_box"], width, height)}
 
 
+def css(color: str | None) -> str | None:
+    """`#AARRGGBB`, as Android writes it, is another color in a browser."""
+    if not color:
+        return None
+    rgb, alpha = parse_color(color)
+    return "rgb(%d %d %d / %g)" % (*rgb, alpha)
+
+
 def around(a: dict | None, b: dict | None, width: float, height: float) -> dict | None:
     """The part of the images that shows one finding: the element on both sides and what is around it.
     Never narrower than 4:3 or wider than 3:1, so that every part is easy to look at."""

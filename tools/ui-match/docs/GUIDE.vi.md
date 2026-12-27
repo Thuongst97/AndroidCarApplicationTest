@@ -18,7 +18,7 @@ Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với �
 
 1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
 2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
-3. Trang **Test case** mở ra: ảnh mẫu nằm cạnh test case. Màn hình rất dài (từ 4:1) thì ảnh nằm phía trên.
+3. Trang **Test case** mở ra: danh sách test case bên trái, ảnh mẫu của test case đang chọn bên phải, chi tiết trong bảng bên dưới. Số trên ảnh trùng với số trong bảng.
 
 ![Trang Test case](images/cases.vi.png)
 

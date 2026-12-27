@@ -354,7 +354,21 @@
   "Giữ lại": "Keep it",
   "Xóa project này và mọi report của nó khỏi UI Match.": "Removes this project and all its reports from UI Match.",
   "Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong database của UI Match.": "In Figma: Settings, Security, Personal access tokens. It only needs file_content:read. The token is kept in the database of UI Match.",
-  "Về 100%": "Show at 100%"
+  "Về 100%": "Show at 100%",
+  "Danh sách test case": "List of test cases",
+  "Danh sách": "All screens",
+  "Ẩn danh sách": "Hide the list",
+  "Hiện danh sách": "Show the list",
+  "Tìm màn hình": "Find a screen",
+  "Lần chạy cuối": "Last run",
+  "Đánh số": "Numbers",
+  "Thao tác": "Action",
+  "Kết quả mong đợi": "Expected result",
+  "Nguồn": "Source",
+  "Góp ý": "Comment",
+  "Cỡ chữ": "Font size",
+  "Độ đậm": "Weight",
+  "Màu chữ": "Text color"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

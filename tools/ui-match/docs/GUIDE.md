@@ -19,7 +19,7 @@ every element.
 
 1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
 2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
-3. The **Test case** page opens: the reference picture next to the test cases. A very wide screen (4:1 or more) is above them.
+3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
 ![Test case page](images/cases.png)
 
