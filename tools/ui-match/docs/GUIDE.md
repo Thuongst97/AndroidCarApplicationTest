@@ -9,6 +9,51 @@ There are two ways to work. Choose by who writes the UI code.
 
 Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.vi.md](GUIDE.vi.md).
 
+## Test cases from Figma first
+
+There is no need for a UI yet. Each screen in Figma becomes a test case with its reference picture and the expected values of
+every element.
+
+1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
+2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
+3. The **Test case** page opens: the reference picture on the left, the test cases on the right.
+
+![Test case page](images/cases.png)
+
+Each screen has two kinds of cases:
+
+| Kind | Written by | Example |
+|---|---|---|
+| Appearance | UI Match, measured from Figma | The + button is at 400, 200 and 96 dp wide |
+| Behaviour | The agent, see [part 2](#2-build-a-screen-with-an-agent-full-workflow) | Tap + and the temperature rises by 0.5 degrees |
+
+Cases the agent guessed are marked **Guessed by the agent** and come first. Leave a note where a case is wrong, leave the rest empty, and
+press **Approve this screen** at the end. The page moves on to the next screen.
+
+Without a repository, create the project under **Without a repository** and sync the frames on the **Designs** page. You see the reference
+pictures and the appearance cases.
+
+In a terminal, run this inside the repository:
+
+```
+ui-match cases "https://www.figma.com/design/..." --all
+```
+
+With several apps in the repository, add `--module app`. These files are created:
+
+| File | What it is |
+|---|---|
+| `ui-match/specs/<id>.png` | Reference picture from Figma |
+| `ui-match/cases/<id>.md` | Test case: picture, steps, expected values |
+| `ui-match/behaviour/<id>.yaml` | Behaviour cases, written by the agent |
+| `...FigmaTest.kt` | Compose test that runs on the device |
+| `...Screen.kt` | Empty screen so that the test compiles, only when the app has none |
+| `ui-match/screens.yaml` | Which frame belongs to which composable |
+
+Run it right away and the test gives FAIL, because the screen is empty. Once the UI is built, the same test gives PASS.
+Frames named `Climate / Default` and `Climate / Off` are taken as two states of one screen.
+A screen the app already has needs no review here, only the confirmation on **Match elements** as in part 1.
+
 ## 1. Check and verify with the web app
 
 Start it on the PC that has the device, and open http://127.0.0.1:8000. **EN** at the bottom of the menu shows the pages in English.
@@ -33,8 +78,8 @@ Only for a first impression: it finds areas that differ, without names or measur
 The repository needs `ui-match/screens.yaml`, which says which Figma frame belongs to which composable
 ([format](../ui_match/skill/references/screens-yaml.md)).
 
-1. **Create project**, then **Open a repository with Compose tests** and enter the folder of the repository.
-2. **Designs**: paste the Figma token and the link of the file, check them, and sync the frames. This also generates the tags and the capture tests.
+1. **Create project**, then enter the folder of the repository.
+2. **Designs**: paste the Figma token and the link of the file, check them, choose the frames and press **Create test cases**. This also generates the tags and the capture tests.
 3. **Match elements**: check that each Figma layer is paired with the right element, enter your name and confirm. You do this once for each screen, and again only when elements are added or removed.
 
    ![Match elements](images/mapping.png)
@@ -64,7 +109,7 @@ A PASS is not the end. A screen becomes **VERIFIED** in two steps:
 
 1. **Final check by the tool.** **Run comparison**, tick **Verify** and run. In a terminal: `ui-match verify`. It builds clean, runs
    the screens again, checks that nobody edited the generated tests, the thresholds or the masks, and runs the
-   existing tests of the app. This takes longer than a normal run.
+   existing tests of the app, and checks that every approved behaviour case has a test that passes. This takes longer than a normal run.
 2. **Approval by a person.** Open the report of that run, open the screen, compare both images, enter your name and press **Verify this screen**.
 
    ![The Verify button](images/verify.png)
@@ -88,7 +133,7 @@ Say what the buttons do. Figma does not show that.
 
 You have two things to do:
 
-1. **Confirm once.** The agent stops before it writes UI code and sends the list of tests. Run `ui-match serve`, confirm the pairs on **Match elements**, and tell the agent to go on.
+1. **Approve the test cases once.** The agent writes the behaviour cases and stops before any UI code. Run `ui-match serve`, approve them on the **Test case** page, and tell the agent to go on. If you left notes, it changes the cases and asks again.
 2. **Approve at the end.** The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
 
 To check an existing screen without code changes:
@@ -102,6 +147,7 @@ To check an existing screen without code changes:
 | Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
 | ERROR: wrong size | The device must have the size of the frame in dp |
 | ERROR: the APK is older than the code | Tick *Rebuild the APK first*, or add `--build` |
+| Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |
 | Verify fails because of changed files | Restore the files from Git. If the change is right, confirm it on **Pipeline** or **Match elements** |
 | Verify fails because an existing test fails | Fix the app or the test, then run Verify again |
 | The clock or a map always differs | Draw a mask over it on **Match elements** |

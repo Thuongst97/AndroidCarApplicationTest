@@ -11,7 +11,7 @@ from sqlmodel import select
 from ..i18n import LANGUAGES, script
 from ..models import Finding, Project, Run, RunScreen
 from ..sample import load_sample
-from ..services import approvals, pipeline, workflow
+from ..services import approvals, figma, pipeline, start, token, workflow
 from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
 from ..services.report import not_checked_count, run_screens, when
 from ..store import UserError, create_project, screens_of
@@ -49,7 +49,7 @@ def projects(request: Request, s: S, store: St):
     for p in s.exec(select(Project).order_by(Project.title)):
         last = s.exec(select(Run).where(Run.project_id == p.id).order_by(Run.id.desc())).first()
         try:
-            waiting = sum(r["next_step"] in ("confirm_mapping", "review") for r in statuses(store, s, p))
+            waiting = sum(r["next_step"] in pipeline.FOR_A_PERSON for r in statuses(store, s, p))
         except (UserError, OSError, ValueError):
             waiting = 0
         rows.append({**project_info(p), "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
@@ -59,20 +59,38 @@ def projects(request: Request, s: S, store: St):
 
 @router.get("/projects/new")
 def new_project(request: Request):
-    return page(request, "project_new.html")
+    return page(request, "project_new.html", has_token=bool(token.get()))
 
 
 @router.post("/projects")
 def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
-                 repo_dir: Annotated[str, Form()] = ""):
+                 repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = ""):
+    then = "pipeline"
     if repo_dir.strip():
-        project = workflow.open_repo(store, s, Path(repo_dir.strip()).expanduser())
+        folder = Path(repo_dir.strip()).expanduser()
+        if (folder / "ui-match" / "screens.yaml").is_file() and not link.strip():
+            project = workflow.open_repo(store, s, folder)
+        else:  # a new app: everything starts from the design
+            if not folder.is_dir():
+                raise UserError(f"Không có thư mục {folder}.")
+            if not link.strip():
+                raise UserError("Repo này chưa dùng UI Match. Dán link Figma để tạo test case.")
+            value = new_token.strip()
+            if not value and not token.get():
+                raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
+            key, node = figma.parse_link(link)
+            client = request.app.state.figma(value or None)
+            frames, _ = start.choose(client.frames(key), node, [], False)
+            if value:
+                token.save(value)  # only a token that works
+            project = start.from_frames(store, s, folder, client, key, frames)["project"]
+            then = "cases"
         if title.strip():
             project.title = title.strip()[:100]
     else:
         project = create_project(s, name.strip(), title.strip()[:100])
     s.commit()
-    return project_info(project) if wants_json(request) else go(f"/projects/{project.id}/{'pipeline' if project.repo_dir else 'designs'}")
+    return project_info(project) if wants_json(request) else go(f"/projects/{project.id}/{then if project.repo_dir else 'designs'}")
 
 
 @router.post("/sample")
@@ -84,7 +102,7 @@ def sample(request: Request, s: S, store: St):
     return go(f"/projects/{project.id}/reports")
 
 
-NEXT_TEXT = {"implement": "Skill implement phần còn thiếu", "run": "Chạy test", "done": "Xong"}
+NEXT_TEXT = {"edit_cases": "Agent sửa test case theo góp ý", "implement": "Skill implement phần còn thiếu", "run": "Chạy test", "done": "Xong"}
 
 
 @router.get("/projects/{project_id}/pipeline")
@@ -105,13 +123,15 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
             rows.append({"screen_id": screen.name, "state": "VERIFIED" if screen.verified else "Ngoài luồng", "step": 6 if run else 1, "run": run, "outside": True,
                          "next_text": "Xong" if screen.verified else "So thủ công, không nằm trong screens.yaml" if config else "So thủ công"})
             continue
-        step = {"confirm_mapping": 3, "implement": 4, "run": 5, "review": 7, "done": 7}[state["next_step"]]
+        step = {"edit_cases": 2, "review_cases": 3, "confirm_mapping": 3, "implement": 4, "run": 5, "review": 7, "done": 7}[state["next_step"]]
         if state.get("problem"):
             step = 1
-        waiting = state["next_step"] if state["next_step"] in ("confirm_mapping", "review") else None
+        waiting = state["next_step"] if state["next_step"] in pipeline.FOR_A_PERSON else None
         action = None
         if state.get("problem"):
             waiting, action = "confirm_mapping", {"label": "Đọc Figma", "href": f"/projects/{project.id}/designs"}
+        elif waiting == "review_cases":
+            action = {"label": "Duyệt test case", "href": f"/projects/{project.id}/cases?screen={screen.name}"}
         elif waiting == "confirm_mapping":
             action = {"label": "Xác nhận mapping", "href": f"/projects/{project.id}/mapping?screen={screen.name}"}
         elif waiting == "review" and run:

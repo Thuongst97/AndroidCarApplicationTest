@@ -19,7 +19,7 @@
   {% if project %}
   <p class="where">{{ project.title }}</p>
   <nav aria-label="Các trang của project">
-    {% for key, label in [("pipeline", "Pipeline"), ("designs", "Thiết kế"), ("capture", "Chụp UI"), ("mapping", "Ghép thành phần"), ("run", "Chạy so sánh"), ("reports", "Báo cáo"), ("settings", "Cài đặt")] %}
+    {% for key, label in [("pipeline", "Pipeline"), ("designs", "Thiết kế"), ("cases", "Test case"), ("capture", "Chụp UI"), ("mapping", "Ghép thành phần"), ("run", "Chạy so sánh"), ("reports", "Báo cáo"), ("settings", "Cài đặt")] %}
     <a href="/projects/{{ project.id }}/{{ key }}" {% if page == key %}aria-current="page"{% endif %}>{{ label }}
       {% if key == "pipeline" and waiting %}<span class="count" aria-label="{{ waiting }} screen chờ người xử lý">{{ waiting }}</span>{% endif %}</a>
     {% endfor %}

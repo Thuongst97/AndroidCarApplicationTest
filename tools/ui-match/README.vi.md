@@ -65,6 +65,9 @@ Màn hình cần nhiều hơn một tham số thì dùng `render` (một hàm `@
 Mẫu thật: [`ui-match/screens.yaml`](../../ui-match/screens.yaml) và
 [`Fixtures.kt`](../../manual/src/uiMatch/java/com/aurelia/manual/uimatch/Fixtures.kt).
 
+Có link Figma thì `ui-match cases "<link>"` tự tạo file này, test case kèm ảnh mẫu và màn hình trống:
+[hướng dẫn](docs/GUIDE.vi.md#tạo-test-case-từ-figma-trước).
+
 | Bước | Lệnh hoặc nơi làm | Ai làm |
 |---|---|---|
 | 1. Đọc Figma | `ui-match sync` | skill |

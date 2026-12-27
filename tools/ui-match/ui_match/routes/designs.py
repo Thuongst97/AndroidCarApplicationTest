@@ -1,19 +1,20 @@
 """Designs and quick captures, and the images of both."""
 from __future__ import annotations
 
-import re
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
-from ..services import token, workflow
+from ..services import cases, start, token, workflow
 from ..services.figma import FigmaError, parse_link
 from ..services.normalize import frame_dp, px_to_dp
 from ..services.report import when
 from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
-from .common import S, St, devices, find, go, page, project_info, wants_json
+from .. import views
+from .common import S, St, devices, find, go, page, project_info, statuses, wants_json
 
 router = APIRouter()
 
@@ -92,9 +93,10 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         config = workflow.config_of(project)
         capture = next((c for x in screens_of(s, project.id) if (c := latest_capture(s, x.id))), None)
         scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
+        suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames)) else set()
         for f in frames:
-            f["screen_id"] = known.get(f["node_id"]) or re.sub(r"[^a-z0-9]+", "_", f["name"].lower()).strip("_")[:80] or "screen"
-            f["checked"] = f["node_id"] in known if known else f["node_id"] == node
+            f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
+            f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested
             f["warning"] = size_warning(project, f["w"] / scale, f["h"] / scale, capture)
         context |= {"frames": frames, "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
                     "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
@@ -115,16 +117,68 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
         if name in chosen:
             raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
         chosen[name] = str(node)
-    done = await run_in_threadpool(workflow.sync, store, s, project, request.app.state.figma(), chosen, str(form.get("file_key") or "") or None)
-    if project.repo_dir:
-        workflow.gen(s, project)
+    key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
+    if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
+        frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name)} for name, n in chosen.items()]
+        await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
+        done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
+    else:
+        done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
     s.commit()
-    return {"designs": [d.id for d in done]} if wants_json(request) else go(f"/projects/{project.id}/designs")
+    return {"designs": [d.id for d in done]} if wants_json(request) else go(f"/projects/{project.id}/cases")
 
 
 @router.get("/designs/{design_id}/image")
 def design_image(design_id: int, s: S, store: St):
     return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png")
+
+
+# ---- Test cases ------------------------------------------------------------------------------------------------
+
+@router.get("/projects/{project_id}/cases")
+def cases_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None, sent: str | None = None):
+    """What each screen must look like and do. Needs only the design, not the app."""
+    project = find(s, Project, project_id)
+    found = {x.name: (x, d) for x in screens_of(s, project.id) if (d := latest_design(s, x.id))}
+    config = workflow.config_of(project)
+    steps = {r["screen_id"]: r for r in statuses(store, s, project)}
+    marks = {n: "wait" if steps.get(n, {}).get("next_step") == "review_cases" else "notes" if steps.get(n, {}).get("next_step") == "edit_cases"
+             else "done" if n in steps and f"cases:{n}" in project.approved else "" for n in found}
+    current = screen if screen in found else next((n for n in found if marks[n] == "wait"), next(iter(found), None))
+    case = None
+    if current:
+        row, design = found[current]
+        case = {"image_url": f"/designs/{design.id}/image", "version": design.version, "rows": [], "behaviour": [], "review": None}
+        if spec := workflow.screen_design(store, project, design):
+            w, h = frame_dp(spec, project.density_dpi or 160)
+            case["size"] = f"{w:g} × {h:g} dp"
+            case["rows"] = [{**e, "box": views.box(e["bounds"], w, h)} for e in cases.expected(spec)]
+        if marks[current]:  # a screen that the app already has is not reviewed here
+            case["behaviour"] = behaviour = cases.behaviour(config, current)
+            case["review"] = cases.review_of(project, current, behaviour)
+            case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
+    left = sum(m == "wait" for m in marks.values())
+    flash = {}
+    result, _, name = (sent or "").partition(":")
+    if name in found and result in ("ok", "notes"):
+        text = f"Đã duyệt {name}." if result == "ok" else f"Đã gửi góp ý cho {name}. Nhắn agent sửa test case."
+        if result == "ok" and not left:
+            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+        flash = {"flash": {"kind": "good", "text": text}}
+    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, **flash)
+
+
+@router.post("/projects/{project_id}/cases/{screen}")
+async def review_cases(request: Request, project_id: int, screen: str, s: S, store: St):
+    project = find(s, Project, project_id)
+    form = await request.form()
+    notes = {k.removeprefix("note_"): str(v) for k, v in form.items() if k.startswith("note_")}
+    ok = workflow.review_cases(store, s, project, screen_named(s, project.id, screen), str(form.get("by") or ""), notes, str(form.get("seen") or ""))
+    s.commit()
+    if wants_json(request):
+        return {"approved": ok}
+    # Straight on to the next screen that waits.
+    return go(f"/projects/{project.id}/cases?sent={'ok' if ok else 'notes'}:{screen}")
 
 
 # ---- Capture ---------------------------------------------------------------------------------------------------

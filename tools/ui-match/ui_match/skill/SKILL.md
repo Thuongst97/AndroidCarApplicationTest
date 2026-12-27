@@ -23,34 +23,59 @@ Match is not installed.
 Figma token with `ui-match token` in their own terminal. Never ask for the token in chat, print it or
 write it to a file. `repo: false` is normal before step 2.
 
-## 2. Declare the screens
+## 2. Test cases from Figma
 
-`ui-match/screens.yaml` says which Figma frame belongs to which composable. Create or extend it from the
-Figma link: [references/screens-yaml.md](references/screens-yaml.md). Take the module, package and theme
-from the project. One frame is one state of a screen (default, off, error). A link without `node-id`:
-`ui-match frames "<link>" --json` lists the frames.
+`ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
+without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. For each frame it
 
-Then `ui-match sync --json` and `ui-match gen --json`. Figma calls are limited on some plans, so sync once
-and work from `ui-match/specs/<id>.json` and the PNG next to it.
+- declares the screen in `ui-match/screens.yaml`, which it creates when there is none;
+- saves the reference picture and the spec, and writes the test case `ui-match/cases/<id>.md`;
+- generates the tags and the capture test, and adds an empty composable when the app has none.
 
-## 3. Write the behaviour tests
+Then:
 
-The generated tests only check how a screen looks. For what it does (taps, toggles, disabled and error
-states), write tests before the code: [references/behaviour-tests.md](references/behaviour-tests.md).
-Skip this step when the user only wants an existing screen checked.
+1. Do everything in `todo`.
+2. Check each new `composable` in `screens.yaml`. When the app already has the screen under another name, put that
+   name there, delete the empty composable it added and run `ui-match gen --json`.
+3. Fill in `theme`, and `fixture` or `render` for a composable with parameters:
+   [references/screens-yaml.md](references/screens-yaml.md). Frames named `Climate / Default` and `Climate / Off` become two states of
+   one screen, so they need different fixtures. Run `ui-match gen --json` again.
 
-A new screen needs a composable with its final signature and an empty body, so that the tests compile.
+When the user only wants test cases, stop here: give the list with the path of each case and picture, and say
+that the **Test case** page of `ui-match serve` shows them too.
+
+
+One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
+and work from `ui-match/specs/<id>.json` and the PNG next to it. `ui-match sync` reads it again after the designer
+changed something; run `ui-match gen` after it.
+
+## 3. Write the behaviour cases
+
+The tool wrote the cases for how a screen looks. You write the cases for what it does (taps, toggles, disabled and
+error states) in `ui-match/behaviour/<id>.yaml`: [references/behaviour-tests.md](references/behaviour-tests.md). Mark
+every case you guessed as `assumed`. Write no test code yet: the person may change the cases.
+
+Skip this step for a screen the app already has, when the user only wants it checked.
 
 ## 4. Stop once for the person
 
-`ui-match status --json`. When a screen says `confirm_mapping`, send one message with:
+`ui-match status --json`. When a screen says `review_cases` (a new screen) or `confirm_mapping` (a screen the app
+already has), send one message with:
 
-- the request to run `ui-match serve`, open http://127.0.0.1:8000, open the project, then the **Match elements** page (**EN** at the
-  bottom of the menu switches the language), check the pairs and confirm;
-- the list of behaviour tests, one line each, and what you assumed because Figma does not show it.
+- the request to run `ui-match serve`, open http://127.0.0.1:8000 and open the project (**EN** at the bottom of the menu
+  switches the language). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
+  case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
+- how many behaviour cases there are and which ones you assumed, one line each.
 
-Wait for the answer. Never confirm the mapping yourself. When no screen says `confirm_mapping`, do not
+Wait for the answer. Never approve the cases or confirm the mapping yourself. When no screen says one of these, do not
 stop: go on.
+
+`edit_cases` means the person left notes: read `cases.notes` in the status (the key is the case, an empty key is about the
+whole screen), change the cases, and ask for a new review.
+
+After the review, write one test for each approved case and put its name in `test`:
+[references/behaviour-tests.md](references/behaviour-tests.md). Give the empty composable its final signature and keep
+its body empty, so that the tests compile and fail.
 
 ## 5. Implement
 
@@ -65,6 +90,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 
 | next_step | Do |
 |---|---|
+| `edit_cases` | The notes of the person, step 4. |
 | `implement` | The table above. |
 | `run` | Step 6. |
 | `review` | Give the person `report_url`. Continue with other screens. |
@@ -95,7 +121,7 @@ when another screen gets worse. Then keep the report and list what is left.
 
 When every screen in scope passes: `ui-match verify --json --out ui-match-report`. It builds clean, runs
 everything again, checks that nothing generated or confirmed was changed, and runs the tests of the
-repository. Do not commit `ui-match-report`.
+repository. Every approved case needs a `test` that passes. Do not commit `ui-match-report`.
 
 End with one message: the result of each screen with its score, the behaviour tests that pass, what is
 left, your assumptions, and the path of `ui-match-report/report.html`. The person looks at the report and
@@ -103,9 +129,10 @@ presses **Verify** in the web app. Only a person sets VERIFIED.
 
 ## Never
 
-- Edit the generated test file, tag file, `ui-match/specs/`, `ui-match.lock.json` or `approvals.json`.
+- Edit the generated test file, tag file, `ui-match/cases/`, `ui-match/specs/`, `ui-match.lock.json` or `approvals.json`.
 - Loosen a threshold, add a mask, or mark something as ignored.
 - Set a finding to Accepted or False positive.
+- Change an approved behaviour case to fit the code. If it is wrong, change it, say so and ask for a new review.
 - Weaken, delete or disable a test to get a pass.
 - Open or change the UI Match database, or call its web endpoints, to do any of the above.
 

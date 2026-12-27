@@ -9,10 +9,11 @@ from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
 from ..store import Store, latest_capture, latest_design, read_json, screens_of, spec_hash
-from . import approvals, codegen
+from . import approvals, cases, codegen
 from .repo import RepoConfig, ScreenSpec
 
 SETTLED = ("accepted", "false_positive")
+FOR_A_PERSON = ("review_cases", "confirm_mapping", "review")  # next steps that wait for a person
 
 
 # ---- What the source code says -----------------------------------------------------------------------------
@@ -29,10 +30,16 @@ def code_hash(config: RepoConfig) -> str:
     return h.hexdigest()
 
 
-def has_composable(files: dict[Path, str], screen: ScreenSpec) -> bool:
+def declares(files: dict[Path, str], screen: ScreenSpec) -> bool:
     declaration = re.compile(rf"^\s*(?:(?:internal|public)\s+)?fun\s+{re.escape(screen.name)}\s*\(", re.M)
     package = re.compile(rf"^package\s+{re.escape(screen.package)}\s*$", re.M)
     return any(package.search(t) and declaration.search(t) for t in files.values())
+
+
+def has_composable(files: dict[Path, str], screen: ScreenSpec) -> bool:
+    """An empty body is there only so that the tests compile: the screen is still new."""
+    empty = re.compile(rf"\bfun\s+{re.escape(screen.name)}\s*\([^{{]*\)\s*\{{\s*\}}")
+    return declares({p: empty.sub(" ", _COMMENT.sub(" ", t)) for p, t in files.items()}, screen)
 
 
 _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
@@ -87,8 +94,14 @@ def classify(composable: bool, missing: list[str], verified_hash: str | None, de
     return "IMPLEMENTED"
 
 
-def next_step(state: str, needs_confirmation: bool, last_result: str | None) -> str:
-    """`last_result`: of a run with the current design and the current code, else None."""
+def next_step(state: str, needs_confirmation: bool, last_result: str | None, review: str = "none") -> str:
+    """`last_result`: of a run with the current design and the current code, else None.
+    `review`: of the behaviour cases. A new screen has nothing to match yet, so its test cases are
+    all a person has to look at: one stop instead of two."""
+    if review == "notes":
+        return "edit_cases"
+    if review == "waiting" or needs_confirmation and state == "NEW":
+        return "review_cases"
     if needs_confirmation:
         return "confirm_mapping"
     if state in ("NEW", "PARTIAL"):
@@ -118,7 +131,7 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
     composable = has_composable(files, declared)
     if spec is None or entry is None:
         return {"screen_id": screen.name, "state": "IMPLEMENTED" if composable else "NEW", "missing_tags": [],
-                "needs_confirmation": True, "next_step": "confirm_mapping", "problem": "Chưa có spec: chạy ui-match sync rồi ui-match gen."}
+                "needs_confirmation": True, "next_step": "confirm_mapping" if composable else "review_cases", "problem": "Chưa có spec: chạy ui-match sync rồi ui-match gen."}
     current = spec_hash(spec)
     removed = codegen.removed_nodes(lock, screen.name, spec)
     elements = {n: e for n, e in entry["elements"].items() if n not in removed}
@@ -143,8 +156,13 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
         if rs.code_hash == code and design and design.spec_hash == current:
             result = rs.status
     state = classify(composable, missing, screen.verified.get("spec_hash"), current, result)
-    return {"screen_id": screen.name, "state": state, "missing_tags": missing, "needs_confirmation": needs,
-            "next_step": next_step(state, needs, result)}
+    behaviour = cases.behaviour(config, screen.name)
+    review = cases.review_of(project, screen.name, behaviour)
+    row = {"screen_id": screen.name, "state": state, "missing_tags": missing, "needs_confirmation": needs,
+           "next_step": next_step(state, needs, result, review["state"])}
+    if review["state"] != "none":
+        row["cases"] = {"review": review["state"], "notes": review["notes"], "without_test": [r["id"] for r in behaviour if not r["test"]]}
+    return row
 
 
 def status(store: Store, s: Session, project: Project, config: RepoConfig, only: list[str] | None = None) -> list[dict]:

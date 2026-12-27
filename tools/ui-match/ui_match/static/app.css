@@ -220,7 +220,33 @@ tr.on td { background: var(--accent-soft); }
 .drawing .stage { cursor: crosshair; }
 td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 
+/* Test cases: the picture stays next to the list */
+.screens { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.screens a { display: grid; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-decoration: none; align-content: center; }
+.screens a:hover { border-color: var(--ink-2); }
+.screens a[aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.screens small { font-size: 12px; color: var(--ink-2); }
+.screens .wait small { color: var(--design); font-weight: 600; } .screens .notes small { color: var(--error); font-weight: 600; } .screens .done small { color: var(--pass); font-weight: 600; }
+.case { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.case > * { min-width: 0; }
+.case-picture { position: sticky; top: 20px; }
+.case-picture img { max-height: calc(100vh - 110px); object-fit: contain; }
+.spot { position: absolute; border-radius: 2px; }
+.spot.on { outline: 3px solid #ffc98a; outline-offset: 1px; background: rgb(255 201 138 / .2); }
+[data-spot]:hover td { background: var(--accent-soft); }
+.panel > .case-title { display: flex; align-items: center; gap: 10px; margin: 0; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+.case-row { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.case-row:last-child { border-bottom: 0; }
+.case-row.assumed { box-shadow: inset 4px 0 #d3a03c; }
+.case-row input { width: 100%; }
+.source { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.source.assumed { color: var(--error); background: var(--error-soft); padding: 1px 7px; border-radius: 4px; }
+.approve { position: sticky; bottom: 0; padding: 12px 16px; box-shadow: 0 -6px 16px rgb(23 32 38 / .08); }
+.case textarea { width: 100%; resize: vertical; }
+
 @media (max-width: 1000px) {
+  .case { grid-template-columns: minmax(0, 1fr); }
+  .case-picture { position: static; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .side > div { position: static; }
   .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }

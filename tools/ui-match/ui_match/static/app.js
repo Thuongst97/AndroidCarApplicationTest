@@ -12,6 +12,29 @@
     });
   }
 
+  // A form that takes a while says so, and cannot be sent twice.
+  for (const form of $$("form[data-busy]")) form.addEventListener("submit", () => {
+    const button = $("button", form);
+    button.disabled = true;
+    button.textContent = form.dataset.busy;
+  });
+
+  // ---- Test cases: one button, which sends notes as soon as there is one ------------------------
+  for (const form of $$("[data-cases]")) {
+    const button = $("[data-ok]", form);
+    const update = () => {
+      const noted = $$("[name^=note_]", form).some((el) => el.value.trim());
+      if (button) button.textContent = noted ? button.dataset.notes : button.dataset.ok;
+    };
+    form.addEventListener("input", update);
+    update();
+    for (const row of $$("[data-spot]", form)) {
+      const spot = document.getElementById(row.dataset.spot);
+      row.addEventListener("mouseenter", () => spot?.classList.add("on"));
+      row.addEventListener("mouseleave", () => spot?.classList.remove("on"));
+    }
+  }
+
   for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
 
   // ---- Report: groups that open and close ------------------------------------------------------

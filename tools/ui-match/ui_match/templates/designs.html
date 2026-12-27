@@ -29,6 +29,7 @@
     <article class="card"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}"></div>
       <div class="body"><div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b><span class="small muted">Version {{ s.version }}</span></div>
       <p class="small muted">{{ "Figma, có spec" if s.has_spec else "Chỉ có ảnh" }}, {{ s.size }}. {{ s.when }}</p>
+      <p class="small"><a href="/projects/{{ project.id }}/cases?screen={{ s.screen_id }}">Xem test case</a></p>
       {% if s.warning %}<p class="notice warn small">{{ s.warning|t }}</p>{% endif %}</div></article>
   {% else %}<p class="muted">Chưa có thiết kế nào.</p>{% endfor %}
   </div>
