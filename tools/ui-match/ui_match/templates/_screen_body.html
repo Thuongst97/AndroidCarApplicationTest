@@ -6,7 +6,7 @@
     {% if s.score %}
     <div class="score"><span class="small muted">{{ m.score_kind(s.score.kind) }}, điểm gốc</span><span class="num"><strong>{{ s.score.percent }}%</strong> <span class="of">({{ s.score.passed }}/{{ s.score.total }})</span></span><span class="small muted">{{ s.score.not_checked }} {{ "ô nằm trong vùng che" if s.score.kind == "image" else "tiêu chí không kiểm tra được" }}</span></div>
     {% if s.reviewed_score.passed != s.score.passed %}<div class="score"><span class="small muted">Sau khi duyệt</span><span class="num"><strong>{{ s.reviewed_score.percent }}%</strong> <span class="of">({{ s.reviewed_score.passed }}/{{ s.reviewed_score.total }})</span></span><span class="small muted">Ngưỡng đạt {{ s.pass_percent }}%</span></div>{% endif %}
-    {% if s.alike and s.score.kind != "image" %}<div class="score"><span class="small muted">Hai ảnh giống nhau</span><span class="num"><strong>{{ s.alike }}%</strong></span><span class="small muted">Phần ảnh không bị khoanh đỏ, chỉ để tham khảo</span></div>{% endif %}
+    {% if s.alike and s.score.kind != "image" %}<div class="score"><span class="small muted">Hai ảnh giống nhau</span><span class="num"><strong>{{ s.alike }}%</strong></span><span class="small muted">Tính trên cả màn hình, chỉ để tham khảo</span></div>{% endif %}
     {% endif %}
   </div>
   {% if not standalone %}<div style="text-align:right">

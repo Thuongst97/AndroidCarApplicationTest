@@ -130,7 +130,9 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 **Chấp nhận** và **Báo nhầm** cần tên và lý do.
 
-- **PASS**: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **PASS** của một phần tử: đúng vị trí, kích thước, chữ, cỡ chữ, màu, bo góc, và ảnh của nó giống Figma từ 95% trở lên. Đúng số đo mà ảnh
+  giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
 - **FAIL**: UI khác thiết kế.
 - **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
 

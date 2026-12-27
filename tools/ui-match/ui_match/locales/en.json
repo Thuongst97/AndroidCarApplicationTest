@@ -336,7 +336,6 @@
   "Đường đỏ khoanh chỗ hai ảnh khác nhau": "Red lines go around what differs between the pictures",
   "Chồng lên nhau": "One on the other",
   "Giống nhau": "Similar",
-  "Phần ảnh không bị khoanh đỏ, chỉ để tham khảo": "The part without red outlines, for reference only",
   "là component": "is a component",
   "Component là một phần nhỏ như button hay popup: test dựng riêng phần đó đúng cỡ frame.": "A component is a small part such as a button or a popup: the test shows it alone, at the size of its frame.",
   "Lọc theo kết quả": "Filter by result",
@@ -344,7 +343,8 @@
   "Chưa có kết quả": "No result yet",
   "Gồm cả các dòng đang ẩn": "Includes the hidden rows",
   ">Số<": ">No.<",
-  "Ảnh của run": "Pictures of run"
+  "Ảnh của run": "Pictures of run",
+  "Tính trên cả màn hình, chỉ để tham khảo": "Of the whole screen, for reference only"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -404,7 +404,6 @@
   "Cỡ chữ lệch tối đa": "Font size may be off by",
   "Mức Vừa khi lệch hơn": "Medium when off by more than",
   "Mức Cao khi lệch hơn": "High when off by more than",
-  "Điểm tối thiểu để PASS": "Lowest score to PASS",
   "Chỉ có ảnh: SSIM tối thiểu của một ô": "Image only: lowest SSIM of a cell",
   "0 đến 1": "0 to 1",
   "Chỉ có ảnh: màu lệch tối đa của một ô": "Image only: color of a cell may be off by",
@@ -684,6 +683,17 @@
   "Lớn hơn {}": "{} larger",
   "screens.yaml: {}component phải là true hoặc false.": "screens.yaml: {}component must be true or false.",
   "Component chỉ so được bằng Compose test, vì ảnh chụp device là cả màn hình.": "A component can only be compared with a Compose test, because a picture of the device shows the whole screen.",
-  "Device có chữ này. Có thể app chưa gắn testTag cho phần tử.": "The device shows this text. The app may not have set a testTag on the element."
+  "Device có chữ này. Có thể app chưa gắn testTag cho phần tử.": "The device shows this text. The app may not have set a testTag on the element.",
+  "Màn hình PASS khi điểm từ": "Screen passes with a score of at least",
+  "Phần tử PASS khi ảnh giống từ": "Element passes when its picture is at least",
+  "%, 0 là không kiểm tra": "% similar, 0 turns this off",
+  "Giống từ {}%": "At least {}% similar",
+  "hình ảnh": "picture",
+  "bo góc": "corner radius",
+  "Bo góc lệch tối đa": "Corner radius may be off by",
+  "dp, 0 là không kiểm tra": "dp, 0 turns this off",
+  "Ảnh quá nhỏ, hoặc viền ngoài không đủ rõ để đo bo góc": "The picture is too small, or the edge too faint, to measure the corners",
+  "Bo ít hơn {}": "{} less round",
+  "Bo nhiều hơn {}": "{} rounder"
  }
 }

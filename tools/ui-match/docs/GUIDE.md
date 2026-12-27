@@ -133,7 +133,9 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 **Accepted** and **False alarm** need your name and a reason.
 
-- **PASS**: the score is at least 95% and no open difference is High.
+- **PASS** of a screen: the score is at least 95% and no open difference is High.
+- **PASS** of an element: its place, size, text, font size, color and corner radius are right, and its picture is at least 95% like Figma. When only
+  the picture is less alike, such as another icon or font, that is a Medium difference to look at. Elements inside it are judged on their own. Both limits are in **Settings**.
 - **FAIL**: the UI differs from the design.
 - **ERROR**: it could not compare (build, device, wrong size). Fix the cause and run again.
 

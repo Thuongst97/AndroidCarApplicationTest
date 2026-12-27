@@ -9,7 +9,8 @@ STATUS_TEXT = {"open": "Chưa duyệt", "bug": "Lỗi thật", "accepted": "Ch�
 SETTLED = ("accepted", "false_positive")
 
 DIRECTION = {"x": ("Lệch trái {}", "Lệch phải {}"), "y": ("Lệch lên {}", "Lệch xuống {}"),
-             "w": ("Hẹp hơn {}", "Rộng hơn {}"), "h": ("Thấp hơn {}", "Cao hơn {}")}
+             "w": ("Hẹp hơn {}", "Rộng hơn {}"), "h": ("Thấp hơn {}", "Cao hơn {}"),
+             "radius": ("Bo ít hơn {}", "Bo nhiều hơn {}")}
 
 
 def shape(width: float, height: float) -> str:
@@ -75,6 +76,9 @@ def finding(f: dict, n: int, width: float, height: float) -> dict:
         b = f["device_bounds"]
         v["expected_text"], v["actual_text"] = t("Như thiết kế"), t(f"Giống {number(a)}%")
         v["delta_text"] = f"{number(b['w'])} × {number(b['h'])} dp"
+        return v
+    if f["check"] == "image":
+        v["expected_text"], v["actual_text"] = t(f"Giống từ {number(e)}%"), t(f"Giống {number(a)}%")
         return v
     if v["is_color"]:
         (rgb_e, _), (rgb_a, _) = parse_color(e), parse_color(a)

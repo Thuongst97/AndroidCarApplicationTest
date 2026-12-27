@@ -127,3 +127,57 @@ def dominant_color(side: Side, bounds: dict) -> tuple[int, int, int] | None:
     if counts.max() < 0.4 * len(area):
         return None
     return tuple(int(v) for v in np.median(area[keys == values[counts.argmax()]], axis=0))
+
+
+def corner_radii(side: Side, bounds: dict) -> list[float | None]:
+    """The radius of each corner in dp (top left, top right, bottom right, bottom left), measured in the image: by how
+    many pixels of the corner have the color of what is outside. None where the edge is too faint to see, or the
+    image has less than one pixel per dp."""
+    k = side.scale
+    pad = max(3, round(4 * k))
+    x, y, w, h = (round(bounds[v] * k) for v in "xywh")
+    if min(w, h) < 6 or k < 0.99:
+        return [None] * 4
+    found = []
+    # Mirrored, so that every corner is a top left one.
+    for flip_x, flip_y in ((False, False), (True, False), (True, True), (False, True)):
+        image = side.image[::-1 if flip_y else 1, ::-1 if flip_x else 1].astype(np.int32)
+        left = image.shape[1] - x - w if flip_x else x
+        top = image.shape[0] - y - h if flip_y else y
+        found.append(_corner(image, left, top, w, h, pad, k))
+    return found
+
+
+def _corner(image: np.ndarray, left: int, top: int, w: int, h: int, pad: int, scale: float) -> float | None:
+    if left < pad or top < pad or left + w > image.shape[1] or top + h > image.shape[0]:
+        return None
+    outside = np.median(image[top - pad:top - 1, left - pad:left - 1].reshape(-1, 3), axis=0)
+
+    def edge(line: np.ndarray) -> int | None:
+        """Where the element starts on a line of colors from outside to inside."""
+        away = np.abs(line - outside).sum(1)
+        size = away[pad:2 * pad].max()
+        if size < 12 or away[0] > size / 3:  # hardly another color, or something else is next to it
+            return None
+        first = int(np.argmax(away > size / 2))
+        return first - pad
+
+    dy = edge(image[top - pad:top + pad, left + w // 2])
+    dx = edge(image[top + h // 2, left - pad:left + pad])
+    if dx is None or dy is None:
+        return None
+    left, top, half = left + dx, top + dy, min(w, h) // 2
+    corner = np.abs(image[top:top + half, left:left + half] - outside).sum(2)
+    # The color right behind the edge is a border, when there is one.
+    rim = min(np.abs(image[top:top + 2, left + w // 2 - dx] - outside).sum(1).max(), np.abs(image[top + h // 2 - dy, left:left + 2] - outside).sum(1).max())
+    empty = corner < rim / 2
+    # Only what is connected with the corner, row by row: a hole in the middle does not count.
+    rows = [int(np.argmin(r)) if not r.all() else half for r in empty]
+    cut = 0
+    for n, length in enumerate(rows):
+        if not length:
+            break
+        cut += min(length, rows[n - 1] if n else length)
+    if cut >= 0.6 * half * half:
+        return None  # not a corner at all
+    return round(float(np.sqrt(cut / (1 - np.pi / 4))) / scale, 1)

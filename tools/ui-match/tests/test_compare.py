@@ -158,7 +158,86 @@ def test_red_boxes_go_around_what_differs():
     assert len(look["marks"]) == 1
     x, y, w, h = look["marks"][0]
     assert 190 <= x <= 200 and 90 <= y <= 100 and 300 <= x + w <= 310 and 140 <= y + h <= 150
-    assert 98 < compare_image.alike(look) < 99
-    assert compare_image.alike(look, {"x": 26, "y": 22, "w": 10, "h": 5}) == 0
-    assert compare_image.alike(compare_image.likeness(a, a, 800, DEFAULT_THRESHOLDS)) == 100
+    assert 98 < look["same"] < 99
+    assert compare_image.likeness(a, a, 800, DEFAULT_THRESHOLDS)["same"] == 100
     assert compare_image.likeness(a, b, 800, DEFAULT_THRESHOLDS, [{"x": 190, "y": 90, "w": 120, "h": 60}])["marks"] == []
+
+
+def rounded(radius, at=(100, 100), size=(200, 80), scale=1.0, border=None, background=(16, 18, 22)):
+    """One button on a background, drawn smooth as Figma and Android draw it."""
+    from PIL import ImageDraw
+    im = Image.new("RGB", (1600, 960), background)
+    x, y = (v * 4 for v in at)
+    ImageDraw.Draw(im).rounded_rectangle([x, y, x + size[0] * 4 - 1, y + size[1] * 4 - 1], radius * 4, fill=(200, 140, 90), outline=border, width=4)
+    im = im.resize((round(400 * scale), round(240 * scale)), Image.LANCZOS)
+    return normalize.Side(np.asarray(im), 400, 240, [])
+
+
+@pytest.mark.parametrize("scale", [1, 1.5, 2])
+@pytest.mark.parametrize("radius", [0, 4, 12, 24, 40])
+def test_corner_radius_is_measured_in_the_image(scale, radius):
+    box = {"x": 100, "y": 100, "w": 200, "h": 80}
+    for border in (None, (250, 250, 250)):
+        for r in normalize.corner_radii(rounded(radius, scale=scale, border=border), box):
+            assert r == pytest.approx(radius, abs=1.2)
+
+
+def test_corner_radius_of_a_faint_button_or_a_small_image_is_not_known():
+    assert normalize.corner_radii(rounded(12, scale=0.7), {"x": 100, "y": 100, "w": 200, "h": 80}) == [None] * 4
+    side = rounded(12, background=(199, 139, 90))
+    assert normalize.corner_radii(side, {"x": 100, "y": 100, "w": 200, "h": 80}) == [None] * 4
+
+
+def judge(design, device, box, **thresholds):
+    e = {"id": "play", "text": None, "bounds_dp": box, "text_style": None}
+    pair = matching.Pair(e, e, "", "sure")
+    return compare_spec.compare([pair], {**DEFAULT_THRESHOLDS, **thresholds}, image=lambda p, inside: compare_image.alike(design, device, box, box),
+                                corners=lambda side, b: normalize.corner_radii(design if side == "design" else device, b))
+
+
+def test_other_corners_are_a_finding():
+    box = {"x": 100, "y": 100, "w": 200, "h": 80}
+    found = judge(rounded(12), rounded(24), box).findings
+    assert [(f.check, f.severity) for f in found] == [("radius", "medium")]
+    assert judge(rounded(12), rounded(13), box).findings == []
+    assert judge(rounded(12), rounded(24), box, radius_dp=0, alike_percent=0).findings == []
+
+
+def test_an_element_passes_only_when_its_picture_is_alike():
+    box = {"x": 100, "y": 100, "w": 200, "h": 80}
+    a, b = rounded(12), rounded(12)
+    b.image = b.image.copy()
+    b.image[120:160, 160:200] = 255  # an icon that the design does not have: 10% of the button
+    result = judge(a, b, box)
+    assert [(f.check, f.severity, f.expected) for f in result.findings] == [("image", "medium", 95.0)]
+    assert 88 < result.alike["play"] < 91 and not result.good
+    assert judge(a, b, box, alike_percent=85).good
+    # The icon is an element of its own: then it is judged there, and not a second time here.
+    icon = {"x": 158, "y": 118, "w": 44, "h": 44}
+    assert compare_image.alike(a, b, box, box, [(icon, icon)]) == 100
+    # A place that is a little off is a check of its own.
+    moved_side = rounded(12, at=(101, 100))
+    assert compare_image.alike(a, moved_side, box, box) > 98
+
+
+def test_corner_radius_comes_from_figma_when_it_says_so():
+    fill = [{"type": "SOLID", "color": {"r": 1, "g": 0, "b": 0}}]
+    frame = figma_frame()
+    panel, up, down, _ = frame["children"]
+    panel["cornerRadius"] = 20
+    up |= {"fills": [], "type": "FRAME", "children": [{"id": "9:1", "name": "bg", "type": "RECTANGLE", "fills": fill, "cornerRadius": 999,
+                                                       "absoluteBoundingBox": up["absoluteBoundingBox"]}]}
+    down["fills"] = []
+    spec = {e["id"]: e for e in figma.to_spec(frame, "s", "F", "dp", None)["elements"]}
+    assert spec["panel"]["radius_dp"] == [20] * 4
+    assert spec["btn_temp_up"]["radius_dp"] == [48] * 4  # a pill is as round as it can be
+    assert "radius_dp" not in spec["btn_temp_down"] and "radius_dp" not in spec["label_temp"]
+
+
+def test_one_square_corner_is_seen():
+    from PIL import ImageDraw
+    box = {"x": 100, "y": 100, "w": 200, "h": 80}
+    im = Image.fromarray(rounded(24).image)
+    ImageDraw.Draw(im).rectangle([260, 140, 299, 179], fill=(200, 140, 90))
+    found = judge(rounded(24), normalize.Side(np.asarray(im), 400, 240, []), box).findings
+    assert [f.check for f in found] == ["radius"] and found[0].actual < 1.5

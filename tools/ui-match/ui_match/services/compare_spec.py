@@ -10,15 +10,17 @@ from .matching import Pair, normalize_text
 
 DEFAULT_THRESHOLDS = {
     "position_dp": 2.0, "size_dp": 2.0, "text_size_dp": 4.0, "delta_e": 2.0, "font_size_sp": 0.5,
+    "radius_dp": 2.0,  # 0 turns the check off
     "medium_dp": 4.0, "high_dp": 8.0, "pass_percent": 95.0,
+    "alike_percent": 95.0,  # of the image of one element; 0 turns the check off
     # Images only (compare_image.py)
     "cell_ssim": 0.75, "cell_delta_e": 5.0,
 }
 
 CHECK_TEXT = {
     "presence": "có mặt", "x": "vị trí x", "y": "vị trí y", "w": "chiều rộng", "h": "chiều cao",
-    "text": "nội dung chữ", "text_color": "màu chữ", "bg_color": "màu nền",
-    "font_size": "cỡ chữ", "font_weight": "độ đậm chữ", "region": "vùng khác nhau", "all": "tất cả",
+    "text": "nội dung chữ", "text_color": "màu chữ", "bg_color": "màu nền", "radius": "bo góc",
+    "font_size": "cỡ chữ", "font_weight": "độ đậm chữ", "image": "hình ảnh", "region": "vùng khác nhau", "all": "tất cả",
 }
 
 
@@ -44,6 +46,7 @@ class Result:
     not_checked: list[dict] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     good: list[dict] = field(default_factory=list)  # elements that passed every check, for the report
+    alike: dict[str, float] = field(default_factory=dict)  # element id -> % of its image that is the same
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -70,6 +73,11 @@ def delta_e(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
     return float(deltaE_ciede2000(lab[0, 0], lab[0, 1]))
 
 
+def limits(saved: dict) -> dict:
+    """Projects made before a threshold existed get its default."""
+    return {**DEFAULT_THRESHOLDS, **saved}
+
+
 def severity_of_offset(offset: float, thresholds: dict) -> str:
     if abs(offset) > thresholds["high_dp"]:
         return "high"
@@ -89,10 +97,12 @@ def is_bare_text(element: dict) -> bool:
 
 
 def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None = None,
-            background=None, masked=None) -> Result:
+            background=None, masked=None, image=None, corners=None) -> Result:
     """`flags`: design id -> {required, ignored, dynamic}. `background(side, bounds)` samples the
     image and returns an rgb tuple, or None when the area has no single color. `masked(bounds)` says
-    whether an element lies in a masked area."""
+    whether an element lies in a masked area. `image(pair, inside)` gives the % of the image of an element that is the
+    same on both sides, without the elements inside it, or None when nothing is left of it.
+    `corners(side, bounds)` measures the four corner radii in dp."""
     flags = flags or {}
     result = Result("spec")
 
@@ -148,10 +158,47 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
                 hexes = ["#%02X%02X%02X" % tuple(v) for v in (a, b)]
                 check("bg_color", delta_e(a, b) <= thresholds["delta_e"], "medium", *hexes)
 
+        if corners and thresholds["radius_dp"] and not bare:
+            measured = corners("design", d["bounds_dp"]) if d.get("radius_dp") is None else d["radius_dp"]
+            both = [(a, b) for a, b in zip(measured, corners("device", c["bounds_dp"])) if a is not None and b is not None]
+            if both:
+                # All corners together are measured better than one. One alone counts when it is far off, such as a square one.
+                a, b = (round(float(np.median(v)), 1) for v in zip(*both))
+                worst = max(both, key=lambda v: abs(v[0] - v[1]))
+                if abs(worst[0] - worst[1]) > max(8, 2 * thresholds["radius_dp"]):
+                    a, b = worst
+                severity = "low" if severity_of_offset(b - a, thresholds) == "low" else "medium"
+                check("radius", abs(b - a) <= thresholds["radius_dp"] + 1e-6, severity, a, b, "dp")
+            else:
+                skip(d, "radius", "Ảnh quá nhỏ, hoặc viền ngoài không đủ rõ để đo bo góc")
+
+        alike = image(pair, _inside(pair, pairs, flags)) if image and not flag.get("dynamic") else None
+        if alike is not None:
+            result.alike[d["id"]] = alike
+            # Only for what is right so far: an element that is too wide looks different for that reason.
+            if thresholds["alike_percent"] and len(result.findings) == wrong:
+                check("image", alike >= thresholds["alike_percent"], "medium", thresholds["alike_percent"], alike, "%")
+
         if len(result.findings) == wrong:
             result.good.append({"element_id": d["id"], "label": d["text"], "checks": result.passed - before,
                                 "design_bounds": d["bounds_dp"], "device_bounds": c["bounds_dp"]})
     return result
+
+
+def _inside(pair: Pair, pairs: list[Pair], flags: dict[str, dict]) -> list[Pair]:
+    """The elements on top of this one that are judged on their own, or that a person left out."""
+    def area(p: Pair) -> float:
+        return p.design["bounds_dp"]["w"] * p.design["bounds_dp"]["h"]
+
+    outer, found, me = pair.design["bounds_dp"], [], pairs.index(pair)
+    for i, p in enumerate(pairs):
+        b, flag = p.design["bounds_dp"], flags.get(p.design["id"], {})
+        judged = p.capture is not None and p.comparable or flag.get("ignored") or flag.get("required")
+        smaller = area(p) < area(pair) or area(p) == area(pair) and i > me
+        if judged and smaller and b["x"] >= outer["x"] - 1 and b["y"] >= outer["y"] - 1 and \
+                b["x"] + b["w"] <= outer["x"] + outer["w"] + 1 and b["y"] + b["h"] <= outer["y"] + outer["h"] + 1:
+            found.append(p)
+    return found
 
 
 def _text_style(d: dict, c: dict, thresholds: dict, check, skip) -> None:

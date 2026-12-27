@@ -12,7 +12,7 @@ from ..i18n import LANGUAGES, script
 from ..models import Finding, Project, Run, RunScreen
 from ..sample import load_sample
 from ..services import approvals, figma, pipeline, progress, start, token, workflow
-from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
+from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS, limits
 from ..services.report import not_checked_count, run_screens, when
 from ..store import UserError, create_project, latest_design, screens_of
 from .. import views
@@ -177,8 +177,10 @@ def reports(request: Request, project_id: int, s: S):
 THRESHOLD_TEXT = {
     "position_dp": ("Vị trí x, y lệch tối đa", "dp"), "size_dp": ("Rộng, cao lệch tối đa", "dp"),
     "text_size_dp": ("Rộng, cao của chữ lệch tối đa", "dp"), "delta_e": ("Màu lệch tối đa", "Delta E"),
-    "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
-    "pass_percent": ("Điểm tối thiểu để PASS", "%"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
+    "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "radius_dp": ("Bo góc lệch tối đa", "dp, 0 là không kiểm tra"),
+    "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
+    "pass_percent": ("Màn hình PASS khi điểm từ", "%"),
+    "alike_percent": ("Phần tử PASS khi ảnh giống từ", "%, 0 là không kiểm tra"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
     "cell_delta_e": ("Chỉ có ảnh: màu lệch tối đa của một ô", "Delta E"),
 }
 
@@ -191,7 +193,7 @@ def settings(request: Request, project_id: int, s: S, saved: int = 0):
                     .where(Finding.project_id == project.id, Finding.status == "false_positive")):
         rejected[CHECK_TEXT[f.check]] = rejected.get(CHECK_TEXT[f.check], 0) + 1
     return page(request, "settings.html", project=project, page="settings", p=project,
-                thresholds=[(k, *THRESHOLD_TEXT[k], project.thresholds[k]) for k in DEFAULT_THRESHOLDS],
+                thresholds=[(k, *THRESHOLD_TEXT[k], limits(project.thresholds)[k]) for k in DEFAULT_THRESHOLDS],
                 rejected=sorted(rejected.items(), key=lambda x: -x[1]),
                 **({"flash": {"kind": "good", "text": "Đã lưu."}} if saved else {}))
 
@@ -210,8 +212,8 @@ async def save_settings(request: Request, project_id: int, s: S):
             raise UserError(f"Giá trị của “{THRESHOLD_TEXT.get(key, (key,))[0]}” phải từ {low:g} đến {high:g}.")
         return value
 
-    limits = {"pass_percent": (0, 100), "cell_ssim": (0, 1)}
-    project.thresholds = {k: number(k, *limits.get(k, (0, 1000))) for k in DEFAULT_THRESHOLDS}
+    allowed = {"pass_percent": (0, 100), "alike_percent": (0, 100), "cell_ssim": (0, 1)}
+    project.thresholds = {k: number(k, *allowed.get(k, (0, 1000))) for k in DEFAULT_THRESHOLDS}
     project.insets = {k: v for k in ("top", "bottom", "left", "right") if (v := number(f"inset_{k}", -1000, 1000))}
     project.frame_unit = "px" if form.get("frame_unit") == "px" else "dp"
     project.density_dpi = int(number("density_dpi", 0, 1000)) or None

@@ -172,6 +172,21 @@ def _has_hash(layer: dict) -> bool:
     return layer["name"].strip().startswith("#") or any(_has_hash(c) for c in layer.get("children", []))
 
 
+def _radii(layer: dict) -> list[float] | None:
+    """Corner radii of what is drawn: the layer, or a background in it that is as large. None when Figma does not say."""
+    if any(p.get("visible", True) for p in [*layer.get("fills", []), *layer.get("strokes", [])]):
+        if "rectangleCornerRadii" in layer:
+            return layer["rectangleCornerRadii"]
+        if layer["type"] == "ELLIPSE":
+            return [float("inf")] * 4
+        return [layer.get("cornerRadius", 0)] * 4 if layer["type"] in ("FRAME", "RECTANGLE", "COMPONENT", "INSTANCE") else None
+    box = layer.get("absoluteBoundingBox") or {}
+    for child in layer.get("children", []):
+        if child.get("visible", True) and child.get("absoluteBoundingBox") == box and (found := _radii(child)):
+            return found
+    return None
+
+
 def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: float | None,
             synced_at: str | None = None, background: str | None = None) -> dict:
     """`background`: only for a component, the color behind its image. The frame itself is then compared too."""
@@ -202,6 +217,8 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
                                "font_weight": style.get("fontWeight"), "color": _color(layer.get("fills", []), opacity)}
         if layer.get("clipsContent"):
             clip = (max(x0, clip[0]), max(y0, clip[1]), min(x1, clip[2]), min(y1, clip[3]))
+        if node.tag and layer["type"] != "TEXT" and (radii := _radii(layer)):
+            node.extra["radius_dp"] = [r(min(v, box["width"] / 2, box["height"] / 2)) for v in radii]
         node.children = [n for c in layer.get("children", []) if (n := build(c, clip, opacity))]
         return node
 

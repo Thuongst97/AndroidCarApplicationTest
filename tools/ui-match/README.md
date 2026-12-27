@@ -74,9 +74,13 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
 
 ## How the score is made
 
-- With a Figma spec it counts criteria: presence, x, y, width, height, text, font size, weight and colour. With only an image it counts
+- With a Figma spec it counts criteria: presence, x, y, width, height, text, font size, weight, colour, corner radius, and how much its
+  picture looks the same. With only an image it counts
   cells of 16 × 16 px. The two scores cannot be compared with each other.
 - PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
+- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference.
+- The corner radius comes from Figma, or is measured in the image when an older spec does not have it. On the device it is measured in the image.
+- Not compared: shadows, borders, font family and line spacing. They only show in the picture.
 - What cannot be measured is listed as not checked, and never counts as passed.
 
 ## Security and limits

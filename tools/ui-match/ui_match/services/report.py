@@ -13,7 +13,7 @@ from .. import views
 from ..i18n import environment, language, script
 from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
 from ..store import Store
-from . import compare_image, runner
+from . import runner
 from .compare_spec import CHECK_TEXT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -48,8 +48,9 @@ def finding_views(findings: list[Finding], rs: RunScreen, like: dict | None) -> 
         v = views.finding({**f.model_dump(), "reviewed_at": when(f.reviewed_at)}, n, rs.width, rs.height)
         v["same_place"] = f.element_id in seen
         seen.add(f.element_id)
-        if like and v["area"]:
-            v["alike"] = views.number(compare_image.alike(like, v["area"]))
+        alike = f.actual if f.check in ("region", "image") else (like or {}).get("elements", {}).get(f.element_id)
+        if alike is not None:
+            v["alike"] = views.number(alike)
         result.append(v)
     return result
 
@@ -66,7 +67,8 @@ def good_views(rs: RunScreen, like: dict | None, findings: list[Finding]) -> lis
             if not any(holds(g["design_bounds"], b) for b in wrong)]
     good = [g for g in good if g["design_box"] and g["device_box"] and g["design_box"]["w"] * g["design_box"]["h"] < 9000 or rs.width < 600]
     for n, g in enumerate(good, len(findings) + 1):
-        g.update(number=n, id=f"ok-{rs.id}-{n}", alike=views.number(compare_image.alike(like, g["area"])))
+        alike = like["elements"].get(g["element_id"])
+        g.update(number=n, id=f"ok-{rs.id}-{n}", alike=None if alike is None else views.number(alike))
     return good
 
 
@@ -115,7 +117,7 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
         **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
         "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
         "findings": finding_views(findings, rs, like), "good": good_views(rs, like, findings),
-        "look": like, "alike": like and views.number(compare_image.alike(like)),
+        "look": like, "alike": like and views.number(like["same"]),
         "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
         "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
         "href": f"/runs/{run.id}/screens/{rs.id}", "shape": views.shape(rs.width or 1, rs.height or 1),
