@@ -186,10 +186,12 @@ class Execution:
             while not lock.acquire(timeout=0.5):
                 self.tick()
             try:
-                built = run.build or run.kind == "verify"
-                if built:
+                why = None if run.build or run.kind == "verify" else self._outdated(config)
+                if why:
+                    self.say(why)
+                if why or run.build or run.kind == "verify":
                     self._build_once(run, config)
-                self._install(config, device, built)
+                self._install(config, device)
             finally:
                 lock.release()
 
@@ -241,16 +243,26 @@ class Execution:
         m = config.module
         self._gradle(config, *([f"{m}:clean"] if clean else []), f"{m}:assembleDebug", f"{m}:assembleDebugAndroidTest")
 
-    def _install(self, config: RepoConfig, device: Device, built: bool) -> None:
+    @staticmethod
+    def _apks(config: RepoConfig) -> list[tuple[Path, str]]:
         out = config.module_dir / "build" / "outputs" / "apk"
-        for folder, source in ((out / "debug", config.main_source), (out / "androidTest" / "debug", config.test_source)):
+        return [(out / "debug", config.main_source), (out / "androidTest" / "debug", config.test_source)]
+
+    def _outdated(self, config: RepoConfig) -> str | None:
+        """Why the APKs cannot be used. A result of an older build would be recorded as a result of the current code."""
+        for folder, source in self._apks(config):
             apks = sorted(folder.glob("*.apk"))
             if not apks:
-                raise UserError(f"Chưa có APK trong {folder.relative_to(config.root)}. Chọn “Build lại APK”, hoặc thêm --build.")
-            # A result of an older build would be recorded as a result of the current code.
-            newest = max((p.stat().st_mtime for p in (config.root / source).rglob("*.kt")), default=0)
-            if not built and apks[0].stat().st_mtime < newest:
-                raise UserError(f"{apks[0].name} cũ hơn code trong {source}. Chọn “Build lại APK”, hoặc thêm --build.")
+                return f"Chưa có APK trong {folder.relative_to(config.root).as_posix()}. UI Match build lại."
+            if apks[0].stat().st_mtime < max((p.stat().st_mtime for p in (config.root / source).rglob("*.kt")), default=0):
+                return f"{apks[0].name} cũ hơn code trong {source}. UI Match build lại."
+        return None
+
+    def _install(self, config: RepoConfig, device: Device) -> None:
+        for folder, _ in self._apks(config):
+            apks = sorted(folder.glob("*.apk"))
+            if not apks:
+                raise UserError(f"Build xong nhưng không có APK trong {folder.relative_to(config.root).as_posix()}.")
             self.say(f"Cài {apks[0].name}")
             device.install(apks[0])
 

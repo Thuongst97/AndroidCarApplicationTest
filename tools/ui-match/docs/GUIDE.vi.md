@@ -96,7 +96,7 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
    ![Ghép thành phần](images/mapping.vi.png)
 
-4. **Chạy so sánh**: chọn *Compose test trong repo*, đánh dấu *Build lại APK trước khi chạy*, chọn device và screen, rồi chạy.
+4. **Chạy so sánh**: chọn *Compose test trong repo*, chọn device và screen, rồi chạy. UI Match tự build lại APK khi code đã đổi.
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
    ![Report đang mở chi tiết một lỗi](images/report.vi.png)
@@ -193,7 +193,6 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 | Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
 | Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
-| ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |
 | Verify FAIL vì case chưa duyệt hoặc chưa có test | Duyệt ở trang **Test case**, hoặc nhắn agent viết test cho case đó |
 | Verify FAIL vì test có sẵn bị lỗi | Sửa app hoặc test, rồi chạy Verify lại |

@@ -99,7 +99,7 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
    ![Match elements](images/mapping.png)
 
-4. **Run comparison**: choose *Compose tests in the repository*, tick *Rebuild the APK first*, choose the device and the screens, and run.
+4. **Run comparison**: choose *Compose tests in the repository*, choose the device and the screens, and run. UI Match builds the APK again when the code has changed.
 5. Open the report. Click a number in the image to see that difference.
 
    ![Report with the details of one difference](images/report.png)
@@ -198,7 +198,6 @@ To check an existing screen without code changes:
 | Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
 | The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
-| ERROR: the APK is older than the code | Tick *Rebuild the APK first*, or add `--build` |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |
 | Verify fails because of changed files | Restore the files from Git. If the change is right, confirm it on **Pipeline** or **Match elements** |
 | Verify fails because an existing test fails | Fix the app or the test, then run Verify again |

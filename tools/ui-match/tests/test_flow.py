@@ -3,7 +3,9 @@ import json
 
 import pytest
 from helpers import LAYERS, figma_frame, make_repo, moved, png, without
+from sqlmodel import select
 
+from ui_match.models import RunEvent
 from ui_match.services import approvals, codegen, pipeline, report, runner, workflow
 from ui_match.services.repo import load_config
 from ui_match.store import Store, UserError, latest_design
@@ -250,14 +252,21 @@ def test_an_interrupted_test_runs_once_more(flow):
     assert run.status == "ERROR" and "Process crashed." in flow.result(run)[0].error
 
 
-def test_an_apk_older_than_the_code_is_an_error(flow):
+def test_an_apk_older_than_the_code_is_built_again(flow):
     import os
     apk = flow.root / "app/build/outputs/apk/debug/app.apk"
     flow.ready()
+
+    def log(run):
+        return "\n".join(e.message for e in flow.s.exec(select(RunEvent).where(RunEvent.run_id == run.id)))
+
+    assert flow.run(build=False).status == "PASS"
     os.utime(apk, (1, 1))
     run = flow.run(build=False)
-    rs, _ = flow.result(run)
-    assert run.status == "ERROR" and "cũ hơn code" in rs.error
+    assert run.status == "PASS" and "cũ hơn code" in log(run) and "assembleDebugAndroidTest" in log(run)
+    apk.unlink()  # and a build that makes no APK is an error
+    run = flow.run(build=False)
+    assert run.status == "ERROR" and "không có APK" in flow.result(run)[0].error
 
 
 def test_review_and_carry_over(flow):

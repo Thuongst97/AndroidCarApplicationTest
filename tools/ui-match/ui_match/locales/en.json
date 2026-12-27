@@ -379,7 +379,8 @@
   "Không cần repo": "No repository",
   "Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.": "Shows the sizes, fonts and colors of every screen and compares them with pictures from a device. Cannot run the app's tests.",
   "Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.": "The app's source folder on the computer that runs UI Match, where settings.gradle is. UI Match adds the test cases and test files there.",
-  "Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.": "The link of a file takes every screen, the link of a frame takes only that one. Leave empty if you upload pictures of the design."
+  "Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.": "The link of a file takes every screen, the link of a frame takes only that one. Leave empty if you upload pictures of the design.",
+  "Không bắt buộc. UI Match tự build khi code mới hơn APK.": "Not required. UI Match builds by itself when the code is newer than the APK."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -587,8 +588,6 @@
   "Đã dừng.": "Stopped.",
   "Xong: {}.": "Done: {}.",
   "Lỗi trong UI Match: {}: {}": "Error in UI Match: {}: {}",
-  "Chưa có APK trong {}. Chọn “Build lại APK”, hoặc thêm --build.": "No APK in {}. Select “Rebuild the APK first”, or add --build.",
-  "{} cũ hơn code trong {}. Chọn “Build lại APK”, hoặc thêm --build.": "{} is older than the code in {}. Select “Rebuild the APK first”, or add --build.",
   "UI Match bị tắt khi đang chạy.": "UI Match was closed while this was running.",
   "Không chạy, vì có thay đổi trái phép.": "Not run, because something was changed without approval.",
   "Chưa có thiết kế cho screen này.": "This screen has no design yet.",
@@ -731,6 +730,9 @@
   "Token được lưu trong database của UI Match, dùng chung cho mọi người mở web app này.": "The token is kept in the database of UI Match, for everyone who opens this web app.",
   "lưu token Figma vào database của UI Match": "save the Figma token in the database of UI Match",
   "Repo này đã gắn với file Figma khác ({}). Mỗi repo dùng một file Figma. Muốn xem file này thì tạo project không cần repo.": "This repository already uses another Figma file ({}). Each repository has one Figma file. To look at this file, create a project without a repository.",
-  "Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.": "This Figma link does not point to a screen. Select the whole frame of the screen in Figma and copy its link, or remove everything from “?node-id” in the link to take every screen."
+  "Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.": "This Figma link does not point to a screen. Select the whole frame of the screen in Figma and copy its link, or remove everything from “?node-id” in the link to take every screen.",
+  "Chưa có APK trong {}. UI Match build lại.": "No APK in {}. UI Match builds it.",
+  "{} cũ hơn code trong {}. UI Match build lại.": "{} is older than the code in {}. UI Match builds it again.",
+  "Build xong nhưng không có APK trong {}.": "The build is done, but there is no APK in {}."
  }
 }
