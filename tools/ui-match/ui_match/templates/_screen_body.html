@@ -19,18 +19,15 @@
 {% if s.design_url and s.device_url %}
 <div class="viewer {{ s.shape }}" data-viewer data-look data-mode="side">
   <div class="toolbar">
-    <div class="segments" role="group" aria-label="Cách xem"><button type="button" data-set-mode="side" aria-pressed="true">Hai ảnh</button><button type="button" data-set-mode="overlay" aria-pressed="false">Chồng lớp</button><button type="button" data-set-mode="diff" aria-pressed="false">Vùng khác nhau</button></div>
-    <div class="row only-overlay" style="gap:8px 16px"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn UI device</span><span>Hiện UI device</span></button>
-    <button type="button" data-marks aria-pressed="true">Khoanh đỏ chỗ khác nhau</button>
-    <label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label></div>
+    {{ m.mode_buttons() }}
+    {{ m.overlay_tools() }}
     {% set shown = findings|rejectattr("same_place")|list %}<div class="row only-side tones" role="group" aria-label="Hiện trên ảnh">{% for tone, label, n in [("high", "Cao", shown|selectattr("severity", "equalto", "high")|list|length), ("medium", "Vừa", shown|selectattr("severity", "equalto", "medium")|list|length), ("low", "Thấp", shown|selectattr("severity", "equalto", "low")|list|length), ("good", "PASS", s.good|length)] if n %}<button type="button" class="tone {{ tone }}" data-tone="{{ tone }}" aria-pressed="true"><i></i>{{ label }} <b class="num">{{ n }}</b></button>{% endfor %}</div>
     {{ m.zoom_tools(s.shape) }}
   </div>
   <div class="panes">
     <figure class="only-side"><figcaption><b>Figma</b><span>{{ s.design_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt="Thiết kế Figma"><div class="over">{% for f in s.good if f.design_box %}<button type="button" class="box good {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="PASS {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.design_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
     <figure class="only-side"><figcaption><b>Device</b><span>{{ s.device_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.device_url }}" alt="UI trên device"><div class="over">{% for f in s.good if f.device_box %}<button type="button" class="box good {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="PASS {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.device_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
-    <figure class="only-overlay"><figcaption><b>Chồng lớp</b><span>Đường đỏ khoanh chỗ hai ảnh khác nhau</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt=""><img class="over" data-top src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"><svg class="over marks" viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ s.look.height / 100 }}"/>{% endfor %}</svg></div></div></figure>
-    <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>
+    {{ m.overlay_figures(s) }}
   </div>
 </div>
 {# One per screen. app.js copies it into a finding when its details are opened, with the images of the viewer above. #}

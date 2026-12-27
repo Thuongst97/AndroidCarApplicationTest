@@ -14,7 +14,7 @@ from ui_match.services import figma
 class Web(TestClient):
     def __init__(self, store):
         self.figma, self.device, self.calls = FakeFigma(), FakeDevice(), []
-        self.device.capture = lambda screen, display, first: (png(self.device.layers), capture(self.device.layers, screen, "uiautomator"))
+        self.device.capture = lambda screen, display, first, whole=False: (png(self.device.layers), capture(self.device.layers, screen, "uiautomator"))
         from helpers import fake_process
         app = create_app(store, list_devices=lambda: [self.device.info()], device_factory=self.device, figma_client=self.figma.client,
                          jobs_options={"process": fake_process(self.calls)})
@@ -250,3 +250,12 @@ def test_report_shows_the_details_of_each_difference(web):
     before = file.read_text()
     file.unlink()
     assert web.get("/runs/1/screens/1").text == page and file.read_text() == before
+
+
+def test_match_page_has_numbers_and_the_last_result(web):
+    web.post("/sample", follow_redirects=False)
+    web.jobs.wait()
+    page = web.get("/projects/1/mapping?screen=ambient_default").text
+    assert page.count("data-row=") > 5 and 'data-filter="result" data-value="FAIL"' in page and 'data-filter="match" data-value="sure"' in page
+    assert page.count('class="badge ') == page.count("data-row=")
+    assert "Có thể app chưa gắn testTag" in page

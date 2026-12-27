@@ -1,7 +1,9 @@
+import io
 import sys
 
 import pytest
 from helpers import png
+from PIL import Image
 
 from ui_match.services import device
 from ui_match.services.process import Cancelled, Done, run
@@ -81,3 +83,18 @@ def test_process_timeout_and_cancel():
         raise Cancelled
     with pytest.raises(Cancelled):
         run(sleep, timeout=20, tick=stop)
+
+
+def test_quick_capture_leaves_out_what_is_around_the_app():
+    xml = """<hierarchy><node package="com.android.systemui" bounds="[0,0][800,40]" text="12:00"/>
+      <node package="com.car" bounds="[0,0][800,480]"><node package="com.car" resource-id="android:id/content" bounds="[100,40][800,400]">
+      <node package="com.car" resource-id="com.car:id/play" bounds="[120,60][220,100]"/></node></node></hierarchy>"""
+    area = device.app_area(xml, "com.car", 800, 480)
+    assert area == (100, 40, 800, 400)
+    found = {e["id"]: e for e in device.parse_ui_dump(xml, 160, "com.car", area)}
+    assert found["play"]["bounds_dp"] == {"x": 20, "y": 20, "w": 100, "h": 40}
+    assert not any(e["text"] == "12:00" for e in found.values())
+    assert device.app_area(xml, "com.other", 800, 480) is None
+    out = io.BytesIO()
+    Image.new("RGB", (800, 480)).save(out, "PNG")
+    assert Image.open(io.BytesIO(device.crop(out.getvalue(), area))).size == (700, 360)

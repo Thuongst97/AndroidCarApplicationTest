@@ -11,6 +11,8 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+COMPONENT = "ui_component"  # the frame of a component, and the composable that is shown for it
+
 
 @dataclass
 class Node:

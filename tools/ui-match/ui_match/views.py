@@ -15,7 +15,7 @@ DIRECTION = {"x": ("Lệch trái {}", "Lệch phải {}"), "y": ("Lệch lên {}
 def shape(width: float, height: float) -> str:
     """Displays in cars go from 5:3 to more than 10:1. A wide one needs the full width of the page,
     and a strip is also looked at zone by zone."""
-    ratio = width / height if height else 1
+    ratio = width / height if height and width >= 600 else 1  # a small part, such as a button, is not a display
     return "strip" if ratio >= 3.5 else "wide" if ratio >= 2.2 else ""
 
 

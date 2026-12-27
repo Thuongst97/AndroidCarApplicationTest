@@ -55,6 +55,16 @@ def load_rgb(path) -> np.ndarray:
         return np.asarray(im.convert("RGB"))
 
 
+def insets_of(values: dict | None, spec: dict | None) -> Insets:
+    """A component is shown alone: there are no system bars around it."""
+    return Insets() if background_of(spec) else Insets.of(values)
+
+
+def background_of(spec: dict | None) -> str | None:
+    """Only the frame of a component has one."""
+    return spec["frame"].get("background") if spec else None
+
+
 def cut(image: np.ndarray, width: float, height: float, elements: list[dict], by: dict) -> Side:
     sx, sy = image.shape[1] / width, image.shape[0] / height
     h, w = image.shape[:2]
@@ -76,6 +86,8 @@ def frame_dp(spec: dict, density_dpi: float) -> tuple[float, float]:
 
 def prepare(design_image: np.ndarray, spec: dict | None, capture_image: np.ndarray, capture: dict,
             insets: Insets) -> tuple[Side, Side]:
+    if background_of(spec) and capture.get("source") != "compose_test":
+        raise SizeMismatch("Component chỉ so được bằng Compose test, vì ảnh chụp device là cả màn hình.")
     display = capture["display"]
     dpi = display["density_dpi"]
     cw, ch = px_to_dp(display["width_px"], dpi), px_to_dp(display["height_px"], dpi)

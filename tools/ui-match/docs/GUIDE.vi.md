@@ -71,7 +71,7 @@ Chỉ để xem sơ bộ: tìm được vùng khác nhau, không có tên thành
 
 1. **Tạo project**, đặt tên.
 2. **Thiết kế**, **Upload ảnh**: file PNG xuất từ Figma.
-3. Mở màn hình cần kiểm tra trên device. Vào trang **Device** và bấm **Chụp**.
+3. Mở màn hình cần kiểm tra trên device. Vào trang **Device** và bấm **Chụp**. Ảnh chỉ lấy vùng của app đang mở, không có status bar hay app khác. App vẽ tràn xuống dưới status bar thì phần đó vẫn còn trong ảnh. Nếu trong **Cài đặt** có khai báo phần hệ thống che thì chụp cả màn hình.
 4. **Chạy so sánh**.
 
 ### Xem và điều khiển device
@@ -110,6 +110,15 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
    Màn hình dài như 1920 × 720 thì hai ảnh xếp chồng lên nhau cho to. Bấm **Trái**, **Giữa**, **Phải** để xem từng vùng,
    dùng nút + và − để phóng to, rồi kéo ảnh để di chuyển. Hai ảnh luôn ở cùng một chỗ.
+
+### Button, icon và popup
+
+- **Trong một màn hình**, mỗi layer tên `#tag` và mỗi chữ được so riêng: vị trí, kích thước, chữ và màu. Icon cần đặt tên
+  trên Figma như `#icon_sunroof` và gắn cùng `testTag` trong app. Không có tên thì chỉ thấy nó qua đường khoanh đỏ.
+- **Popup đang mở hay button đang bấm** là một trạng thái khác của màn hình: vẽ thành frame riêng, ví dụ `Home / Popup open`,
+  rồi dùng `prepare` trong `screens.yaml` để mở nó. `Dialog` và `Popup` của Compose có trong ảnh chụp.
+- **Chỉ một phần nhỏ**: chọn frame của nó ở trang **Thiết kế** và đánh dấu **Component**. Test chỉ dựng riêng phần đó, đúng cỡ
+  frame. Các variant của component Figma cũng có trong danh sách, ví dụ `Button / State=Pressed`.
 
 ### Duyệt từng lỗi
 

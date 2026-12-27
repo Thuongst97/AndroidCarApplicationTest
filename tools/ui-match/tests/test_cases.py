@@ -292,3 +292,47 @@ def test_a_new_app_from_the_web(ui, store, no_real_token):
     r = web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": ["2:1"], "screen_2:1": "off", "name_2:1": "Climate / Off"})
     assert r.status_code == 200, r.text
     assert [(x.id, x.name) for x in load_config(ui.root).screens] == [("home", "HomeScreen"), ("off", "ClimateScreen")]
+
+
+# ---- Components: a button or a popup on its own ------------------------------------------------------------
+
+def part(node, name, kind="COMPONENT"):
+    layers = [("btn_play", (0, 0, 120, 48), None, f"{node}1"), ("Label", (40, 14, 40, 20), "Play", f"{node}2")]
+    found = figma_frame(layers, node) | {"name": name, "type": kind}
+    found["absoluteBoundingBox"] = {"x": 0, "y": 0, "width": 120, "height": 48}
+    return found
+
+
+def test_which_frames_are_components():
+    screen = {"type": "FRAME", "w": 800, "h": 480}
+    popup, bar = {"type": "FRAME", "w": 280, "h": 140}, {"type": "FRAME", "w": 800, "h": 460}
+    button = {"type": "COMPONENT", "w": 120, "h": 48}
+    assert [start.is_component(f, [screen, popup, bar, button]) for f in (screen, popup, bar, button)] == [False, True, False, True]
+    assert start.composable_name("Play button / State=Pressed", component=True) == "PlayButton"
+
+
+def test_the_frame_of_a_component_is_compared_too():
+    text = start.with_screens("project: x\nscreens: []\n", [{"id": "play", "figma_node": "9:1", "composable": "a.b.Play", "component": True}])
+    assert "    component: true\n" in text
+    from ui_match.services import figma
+    spec = figma.to_spec(part("9:1", "Play"), "play", "FILE", "dp", None, background="#101216")
+    assert spec["frame"] == {"w": 120, "h": 48, "unit": "dp", "background": "#101216"}
+    assert spec["elements"][0]["id"] == "ui_component" and spec["elements"][0]["bounds_dp"] == {"x": 0, "y": 0, "w": 120, "h": 48}
+
+
+def test_a_component_is_shown_alone(ui):
+    code, data = ui("cases", FILE, "--frame", "9:1", "--json")
+    assert code == 0 and data["cases"][0]["screen_id"] == "icon"
+    assert "component: true" in (ui.root / "ui-match/screens.yaml").read_text(encoding="utf-8")
+    assert "alone" in (ui.root / "ui-match/cases/icon.md").read_text(encoding="utf-8")
+    test = (ui.root / "app/src/androidTest/java/com/example/climate/uimatch/IconFigmaTest.kt").read_text(encoding="utf-8")
+    assert "UiMatchComponent(24.0f, 24.0f, isPx = false, background = 0xFFFFFFFF) { Icon() }" in test
+    assert not ui("gen", "--json")[0]
+
+
+def test_figma_leaves_the_background_out():
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGBA", (4, 4), (0, 0, 0, 0)).save(out, "PNG")
+    assert Image.open(io.BytesIO(workflow.on_background(out.getvalue(), "#101216"))).getpixel((1, 1)) == (16, 18, 22)

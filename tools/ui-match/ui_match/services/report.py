@@ -54,13 +54,35 @@ def finding_views(findings: list[Finding], rs: RunScreen, like: dict | None) -> 
     return result
 
 
-def good_views(rs: RunScreen, like: dict | None, first: int) -> list[dict]:
-    """The numbers go on after those of the findings. The frame itself is left out: its box is the whole picture."""
-    good = [views.good(g, rs.width, rs.height) for g in (like or {}).get("good", [])]
-    good = [g for g in good if g["design_box"] and g["device_box"] and g["design_box"]["w"] * g["design_box"]["h"] < 9000]
-    for n, g in enumerate(good, first):
+def good_views(rs: RunScreen, like: dict | None, findings: list[Finding]) -> list[dict]:
+    """The numbers go on after those of the findings. Left out: what holds something that is wrong, because green
+    around it would say that all of it is fine, and what is as large as the picture."""
+    wrong = [b for f in findings if f.status not in runner.SETTLED and (b := f.design_bounds)]
+
+    def holds(a: dict, b: dict) -> bool:
+        return a["x"] - 1 <= b["x"] and a["y"] - 1 <= b["y"] and b["x"] + b["w"] <= a["x"] + a["w"] + 1 and b["y"] + b["h"] <= a["y"] + a["h"] + 1
+
+    good = [views.good(g, rs.width, rs.height) for g in (like or {}).get("good", [])
+            if not any(holds(g["design_bounds"], b) for b in wrong)]
+    good = [g for g in good if g["design_box"] and g["device_box"] and g["design_box"]["w"] * g["design_box"]["h"] < 9000 or rs.width < 600]
+    for n, g in enumerate(good, len(findings) + 1):
         g.update(number=n, id=f"ok-{rs.id}-{n}", alike=views.number(compare_image.alike(like, g["area"])))
     return good
+
+
+def last_results(store: Store, s: Session, project: Project, screen: Screen) -> tuple[RunScreen, dict[str, str]] | None:
+    """The newest comparison of a screen, and PASS or FAIL for its elements. What holds something wrong is a FAIL too."""
+    rs = s.exec(select(RunScreen).where(RunScreen.screen_id == screen.id, RunScreen.status.in_(("PASS", "FAIL"))).order_by(RunScreen.id.desc())).first()
+    if not rs:
+        return None
+    findings, like = sorted_findings(s, rs), runner.look(store, s, project, rs)
+    results = {g["element_id"]: "FAIL" for g in like["good"]} | {g["element_id"]: "PASS" for g in good_views(rs, like, findings)}
+    for f in findings:
+        if f.status in runner.SETTLED:
+            results.setdefault(f.element_id, "PASS")
+        else:
+            results[f.element_id] = "FAIL"
+    return rs, results
 
 
 def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) -> dict:
@@ -92,7 +114,7 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
         "device_label": f"{capture.device or 'Device'}, {when(capture.created)}" if capture else "",
         **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
         "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
-        "findings": finding_views(findings, rs, like), "good": good_views(rs, like, len(findings) + 1),
+        "findings": finding_views(findings, rs, like), "good": good_views(rs, like, findings),
         "look": like, "alike": like and views.number(compare_image.alike(like)),
         "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
         "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
@@ -122,7 +144,7 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
                 changes["new" if f.is_new else "remaining"].append(f)
         changes["fixed"] += [f for f in runner.findings_of(s, old.id)
                              if f.status not in runner.SETTLED and not any(runner.same_finding(f, g) for g in current)]
-    capture = next((c for rs in rows if rs.capture_id and (c := s.get(Capture, rs.capture_id))), None)
+    capture = max((c for rs in rows if rs.capture_id and (c := s.get(Capture, rs.capture_id))), key=lambda c: c.width_px * c.height_px, default=None)
     versions = sorted({s.get(Design, rs.design_id).version for rs in rows if rs.design_id})
     seconds = round((run.finished - run.created).total_seconds()) if run.finished else None
     facts = [("App", capture and capture.app), ("Device", run.device or (capture and capture.device)),

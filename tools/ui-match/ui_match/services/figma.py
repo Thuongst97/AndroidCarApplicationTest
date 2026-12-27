@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 
 from . import progress
-from .elements import Node, flatten
+from .elements import COMPONENT, Node, flatten
 
 API = "https://api.figma.com/v1"
 MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
@@ -71,12 +71,14 @@ class FigmaClient:
             for child in node.get("children", []):
                 if child["type"] == "SECTION":
                     walk(child)
+                elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
+                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]})
                 elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
                     box = child["absoluteBoundingBox"]
                     found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "w": round(box["width"]), "h": round(box["height"])})
 
         progress.report("read")
-        for page in self._get(f"/files/{file_key}", depth=3)["document"]["children"]:
+        for page in self._get(f"/files/{file_key}", depth=4)["document"]["children"]:
             walk(page)
         return found
 
@@ -171,7 +173,8 @@ def _has_hash(layer: dict) -> bool:
 
 
 def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: float | None,
-            synced_at: str | None = None) -> dict:
+            synced_at: str | None = None, background: str | None = None) -> dict:
+    """`background`: only for a component, the color behind its image. The frame itself is then compared too."""
     if unit == "px" and not density_dpi:
         raise FigmaError("Frame vẽ theo px thì cần density của device.", "Điền density trong Cài đặt rồi Sync lại.")
     divide = density_dpi / 160 if unit == "px" else 1
@@ -190,7 +193,7 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
         x0, y0, x1, y1 = box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"]
         inside = min(x1, clip[2]) - max(x0, clip[0]) > 0 and min(y1, clip[3]) - max(y0, clip[1]) > 0
         node = Node({"x": r(x0 - origin["x"]), "y": r(y0 - origin["y"]), "w": r(box["width"]), "h": r(box["height"])},
-                    tag=None if layer is frame else tag_of(layer, hash_only), visible=inside, extra={"node_id": layer["id"]})
+                    tag=(COMPONENT if background else None) if layer is frame else tag_of(layer, hash_only), visible=inside, extra={"node_id": layer["id"]})
         if layer["type"] == "TEXT":
             style = layer.get("style", {})
             text = layer["characters"]
@@ -217,6 +220,6 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
         "screen_id": screen_id,
         "figma": {"file_key": file_key, "node_id": frame["id"],
                   "synced_at": synced_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-        "frame": {"w": round(origin["width"], 2), "h": round(origin["height"], 2), "unit": unit},
+        "frame": {"w": round(origin["width"], 2), "h": round(origin["height"], 2), "unit": unit, **({"background": background} if background else {})},
         "elements": flatten(root, numbered),
     }

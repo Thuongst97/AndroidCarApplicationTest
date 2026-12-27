@@ -13,6 +13,7 @@ import yaml
 from ..store import SCREEN_ID, UserError, text_of
 
 QUALIFIED = re.compile(r"[a-z]\w*(\.[A-Za-z_]\w*)+")
+COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 METHOD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LOCALE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 MODULE = re.compile(r"(:[\w-]+)+")
@@ -28,6 +29,9 @@ class ScreenSpec:
     # sources that shows it, and an extension of ComposeContentTestRule that runs before the capture.
     render: str | None = None
     prepare: str | None = None
+    # The frame is one part of the UI, such as a button or a popup, and not a whole screen.
+    component: bool = False
+    background: str = "#FFFFFF"  # behind a component, on both sides
 
     @property
     def name(self) -> str:
@@ -156,9 +160,13 @@ def load_config(root: Path) -> RepoConfig:
         sid = need(x, "id", METHOD, where=where)
         if any(s.id == sid for s in screens) or not SCREEN_ID.fullmatch(sid):
             raise UserError(f"screens.yaml: id “{sid}” bị trùng hoặc quá dài.")
+        component = x.get("component", False)
+        if not isinstance(component, bool):
+            raise UserError(f"screens.yaml: {where}component phải là true hoặc false.")
         screens.append(ScreenSpec(sid, need(x, "figma_node", re.compile(r"[\w:;-]+"), where=where).replace("-", ":"),
                                   need(x, "composable", QUALIFIED, where=where),
-                                  *(need(x, k, QUALIFIED, optional=True, where=where) for k in ("fixture", "render", "prepare"))))
+                                  *(need(x, k, QUALIFIED, optional=True, where=where) for k in ("fixture", "render", "prepare")),
+                                  component, need(x, "background", COLOR, optional=True, where=where) or ("#000000" if android.get("night") is True else "#FFFFFF")))
     tasks = android.get("unit_tests") or []
     if not isinstance(tasks, list) or not all(isinstance(t, str) and MODULE.fullmatch(t) for t in tasks):
         raise UserError("screens.yaml: android.unit_tests phải là danh sách task Gradle, ví dụ [\":app:testDebugUnitTest\"].")

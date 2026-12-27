@@ -306,10 +306,8 @@
   for (const b of $$("[data-closer]")) b.addEventListener("click", () => setDetails(b.closest(".finding"), b.getAttribute("aria-expanded") !== "true"));
   for (const id of opened()) { const finding = document.getElementById(`finding-${id}`); if (finding?.dataset.area) setDetails(finding, true); }
 
-  // ---- Report: view modes, synchronised zoom -----------------------------------------------------
-  for (const viewer of $$("[data-viewer]")) {
-    const section = viewer.parentElement;
-
+  // Also on the page Match elements.
+  for (const viewer of $$("[data-look][data-mode]")) {
     const setMode = (mode) => {
       viewer.dataset.mode = mode;
       for (const b of $$("[data-set-mode]", viewer)) b.setAttribute("aria-pressed", b.dataset.setMode === mode);
@@ -317,8 +315,16 @@
     };
     for (const b of $$("[data-set-mode]", viewer)) b.addEventListener("click", () => setMode(b.dataset.setMode));
     overlay(viewer);
+  }
+
+  // ---- Report: numbers in the pictures, synchronised zoom -----------------------------------------------------
+  for (const viewer of $$("[data-viewer]")) {
+    const section = viewer.parentElement;
+
     for (const b of $$("[data-tone]", viewer)) b.addEventListener("click", () => {
-      b.setAttribute("aria-pressed", !viewer.classList.toggle(`no-${b.dataset.tone}`));
+      const off = viewer.classList.toggle(`no-${b.dataset.tone}`);
+      b.setAttribute("aria-pressed", !off);
+      for (const d of $$(`details[data-key$="-${b.dataset.tone}"]`, section)) d.hidden = off; // the same group in the list below
     });
 
     const unfocus = () => {
@@ -613,6 +619,15 @@
         return;
       }
       e.target.closest("[data-mask]")?.remove();
+    });
+
+    const filters = $$("[data-filter]", mapping);
+    for (const b of filters) b.addEventListener("click", () => {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+      const off = filters.filter((f) => f.getAttribute("aria-pressed") !== "true");
+      const hides = (el) => off.some((f) => el.dataset[f.dataset.filter] === f.dataset.value);
+      for (const el of $$("[data-pair], [data-row]", mapping)) el.hidden = hides(el);
+      $("[data-hidden-rows]", mapping).hidden = !$("[data-row][hidden]", mapping);
     });
 
     // Masks are drawn on the device image and stored in percent; the server turns them into dp.

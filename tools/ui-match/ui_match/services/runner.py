@@ -338,7 +338,7 @@ def measure(store: Store, project: Project, screen: Screen, design: Design, capt
     spec = screen_design(store, project, design)
     data = read_json(store.capture_file(capture.id, "json"))
     d, c = normalize.prepare(normalize.load_rgb(store.design_file(design.id)), spec, normalize.load_rgb(store.capture_file(capture.id)),
-                             data, normalize.Insets.of(project.insets))
+                             data, normalize.insets_of(project.insets, spec))
     image = compare_image.compare(d, c, project.thresholds, screen.masks)
     if spec:
         config = config_of(project)

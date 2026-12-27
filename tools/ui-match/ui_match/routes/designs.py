@@ -11,7 +11,7 @@ from ..models import Capture, Design, Project
 from ..services import cases, progress, start, token, workflow
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
-from ..services.normalize import frame_dp, px_to_dp
+from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
 from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
@@ -38,7 +38,7 @@ def design_row(store, s, project: Project, screen) -> dict | None:
     if d.has_spec:
         spec = read_json(store.design_file(d.id, "json"))
         w, h = frame_dp(spec, project.density_dpi or 160)
-        size, warning = f"{w:g} × {h:g} dp", size_warning(project, w, h, capture)
+        size, warning = f"{w:g} × {h:g} dp", None if background_of(spec) else size_warning(project, w, h, capture)
     else:
         w, h = workflow.image_size(store.design_file(d.id))
         size = f"{w} × {h} px"
@@ -92,14 +92,16 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         s.commit()
         known = {x.figma_node: x.name for x in screens_of(s, project.id) if x.figma_node}
         config = workflow.config_of(project)
-        capture = next((c for x in screens_of(s, project.id) if (c := latest_capture(s, x.id))), None)
+        parts = {x.id for x in config.screens if x.component} if config else set()
+        capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
         scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
         suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames)) else set()
         for f in frames:
             f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
             f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested
-            f["warning"] = size_warning(project, f["w"] / scale, f["h"] / scale, capture)
-        context |= {"frames": frames, "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
+            f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
+            f["warning"] = None if f["component"] and config else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
+        context |= {"frames": frames, "known": known, "in_repo": bool(config), "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
                     "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
@@ -121,7 +123,7 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
     key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
     with progress.track(str(form.get("progress") or "")):
         if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
-            frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name)} for name, n in chosen.items()]
+            frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name), "component": f"part_{n}" in form} for name, n in chosen.items()]
             await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
             done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
         else:
@@ -247,7 +249,8 @@ async def capture(request: Request, project_id: int, s: S, store: St):
             device = request.app.state.device_factory(serial)
             info = device.info()
             first = display is None or not info.displays or display == info.displays[0]["id"]
-            return info, device.capture(screen.name, display if len(info.displays) > 1 else None, first)
+            return info, device.capture(screen.name, display if len(info.displays) > 1 else None, first,
+                                        whole=any(project.insets.values()))
         info, (png, data) = await run_in_threadpool(take)
         row = add_capture(store, s, screen, png, data, device=info.model, build=info.build)
         s.commit()

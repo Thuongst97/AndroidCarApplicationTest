@@ -24,6 +24,12 @@ screens:
 - **`render`** instead of `fixture`, when the composable needs more than one argument: the full name of a
   `@Composable` function without parameters in the test sources that shows the screen.
 - **`prepare`**: an extension function of `ComposeContentTestRule` that runs before the capture, for example to open a menu.
+- **`component: true`** when the frame is one part of the UI, such as a button, a dialog or a popup, and not a whole screen.
+  The test then shows only that composable, in an area of the size of the frame. `ui-match cases` sets it for Figma components
+  and for frames clearly smaller than the screens. Every state (default, pressed, disabled) is a frame with its own entry:
+  use `fixture` or `render` for the state, or `prepare` to press it. The width of the frame is the most a component can take;
+  a component that is too tall is measured as it is. `background: "#101216"` is the color behind it, white by default.
+- An open Compose `Dialog` or `Popup` is captured too, both on a screen (open it with `prepare`) and as a component.
 - The device must have the size of the frame in dp, for example 800 × 480.
 - The module needs `androidx.compose.ui:ui-test-junit4`, `androidx.test.ext:junit` and `androidx.test:runner` in
   `androidTestImplementation`, and `androidx.compose.ui:ui-test-manifest` in `debugImplementation`.

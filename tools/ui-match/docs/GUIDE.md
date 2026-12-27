@@ -73,7 +73,7 @@ Only for a first impression: it finds areas that differ, without names or measur
 
 1. **Create project** with a name.
 2. **Designs**, **Upload image**: the PNG that you exported from Figma.
-3. Open the screen on the device. On the page **Device**, press **Capture**.
+3. Open the screen on the device. On the page **Device**, press **Capture**. The picture holds only the app that is open, without the status bar or other apps. If the app draws behind the status bar, that part stays in the picture. When **Settings** gives the size of the system bars, it is the whole screen.
 4. **Run comparison**.
 
 ### Watch and control the device
@@ -113,6 +113,15 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
    On a wide display such as 1920 × 720 the two pictures stand above each other, so that they stay large. **Left**,
    **Centre** and **Right** show one zone, + and − zoom, and you can drag the picture. Both pictures always show the same area.
+
+### Buttons, icons and popups
+
+- **Inside a screen**, every layer named `#tag` and every text is compared on its own: position, size, text and colors.
+  An icon needs a name such as `#icon_sunroof` in Figma and the same `testTag` in the app. Without it only the red outlines show it.
+- **An open popup or a pressed button** is another state of the screen: draw it as its own frame, such as `Home / Popup open`,
+  and let `prepare` in `screens.yaml` open it. Compose `Dialog` and `Popup` are part of the picture.
+- **One small part alone**: choose its frame on **Designs** and tick **Component**. The test shows only that part, at the size
+  of the frame. The variants of a Figma component are in the list too, such as `Button / State=Pressed`.
 
 ### Decide on each difference
 

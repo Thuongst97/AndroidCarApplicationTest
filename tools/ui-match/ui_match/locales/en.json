@@ -336,7 +336,15 @@
   "Đường đỏ khoanh chỗ hai ảnh khác nhau": "Red lines go around what differs between the pictures",
   "Chồng lên nhau": "One on the other",
   "Giống nhau": "Similar",
-  "Phần ảnh không bị khoanh đỏ, chỉ để tham khảo": "The part without red outlines, for reference only"
+  "Phần ảnh không bị khoanh đỏ, chỉ để tham khảo": "The part without red outlines, for reference only",
+  "là component": "is a component",
+  "Component là một phần nhỏ như button hay popup: test dựng riêng phần đó đúng cỡ frame.": "A component is a small part such as a button or a popup: the test shows it alone, at the size of its frame.",
+  "Lọc theo kết quả": "Filter by result",
+  "Lọc theo trạng thái ghép": "Filter by match",
+  "Chưa có kết quả": "No result yet",
+  "Gồm cả các dòng đang ẩn": "Includes the hidden rows",
+  ">Số<": ">No.<",
+  "Ảnh của run": "Pictures of run"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -673,6 +681,9 @@
   "Thấp hơn {}": "{} shorter",
   "Cao hơn {}": "{} taller",
   "Nhỏ hơn {}": "{} smaller",
-  "Lớn hơn {}": "{} larger"
+  "Lớn hơn {}": "{} larger",
+  "screens.yaml: {}component phải là true hoặc false.": "screens.yaml: {}component must be true or false.",
+  "Component chỉ so được bằng Compose test, vì ảnh chụp device là cả màn hình.": "A component can only be compared with a Compose test, because a picture of the device shows the whole screen.",
+  "Device có chữ này. Có thể app chưa gắn testTag cho phần tử.": "The device shows this text. The app may not have set a testTag on the element."
  }
 }

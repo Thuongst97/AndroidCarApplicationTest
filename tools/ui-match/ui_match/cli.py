@@ -303,7 +303,9 @@ def do_cases(a, tools):
         raise UserError(NO_TOKEN)
     key, node = figma.parse_link(a.link)
     client = tools["figma"](token.get() or "")
-    frames, skipped = start.choose(client.frames(key), node, a.frame, a.all)
+    listed = client.frames(key)
+    frames, skipped = start.choose(listed, node, a.frame, a.all)
+    frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
     store = Store(a.data)
     with store.session() as s:
         made = start.from_frames(store, s, Path.cwd(), client, key, frames, a.module)
