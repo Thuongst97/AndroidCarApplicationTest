@@ -378,7 +378,12 @@
   "Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.": "Shows the sizes, fonts and colors of every screen and compares them with pictures from a device. Cannot run the app's tests.",
   "Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.": "The app's source folder on the computer that runs UI Match, where settings.gradle is. UI Match adds the test cases and test files there.",
   "Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.": "The link of a file takes every screen, the link of a frame takes only that one. Leave empty if you upload pictures of the design.",
-  "Không bắt buộc. UI Match tự build khi code mới hơn APK.": "Not required. UI Match builds by itself when the code is newer than the APK."
+  "Không bắt buộc. UI Match tự build khi code mới hơn APK.": "Not required. UI Match builds by itself when the code is newer than the APK.",
+  "Chất lượng hình": "Picture quality",
+  "Mượt": "Smooth",
+  "Nét": "Sharp",
+  "Hình nhỏ hơn, nhiều hình mỗi giây hơn": "A smaller picture, more of them per second",
+  "Hình đủ nét, chậm hơn nếu device yếu": "The full picture, slower on a weak device"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

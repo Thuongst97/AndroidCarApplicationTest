@@ -526,7 +526,9 @@
   const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
-    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false;
+    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, quality = "";
+    const qualityKey = `ui-match.live-quality.${box.dataset.live}`;
+    try { quality = localStorage.getItem(qualityKey) || ""; } catch { /* storage is blocked */ }
     const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
     const say = (state, text) => {
       box.dataset.state = state;
@@ -564,7 +566,7 @@
       p?.close();
     };
     const connect = () => {
-      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}`);
+      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}&quality=${quality}`);
       mine.binaryType = "blob";
       mine.addEventListener("open", () => call().catch(pictures));
       mine.addEventListener("message", async (e) => {
@@ -577,6 +579,7 @@
         }
         const m = JSON.parse(e.data);
         if (m.answer) return peer?.setRemoteDescription({ type: "answer", sdp: m.answer });
+        if (m.quality) for (const b of $$("[data-live-quality]", box)) b.setAttribute("aria-pressed", b.dataset.liveQuality === m.quality);
         if ("locked" in m) {
           locked = m.locked;
           const run = $("[data-live-run]", box);
@@ -604,7 +607,14 @@
       });
     };
     connect();
-    pick.addEventListener("change", () => { hang(); say("starting", WAITING.starting); connect(); });
+    const again = () => { hang(); say("starting", WAITING.starting); connect(); };
+    pick.addEventListener("change", again);
+    for (const b of $$("[data-live-quality]", box)) b.addEventListener("click", () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      quality = b.dataset.liveQuality;
+      try { localStorage.setItem(qualityKey, quality); } catch { /* storage is blocked */ }
+      again();
+    });
     document.addEventListener("visibilitychange", () => { // a hidden page must not keep the device busy
       clearTimeout(away);
       if (document.hidden) away = setTimeout(hang, 20000);

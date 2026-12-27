@@ -80,7 +80,7 @@ async def connect(request: Request, project_id: int, s: S):
 
 
 @router.websocket("/live")
-async def live_screen(socket: WebSocket, serial: str, display: int = 0):
+async def live_screen(socket: WebSocket, serial: str, display: int = 0, quality: str = ""):
     if not socket.app.state.allowed(socket):
         await socket.close(1008)
         return
@@ -90,14 +90,14 @@ async def live_screen(socket: WebSocket, serial: str, display: int = 0):
         return
     chosen = socket.cookies.get("language")
     current.set(chosen if chosen in LANGUAGES else None)
-    await Viewer(socket, serial, display).run()
+    await Viewer(socket, serial, display, quality).run()
 
 
 class Viewer:
     """One open page. It outlives the connection to the device, so a restart of the device needs no click."""
 
-    def __init__(self, socket: WebSocket, serial: str, display: int):
-        self.socket, self.serial, self.display = socket, serial, display
+    def __init__(self, socket: WebSocket, serial: str, display: int, quality: str = ""):
+        self.socket, self.serial, self.display, self.wanted = socket, serial, display, quality
         self.app = socket.app.state
         self.store: Store = self.app.store
         self.screen: live.Screen | None = None
@@ -143,7 +143,10 @@ class Viewer:
                 device = await asyncio.to_thread(live.ready, self.serial, self.app.list_serials, self.app.device_factory)
                 await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
                 encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0) % len(live.ENCODERS)]
-                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
+                # Without a choice: small only where the encoder is a program and not a chip.
+                quality = self.wanted if self.wanted in live.QUALITY else "smooth" if encoder else "sharp"
+                await self.tell(quality=quality)
+                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder, size=live.QUALITY[quality]) as screen:
                     self.screen, self.worked = screen, False
                     checks = asyncio.create_task(self.check(device))
                     try:

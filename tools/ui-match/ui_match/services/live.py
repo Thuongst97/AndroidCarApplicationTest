@@ -19,6 +19,9 @@ VERSION = "4.0"
 SERVER = Path(__file__).resolve().parent.parent / "vendor" / f"scrcpy-server-v{VERSION}"
 START_S = 60  # a real device needs about one second, an emulator without a hardware accelerator much more
 MAX_SIZE = 1920
+# The longest side of the video. A device that encodes with its CPU gets behind at the full size: a Raspberry Pi 4 makes
+# about 5 pictures per second of 1920x720, and 10 of 960x360.
+QUALITY = {"sharp": MAX_SIZE, "smooth": 960}
 H264 = 0x68323634
 # None is the one the device prefers. On some boards that one fails at the first picture (seen on a Raspberry Pi 4 with
 # Android 16), and then the encoder that every Android has takes over. The second name is for Android 9 and older.
@@ -96,8 +99,8 @@ def message(m: dict) -> bytes:
 class Screen:
     """Use as `async with`. `packets()` gives (kind, data): size, config, key or delta."""
 
-    def __init__(self, device: Device, display: int = 0, wake: bool = False, encoder: str | None = None):
-        self.device, self.display, self.wake, self.encoder = device, display, wake, encoder
+    def __init__(self, device: Device, display: int = 0, wake: bool = False, encoder: str | None = None, size: int = MAX_SIZE):
+        self.device, self.display, self.wake, self.encoder, self.size = device, display, wake, encoder, size
         self._port = self._process = self._video = self._control = self._drain = None
         self._log = tempfile.TemporaryFile()
         self._held: dict[int, dict] = {}
@@ -125,7 +128,7 @@ class Screen:
         self._process = subprocess.Popen(
             self.device.argv("shell", f"CLASSPATH={remote}", "app_process", "/", "com.genymobile.scrcpy.Server", VERSION, f"scid={scid}",
                              "log_level=info", "audio=false", "tunnel_forward=true", "send_device_meta=false", "clipboard_autosync=false",
-                             f"max_size={MAX_SIZE}", "min_size_alignment=2", "max_fps=30", f"display_id={self.display}", f"power_on={str(self.wake).lower()}",
+                             f"max_size={self.size}", "min_size_alignment=2", "max_fps=30", f"display_id={self.display}", f"power_on={str(self.wake).lower()}",
                              *([f"video_encoder={self.encoder}"] if self.encoder else [])),
             stdin=subprocess.DEVNULL, stdout=self._log, stderr=self._log)
         self._video = await self._connect()

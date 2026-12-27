@@ -40,10 +40,11 @@ class Phone(FakeDevice):
 
 class FakeScreen:
     """Plays one connection per entry of `script`: packets, then the way it ends."""
-    script, used, sent, released, after_picture = [], [], [], 0, None
+    script, used, sizes, sent, released, after_picture = [], [], [], [], 0, None
 
-    def __init__(self, device, display, wake, encoder):
+    def __init__(self, device, display, wake, encoder, size):
         FakeScreen.used.append(encoder)
+        FakeScreen.sizes.append(size)
 
     async def __aenter__(self):
         return self
@@ -72,7 +73,7 @@ class FakeScreen:
 @pytest.fixture
 def web(store):
     phone = Phone()
-    FakeScreen.script, FakeScreen.used, FakeScreen.sent, FakeScreen.released = [], [], [], 0
+    FakeScreen.script, FakeScreen.used, FakeScreen.sizes, FakeScreen.sent, FakeScreen.released = [], [], [], [], 0
     app = create_app(store, list_devices=lambda: [phone.info()], list_serials=lambda: ["fake"], device_factory=phone, live_screen=FakeScreen)
     client = TestClient(app, base_url="http://127.0.0.1:8000", headers={"accept": "application/json"})
     client.phone, client.store = phone, store
@@ -80,10 +81,10 @@ def web(store):
 
 
 @contextlib.contextmanager
-def page(web):
+def page(web, quality=""):
     """The test client cancels the server when it leaves, sometimes before the server has cleaned up by itself."""
     with contextlib.suppress(concurrent.futures.CancelledError):
-        with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+        with web.websocket_connect(f"/live?serial=fake&quality={quality}", headers=HOST) as socket:
             yield socket
 
 
@@ -104,6 +105,18 @@ def test_live_screen_connects_again_and_changes_the_encoder(web):
         until(socket, lambda m: m.get("state") == "live")
         assert FakeScreen.used == [None, "c2.android.avc.encoder", "c2.android.avc.encoder"]
     assert web.store.encoders() == {"fake": 1}, "the next start of UI Match knows it"
+
+
+def test_a_device_that_encodes_with_its_cpu_sends_a_smaller_picture(web):
+    live_now = lambda m: m.get("state") == "live"
+    with page(web) as socket:
+        assert {"quality": "sharp"} in until(socket, live_now)
+    web.app.state.encoders["fake"] = 1
+    with page(web) as socket:
+        assert {"quality": "smooth"} in until(socket, live_now)
+    with page(web, "sharp") as socket:  # the person decides
+        until(socket, live_now)
+    assert FakeScreen.sizes == [1920, 960, 1920]
 
 
 def test_nobody_touches_the_device_while_a_test_runs(web):

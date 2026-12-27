@@ -37,6 +37,7 @@
     <span class="live-state" role="status"><i></i><span data-live-text>Đang kết nối</span></span>
     <span class="live-lock" data-live-lock hidden>{{ sign("lock") }}Đang chạy test nên khóa điều khiển <a data-live-run hidden>Xem run</a></span>
     <div class="zooms"><select data-live-display aria-label="Màn hình" hidden></select>
+    <div class="segments" role="group" aria-label="Chất lượng hình"><button type="button" data-live-quality="smooth" aria-pressed="false" title="Hình nhỏ hơn, nhiều hình mỗi giây hơn">Mượt</button><button type="button" data-live-quality="sharp" aria-pressed="false" title="Hình đủ nét, chậm hơn nếu device yếu">Nét</button></div>
     <div class="segments" role="group" aria-label="Phím của device">{% for key, label in [("back", "Quay lại"), ("home", "Màn hình chính"), ("recents", "App gần đây")] %}<button type="button" data-live-key="{{ key }}" aria-label="{{ label }}" title="{{ label }}" disabled>{{ sign(key) }}</button>{% endfor %}</div>
     <button type="button" class="square" data-live-full aria-label="Toàn màn hình" title="Toàn màn hình">{{ sign("expand") }}</button></div>
   </div>
