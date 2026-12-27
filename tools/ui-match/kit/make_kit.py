@@ -53,7 +53,7 @@ def main() -> None:
                 shutil.rmtree(out / part, ignore_errors=True)
             with zipfile.ZipFile(kit) as z:
                 z.extractall(out)
-            shutil.copytree(TOOL / "ui_match" / "skill", out / "skills" / "ui-match")
+            shutil.copytree(TOOL / "ui_match" / "skill", out / "skills" / "figma-to-compose")
     print(out if "--folder" in sys.argv else kit)
 
 

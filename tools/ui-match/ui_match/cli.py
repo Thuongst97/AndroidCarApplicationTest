@@ -259,7 +259,7 @@ def do_setup(a, tools) -> str:
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
         if value:
             token.save(store, value)
-    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False) if f.endswith("SKILL.md"))
+    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False, note) if f.endswith("SKILL.md"))
     note(f"Skill cho agent: {', '.join(folders)}")
     for r in setup.doctor(root, tools["serials"], store):
         if r["check"] != "repo" or find_repo(root):
@@ -335,7 +335,7 @@ def do_cases(a, tools):
 
 
 def do_install_skill(a, tools):
-    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md), 0
+    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md, note), 0
 
 
 # These work without a project.

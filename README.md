@@ -38,7 +38,7 @@ One folder and one setup, also for your colleagues:
 1. Copy the folder [`release/ui-match`](release) into the root of your app's repository.
 2. Run the setup: double-click `ui-match\setup.bat` on Windows, or `sh ui-match/setup.sh` on macOS and Linux.
 
-The setup installs UI Match, asks for the Figma token, checks the PC, adds the skill for GitHub Copilot (`.github/skills/ui-match`) and opens the web app.
+The setup installs UI Match, asks for the Figma token, checks the PC, adds the skill for GitHub Copilot (`.github/skills/figma-to-compose`) and opens the web app.
 
 ### By hand
 

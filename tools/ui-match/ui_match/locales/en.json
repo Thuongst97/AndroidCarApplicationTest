@@ -761,6 +761,7 @@
   "Bước 2/2: đang chạy test có sẵn của app": "Step 2 of 2: running the app's existing tests",
   "Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.": "Skipped the existing tests, because a screen ended with an error. Fix it, then verify again.",
   "Device đang chạy run {}. Dừng run trước khi xóa device.": "The device is busy with run {}. Stop the run before you delete the device.",
-  "Mạng": "Network"
+  "Mạng": "Network",
+  "Giữ nguyên skill {} có sẵn trong {}, vì UI Match không tạo ra nó.": "Kept the skill {} that is already in {}, because UI Match did not make it."
  }
 }

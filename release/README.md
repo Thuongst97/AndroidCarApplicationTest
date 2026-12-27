@@ -5,7 +5,7 @@ Everything an app team needs. Nothing here has to be built first.
 | Folder | What it is |
 |---|---|
 | [`ui-match/`](ui-match) | The tool, with its setup |
-| [`skills/ui-match/`](skills/ui-match/SKILL.md) | The skill for GitHub Copilot and other coding agents, to read. The setup installs it for you |
+| [`skills/figma-to-compose/`](skills/figma-to-compose/SKILL.md) | The skill for GitHub Copilot and other coding agents, to read. The setup installs it for you |
 
 ## Install
 
@@ -14,10 +14,10 @@ Everything an app team needs. Nothing here has to be built first.
    - Windows: double-click `ui-match\setup.bat`
    - macOS, Linux: `sh ui-match/setup.sh`
 
-The setup installs the tool and the skill (`.github/skills/ui-match`), asks for the Figma token, checks `adb` and Java, and opens
+The setup installs the tool and the skill (`.github/skills/figma-to-compose`), asks for the Figma token, checks `adb` and Java, and opens
 the web app. You need Python 3.11 or later, a JDK and the Android SDK.
 
-Then ask Copilot in agent mode: `/ui-match <Figma link> <how the screen should behave>`.
+Then ask Copilot in agent mode: `/figma-to-compose <Figma link> <how the screen should behave>`.
 
 If the repository also uses Claude Code, Cursor, Gemini or `.agents`, the setup adds the skill there, too.
 

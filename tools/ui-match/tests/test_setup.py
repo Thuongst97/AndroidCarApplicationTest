@@ -70,15 +70,15 @@ def test_token_of_an_older_version_moves_to_the_database(store, no_real_token):
 
 def test_install_skill(ui, tmp_path):
     assert ui("install-skill")[0] == 0
-    skill = tmp_path / ".github/skills/ui-match/SKILL.md"
-    assert skill.read_text(encoding="utf-8").startswith("---\nname: ui-match\n")
+    skill = tmp_path / ".github/skills/figma-to-compose/SKILL.md"
+    assert skill.read_text(encoding="utf-8").startswith("---\nname: figma-to-compose\n")
     (tmp_path / "AGENTS.md").write_text("# Ours\n", encoding="utf-8")
     for _ in range(2):  # again after an update
         assert ui("install-skill", "--agent", "claude", "--dir", "company/skills", "--agents-md")[0] == 0
-    assert (tmp_path / ".claude/skills/ui-match/references/screens-yaml.md").is_file()
-    assert (tmp_path / "company/skills/ui-match/SKILL.md").is_file()
+    assert (tmp_path / ".claude/skills/figma-to-compose/references/screens-yaml.md").is_file()
+    assert (tmp_path / "company/skills/figma-to-compose/SKILL.md").is_file()
     text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
-    assert text.startswith("# Ours\n") and text.count(setup.MARK) == 1 and ".claude/skills/ui-match/SKILL.md" in text
+    assert text.startswith("# Ours\n") and text.count(setup.MARK) == 1 and ".claude/skills/figma-to-compose/SKILL.md" in text
 
 
 def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
@@ -91,7 +91,7 @@ def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
     for _ in range(2):  # the setup is also how one updates
         assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 0
     skills = sorted(p.relative_to(folder.parent).as_posix() for p in folder.parent.rglob("SKILL.md"))
-    assert skills == [".cursor/skills/ui-match/SKILL.md", ".github/skills/ui-match/SKILL.md"]
+    assert skills == [".cursor/skills/figma-to-compose/SKILL.md", ".github/skills/figma-to-compose/SKILL.md"]
 
 
 def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
@@ -106,6 +106,18 @@ def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
     (old / "settings.gradle").touch()
     assert ui("setup", "--repo", str(old))[0] == 0, ui.err
     assert pages[1] == "/projects/1/pipeline"
+
+
+def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tmp_path):
+    old, team = tmp_path / ".github/skills/ui-match", tmp_path / ".claude/skills/figma-to-compose/SKILL.md"
+    (old / "references").mkdir(parents=True)
+    (old / "SKILL.md").write_text("---\nname: ui-match\n---\n\n# UI Match full workflow\n", encoding="utf-8")
+    team.parent.mkdir(parents=True)
+    team.write_text("---\nname: figma-to-compose\n---\n\n# Our own way\n", encoding="utf-8")
+    assert ui("install-skill", "--agent", "copilot", "--agent", "claude")[0] == 0
+    assert not old.exists() and (tmp_path / ".github/skills/figma-to-compose/SKILL.md").is_file()
+    assert "Our own way" in team.read_text(encoding="utf-8")
+    assert ".claude/skills" in ui.err
 
 
 def test_the_skill_has_the_format_of_github_copilot():

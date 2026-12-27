@@ -5,7 +5,7 @@ Có hai cách dùng, tùy việc ai viết code UI.
 | Bạn muốn | Dùng | Ai sửa code |
 |---|---|---|
 | Kiểm tra màn hình đã có, rồi Verify | [Web app](#1-kiểm-tra-và-verify-bằng-web-app) | Không ai |
-| Làm màn hình mới từ Figma | [Agent với skill `ui-match`](#2-dùng-agent-để-implement-full-workflow) | Agent |
+| Làm màn hình mới từ Figma | [Agent với skill `figma-to-compose`](#2-dùng-agent-để-implement-full-workflow) | Agent |
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
@@ -168,14 +168,14 @@ Web app không có mật khẩu. Ai trong mạng cũng điều khiển được 
 
 ## 2. Dùng agent để implement (full workflow)
 
-Skill `ui-match` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
+Skill `figma-to-compose` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
 rồi sửa chỗ lệch, tối đa 3 vòng.
 
 ![Workflow](images/workflow.vi.svg)
 
 Cài một lần cho mỗi repo: `ui-match install-skill` ([lệnh cho từng agent](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)). Sau đó cắm device và nhắn agent:
 
-> Use the ui-match skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
+> Use the figma-to-compose skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
 Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều đó. Bạn có thể nhắn bằng tiếng Việt.
 
@@ -186,7 +186,7 @@ Bạn làm hai việc:
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
-> Use the ui-match skill to check the screen climate_default against Figma. Do not change code.
+> Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
 
 ## Khi gặp lỗi
 

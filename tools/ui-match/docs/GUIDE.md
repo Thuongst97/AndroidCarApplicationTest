@@ -5,7 +5,7 @@ There are two ways to work. Choose by who writes the UI code.
 | You want to | Use | Who changes the code |
 |---|---|---|
 | Check a screen that already exists, and verify it | [The web app](#1-check-and-verify-with-the-web-app) | Nobody |
-| Build a screen from Figma | [A coding agent with the `ui-match` skill](#2-build-a-screen-with-an-agent-full-workflow) | The agent |
+| Build a screen from Figma | [A coding agent with the `figma-to-compose` skill](#2-build-a-screen-with-an-agent-full-workflow) | The agent |
 
 Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.vi.md](GUIDE.vi.md).
 
@@ -173,14 +173,14 @@ There is no password. Everyone on the network can control the device, start runs
 
 ## 2. Build a screen with an agent (full workflow)
 
-The `ui-match` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
+The `figma-to-compose` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
 tests on the device, and fixes what differs, for at most 3 rounds.
 
 ![Workflow](images/workflow.svg)
 
 Once for each repository: `ui-match install-skill` ([options for each agent](../README.md#install-the-skill)). Then connect the device and ask:
 
-> Use the ui-match skill. Build this screen from Figma: LINK_OF_THE_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
+> Use the figma-to-compose skill. Build this screen from Figma: LINK_OF_THE_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
 Say what the buttons do. Figma does not show that.
 
@@ -191,7 +191,7 @@ You have two things to do:
 
 To check an existing screen without code changes:
 
-> Use the ui-match skill to check the screen climate_default against Figma. Do not change code.
+> Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
 
 ## When something goes wrong
 
