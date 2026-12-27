@@ -17,6 +17,14 @@ SEEN_DELTA_E, JOIN_DP = 8, 12
 # What is drawn on the background of an element, such as an icon: how far (Lab, all three channels together) from the
 # background, how far off its place, up to which part of the element, and what the edges of the same icon may differ.
 DRAWN_LAB, DRAWN_MOVE_DP, DRAWN_PART, DRAWN_EDGE = 25, 2, 0.4, 0.05
+# Letters fill more of their box than an icon.
+TEXT_PART = 0.7
+# Drawings this far apart are compared one by one, from this size on.
+DRAWN_GAP_DP, DRAWN_SMALL_DP2 = 6, 40
+# On a gradient or a picture the background is what is around each pixel, this far. Lines of an icon are thinner than half.
+AROUND_DP = 24
+# A faint line is just over the limit on one side and just under it on the other: this part of the limit is enough there.
+DRAWN_FAINT = 0.85
 # Suggested severity of a differing region, by its size in dp²: a 48dp touch target or larger is high.
 HIGH_DP2, MEDIUM_DP2 = 48 * 48, 24 * 24
 
@@ -132,27 +140,50 @@ def likeness(design: np.ndarray, device: np.ndarray, width: float, thresholds: d
 
 
 def _background(lab: np.ndarray, free: np.ndarray) -> np.ndarray:
-    colors, counts = np.unique(np.round(lab[free] / 4).astype(np.int16), axis=0, return_counts=True)
-    return colors[counts.argmax()] * 4.0
+    steps = np.round(lab / 4).astype(np.int16)
+    colors, counts = np.unique(steps[free], axis=0, return_counts=True)
+    return np.median(lab[free & (steps == colors[counts.argmax()]).all(2)], axis=0)
 
 
-def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float) -> float | None:
+def _around(lab: np.ndarray, scale: float) -> np.ndarray:
+    size = min(2 * round(AROUND_DP * scale / 2) + 1, 255)
+    values = np.clip(lab * (2.55, 1, 1) + (0, 128, 128), 0, 255).astype(np.uint8)
+    return cv2.medianBlur(values, max(3, size)).astype(np.float32) / (2.55, 1, 1) - (0, 128, 128)
+
+
+def _drawn_color(lab: np.ndarray, away: np.ndarray, ink: np.ndarray) -> np.ndarray:
+    """The color of the pixels furthest from the background: the others are mixed with it at the edges."""
+    return np.median(lab[ink & (away >= np.percentile(away[ink], 70))], axis=0)
+
+
+def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float, part: float = DRAWN_PART) -> float | None:
     """How much of what is drawn on the background both sides have, 0 to 1. An icon covers a few percent of its button,
-    so another icon hardly changes the percentage of the whole button. None without a small drawing on a plain background."""
+    so another icon hardly changes the percentage of the whole button. Another color of the same drawing counts too.
+    None without a small drawing."""
     h, w = min(i.shape[0] for i in images), min(i.shape[1] for i in images)
     images, free = [i[:h, :w] for i in images], [f[:h, :w] for f in free]
     if (free[0] & free[1]).sum() < 64:
         return None
-    ink = [(np.abs(i - _background(i, f)).sum(2) > DRAWN_LAB) & f for i, f in zip(images, free)]
-    if max(i.sum() for i in ink) < 8 or max(i.mean() for i in ink) > DRAWN_PART:
+    # Of one color, a gradient or a picture: the second finds an icon on any of them, the first also a large shape.
+    results = [_same_drawing(images, free, [np.abs(i - g).sum(2) for i, g in zip(images, ground)], scale, part)
+               for ground in ([_background(i, f) for i, f in zip(images, free)], [_around(i, scale) for i in images])]
+    return min((r for r in results if r is not None), default=None)
+
+
+def _same_drawing(images: list[np.ndarray], free: list[np.ndarray], away: list[np.ndarray], scale: float, part: float) -> float | None:
+    ink = [(a > DRAWN_LAB) & f for a, f in zip(away, free)]
+    if max(i.sum() for i in ink) < 8 or max(i.mean() for i in ink) > part:
         return None
     near, move = 2 * max(1, round(scale)) + 1, max(1, round(DRAWN_MOVE_DP * scale))
+    tint = 0.0
+    if min(i.sum() for i in ink) >= 8:
+        tint = float(deltaE_ciede2000(*(_drawn_color(i, a, k) for i, a, k in zip(images, away, ink))))
     ys, xs = np.nonzero(ink[0] | ink[1])
     box = slice(max(ys.min() - move, 0), ys.max() + move + 1), slice(max(xs.min() - move, 0), xs.max() + move + 1)
-    images, free, ink = ([x[box] for x in v] for v in (images, free, ink))
-    wide = [cv2.dilate(i.astype(np.uint8), np.ones((near, near), np.uint8)).astype(bool) for i in ink]
+    images, free, ink, away = ([x[box] for x in v] for v in (images, free, ink, away))
+    wide = [cv2.dilate(((a > DRAWN_LAB * DRAWN_FAINT) & f).astype(np.uint8), np.ones((near, near), np.uint8)).astype(bool) for a, f in zip(away, free)]
     h, w = ink[0].shape
-    best = 0.0
+    best, shown = 0.0, (ink[0] | ink[1], ink[0] ^ ink[1])
     for dy in range(-move, move + 1):
         for dx in range(-move, move + 1):
             if abs(dy) >= h or abs(dx) >= w:
@@ -163,9 +194,18 @@ def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float) -> f
             drawn = (ink[0][one] | ink[1][two]) & both
             alone = ((ink[0][one] & ~wide[1][two]) | (ink[1][two] & ~wide[0][one])) & both
             alone &= np.abs(images[0][one] - images[1][two]).sum(2) > DRAWN_LAB / 2  # a step in a gradient is no edge
-            if drawn.any():
-                best = max(best, 1 - alone.sum() / drawn.sum())
-    return min(1.0, best + DRAWN_EDGE)
+            if drawn.any() and (same := 1 - alone.sum() / drawn.sum()) >= best:
+                best, shown = same, (drawn, alone)
+    # One by one too: the outline of a wide field must not hide another icon in it.
+    drawn, alone = shown
+    join = 2 * max(1, round(DRAWN_GAP_DP * scale / 2)) + 1
+    n, groups = cv2.connectedComponents(cv2.dilate(drawn.astype(np.uint8), np.ones((join, join), np.uint8)))
+    size, off = (np.bincount(groups[v], minlength=n) for v in (drawn, alone))
+    large = size >= DRAWN_SMALL_DP2 * scale * scale
+    if large.any():
+        best = min(best, float((1 - off[large] / size[large]).min()))
+    best = min(1.0, best + DRAWN_EDGE)
+    return best if tint <= SEEN_DELTA_E else min(best, max(0.0, 1 - tint / 50))
 
 
 def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, dict | None]] = (), slack_dp: float = 4, shapes: bool = False) -> float | None:
@@ -180,9 +220,8 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
     scale = min(design.scale, device.scale)
     images, free = [], []
     for side, o, areas, (w, h) in ((design, a, [d for d, _ in skip], sizes[0]), (device, b, [c for _, c in skip if c], sizes[1])):
-        k = side.scale
         x, y = o["x"] + left, o["y"] + top
-        part = side.image[round(y * k):round((y + h) * k), round(x * k):round((x + w) * k)]
+        part = side.at(scale)[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)]
         size = max(1, round(w * scale)), max(1, round(h * scale))
         if not part.size:
             return None
@@ -221,6 +260,6 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
     (w0, h0), (w1, h1) = sizes
     if abs(w0 - w1) > slack_dp or abs(h0 - h1) > slack_dp:
         same *= min(w0, w1) * min(h0, h1) / (max(w0, w1) * max(h0, h1))
-    if shapes and (drawn := drawing(images, free, scale)) is not None:
-        same = min(same, drawn)
+    if (drawn := drawing(images, free, scale, DRAWN_PART if shapes else TEXT_PART)) is not None:
+        same = min(same, drawn) if shapes else max(same, drawn)
     return int(1000 * same) / 10  # rounded down, so 100% means no difference

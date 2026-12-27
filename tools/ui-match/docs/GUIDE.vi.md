@@ -116,11 +116,22 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 ### Button, icon và popup
 
 - **Trong một màn hình**, mỗi layer tên `#tag` và mỗi chữ được so riêng: vị trí, kích thước, chữ và màu. Icon cần đặt tên
-  trên Figma như `#icon_sunroof` và gắn cùng `testTag` trong app. Không có tên thì chỉ thấy nó qua đường khoanh đỏ.
+  trên Figma như `#icon_sunroof` và gắn cùng `testTag` trong app. Không có tên thì nó được so
+  chung với phần tử bao quanh, và không được so nếu phần tử đó chỉ là chữ kèm icon, ví dụ một mục của thanh điều hướng.
 - **Popup đang mở hay button đang bấm** là một trạng thái khác của màn hình: vẽ thành frame riêng, ví dụ `Home / Popup open`,
   rồi dùng `prepare` trong `screens.yaml` để mở nó. `Dialog` và `Popup` của Compose có trong ảnh chụp.
 - **Chỉ một phần nhỏ**: chọn frame của nó ở trang **Thiết kế** và đánh dấu **Component**. Test chỉ dựng riêng phần đó, đúng cỡ
   frame. Các variant của component Figma cũng có trong danh sách, ví dụ `Button / State=Pressed`.
+
+### Không cần device: Robolectric
+
+Đánh dấu **Robolectric** ở trang **Chạy so sánh**, hoặc chạy `ui-match run --screen <id> --robolectric`. Màn hình được vẽ ngay trên máy này
+bằng chính phần vẽ của Android. Không cần device hay emulator, và không đổi gì trong file build của app.
+
+- **Dùng trong lúc đang viết UI.** Từ lần chạy thứ hai, ba màn hình mất khoảng 15 giây.
+- Lần đầu cần mạng để tải Android dùng cho Robolectric từ Maven.
+- Cỡ màn hình lấy theo device đã dùng gần nhất, chưa có thì theo thiết kế.
+- Nó không phải device thật: không có font, cài đặt và thanh hệ thống của hãng. Vì vậy **Verify** luôn cần device.
 
 ### Duyệt từng lỗi
 
@@ -134,7 +145,7 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 - **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
 - **PASS** của một phần tử: đúng vị trí, kích thước, chữ, cỡ chữ, màu, bo góc, và ảnh của nó giống Figma từ 95% trở lên. Đúng số đo mà ảnh
-  giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Icon trên nền trơn được so riêng phần nét vẽ, vì icon chỉ chiếm vài phần trăm của nút. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
+  giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Icon được so riêng cả nét vẽ lẫn màu, vì icon chỉ chiếm vài phần trăm của nút. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
 - **FAIL**: UI khác thiết kế.
 - **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
 

@@ -109,6 +109,9 @@ Code rules:
 `ui-match run --screen <id> --build --json`, and run your behaviour tests. With several devices connected,
 the one chosen on the **Device** page is used; `--device <serial>` or `--all-devices` overrides it.
 
+Without a device, or for quick fix rounds, use `ui-match run --screen <id> --robolectric --json`: it draws the screen on this
+computer and needs no APK. It counts as a fix round like any other run. Your behaviour tests and step 7 still need a device.
+
 | Exit code | Meaning | Do |
 |---|---|---|
 | 0 | PASS | Next screen. |

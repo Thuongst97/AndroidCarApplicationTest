@@ -119,11 +119,22 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 ### Buttons, icons and popups
 
 - **Inside a screen**, every layer named `#tag` and every text is compared on its own: position, size, text and colors.
-  An icon needs a name such as `#icon_sunroof` in Figma and the same `testTag` in the app. Without it only the red outlines show it.
+  An icon needs a name such as `#icon_sunroof` in Figma and the same `testTag` in the app. Without a name it is compared as part of the
+  element around it, and not at all when that element is only a label with an icon, such as an item of a navigation bar.
 - **An open popup or a pressed button** is another state of the screen: draw it as its own frame, such as `Home / Popup open`,
   and let `prepare` in `screens.yaml` open it. Compose `Dialog` and `Popup` are part of the picture.
 - **One small part alone**: choose its frame on **Designs** and tick **Component**. The test shows only that part, at the size
   of the frame. The variants of a Figma component are in the list too, such as `Button / State=Pressed`.
+
+### Without a device: Robolectric
+
+Tick **Robolectric** on **Run comparison**, or run `ui-match run --screen <id> --robolectric`. Your screens are drawn on this computer with
+Android's own drawing code. No device, no emulator, and nothing changes in the build files of the app.
+
+- **Use it while you write the UI.** After the first run, three screens take about 15 seconds.
+- The first run downloads Android for Robolectric, so it needs a connection to Maven.
+- The size is that of the last device you used, or of the design when there was none.
+- It is not the device: fonts, settings and system bars of the maker are missing. **Verify** therefore always needs a device.
 
 ### Decide on each difference
 
@@ -137,7 +148,7 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 - **PASS** of a screen: the score is at least 95% and no open difference is High.
 - **PASS** of an element: its place, size, text, font size, color and corner radius are right, and its picture is at least 95% like Figma. When only
-  the picture is less alike, such as another icon or font, that is a Medium difference to look at. An icon on a plain background is also compared alone, because it covers only a few percent of its button. Elements inside it are judged on their own. Both limits are in **Settings**.
+  the picture is less alike, such as another icon or font, that is a Medium difference to look at. An icon is also compared alone, in shape and color, because it covers only a few percent of its button. Elements inside it are judged on their own. Both limits are in **Settings**.
 - **FAIL**: the UI differs from the design.
 - **ERROR**: it could not compare (build, device, wrong size). Fix the cause and run again.
 
