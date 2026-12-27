@@ -4,11 +4,13 @@ from __future__ import annotations
 import re
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from . import progress
 from .elements import Node, flatten
 
 API = "https://api.figma.com/v1"
@@ -37,7 +39,7 @@ def parse_link(link: str) -> tuple[str, str | None]:
 
 class FigmaClient:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
-        self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=60, transport=transport)
+        self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=180, transport=transport)  # many large frames take Figma a while
         # Image links point to another host, which must not receive the token.
         self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
         self._sleep = sleep
@@ -54,7 +56,9 @@ class FigmaClient:
             if wait > MAX_WAIT_S or attempt == 2:
                 raise FigmaError("Đã hết lượt gọi Figma API.", f"Figma yêu cầu chờ {_duration(wait)}. "
                                  "Tài khoản View hoặc Collab chỉ có khoảng 20 lượt mỗi tháng.")
+            progress.waiting(wait)
             self._sleep(wait)
+            progress.waiting(0)
         if r.is_success:
             return r.json()
         raise _error(r)
@@ -71,11 +75,13 @@ class FigmaClient:
                     box = child["absoluteBoundingBox"]
                     found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "w": round(box["width"]), "h": round(box["height"])})
 
+        progress.report("read")
         for page in self._get(f"/files/{file_key}", depth=3)["document"]["children"]:
             walk(page)
         return found
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
+        progress.report("read")
         data = self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids))["nodes"]
         missing = [n for n in node_ids if not data.get(n)]
         if missing:
@@ -84,18 +90,27 @@ class FigmaClient:
 
     def images(self, file_key: str, node_ids: list[str], scale: float) -> dict[str, bytes]:
         scale = min(4.0, max(0.01, scale))
+        progress.report("render")
         links = self._get(f"/images/{file_key}", ids=",".join(node_ids), format="png", scale=f"{scale:g}")["images"]
+        if missing := next((n for n in node_ids if not links.get(n)), None):
+            raise FigmaError(f"Figma không xuất được ảnh của frame {missing}.", "Kiểm tra frame có đang bị ẩn không.")
         images = {}
-        for n in node_ids:
-            if not links.get(n):
-                raise FigmaError(f"Figma không xuất được ảnh của frame {n}.", "Kiểm tra frame có đang bị ẩn không.")
-            try:
-                r = self._files.get(links[n])  # the link expires, so download it now
-                r.raise_for_status()
-            except httpx.HTTPError:
-                raise FigmaError(f"Không tải được ảnh của frame {n}.", "Kiểm tra mạng rồi Sync lại.") from None
-            images[n] = r.content
+        progress.report("download", 0, len(node_ids))
+        with ThreadPoolExecutor(4) as pool:
+            jobs = {pool.submit(self._image, links[n]): n for n in node_ids}  # the links expire, so download them now
+            for job in as_completed(jobs):
+                try:
+                    images[jobs[job]] = job.result()
+                except httpx.HTTPError:
+                    pool.shutdown(cancel_futures=True)
+                    raise FigmaError(f"Không tải được ảnh của frame {jobs[job]}.", "Kiểm tra mạng rồi Sync lại.") from None
+                progress.report("download", len(images), len(node_ids))
         return images
+
+    def _image(self, link: str) -> bytes:
+        r = self._files.get(link)
+        r.raise_for_status()
+        return r.content
 
 
 def _seconds(value: str | None) -> int:

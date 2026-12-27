@@ -1,12 +1,12 @@
 <div class="stack" style="gap:20px">
-<form class="form" hx-post="/projects/{{ project.id }}/designs/figma-check" hx-target="#figma" hx-disabled-elt="find button">
+<form class="form" hx-post="/projects/{{ project.id }}/designs/figma-check" hx-target="#figma" hx-disabled-elt="find button" data-busy="Đang đọc Figma…">
   <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Chỉ cần quyền đọc file (file_content:read). {{ token.where|t }} <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer" title="Trong Figma: Security, Personal access tokens">Tạo token trong Figma</a></span></label>
   <label class="field">Link file Figma<input type="url" name="link" required value="{{ link or '' }}" placeholder="https://www.figma.com/design/…"></label>
   <div style="padding-top:26px"><button>Kiểm tra và lấy danh sách frame</button></div>
 </form>
 {% if check %}<div class="notice {{ check.kind }}" role="status"><p><b>{{ check.title|t }}</b></p>{% if check.text %}<p>{{ check.text|t }}</p>{% endif %}</div>{% endif %}
 {% if frames %}
-<form method="post" action="/projects/{{ project.id }}/designs/figma-sync" class="stack" style="gap:16px">
+<form method="post" action="/projects/{{ project.id }}/designs/figma-sync" class="stack" style="gap:16px" data-progress>
   <input type="hidden" name="file_key" value="{{ file_key }}">
   <div class="scroll"><table>
     <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th></tr></thead>

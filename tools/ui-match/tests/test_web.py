@@ -211,3 +211,20 @@ def test_the_menu_switches_between_projects(store):
     a, b = (web.post("/projects", data={"name": n}).json()["id"] for n in ("aa", "bb"))
     page = web.get(f"/projects/{a}/pipeline").text
     assert f'href="/projects/{b}/pipeline"' in page and 'href="/language/en"' in page
+
+
+def test_a_slow_form_tells_what_it_is_doing(web, monkeypatch):
+    from ui_match.services import figma, progress
+    p, seen = web.project(name="climate"), []
+    write = progress.report
+    monkeypatch.setattr(progress, "report", lambda *a, **k: (write(*a, **k), seen.append(progress.of("page-key-1"))))
+    form = {"file_key": "FILE", "node": "1:1", "screen_1:1": "climate", "progress": "page-key-1"}
+    r = web.post(f"/projects/{p}/designs/figma-sync", data=form)
+    assert r.json()["url"] == f"/projects/{p}/cases"
+    assert [(m["step"], m["done"], m["total"]) for m in seen] == [("read", 0, 0), ("render", 0, 0), ("download", 0, 1), ("download", 1, 1), ("write", 0, 1)]
+    assert web.get("/progress/page-key-1").json() == {}, "nothing is left when the work is done"
+    monkeypatch.setattr(figma.FigmaClient, "nodes", lambda *a: (_ for _ in ()).throw(figma.FigmaError("Sai token Figma.")))
+    r = web.post(f"/projects/{p}/designs/figma-sync", data=form)
+    assert r.status_code == 400 and "token" in r.json()["detail"] and progress.of("page-key-1") == {}
+    page = web.get(f"/projects/{p}/designs").text
+    assert all(f'data-step="{x}"' in page for x in progress.STEPS)

@@ -11,7 +11,7 @@ from sqlmodel import select
 from ..i18n import LANGUAGES, script
 from ..models import Finding, Project, Run, RunScreen
 from ..sample import load_sample
-from ..services import approvals, figma, pipeline, start, token, workflow
+from ..services import approvals, figma, pipeline, progress, start, token, workflow
 from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
 from ..services.report import not_checked_count, run_screens, when
 from ..store import UserError, create_project, latest_design, screens_of
@@ -65,7 +65,8 @@ def new_project(request: Request, repo: str = ""):
 
 @router.post("/projects")
 def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
-                 repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = ""):
+                 repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = "",
+                 progress_key: Annotated[str, Form(alias="progress")] = ""):
     then = "pipeline"
     if repo_dir.strip():
         folder = Path(repo_dir.strip()).expanduser()
@@ -81,17 +82,19 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
                 raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
             key, node = figma.parse_link(link)
             client = request.app.state.figma(value or None)
-            frames, _ = start.choose(client.frames(key), node, [], False)
-            if value:
-                token.save(value)  # only a token that works
-            project = start.from_frames(store, s, folder, client, key, frames)["project"]
+            with progress.track(progress_key):
+                frames, _ = start.choose(client.frames(key), node, [], False)
+                if value:
+                    token.save(value)  # only a token that works
+                project = start.from_frames(store, s, folder, client, key, frames)["project"]
             then = "cases"
         if title.strip():
             project.title = title.strip()[:100]
     else:
         project = create_project(s, name.strip(), title.strip()[:100])
     s.commit()
-    return project_info(project) if wants_json(request) else go(f"/projects/{project.id}/{then if project.repo_dir else 'designs'}")
+    url = f"/projects/{project.id}/{then if project.repo_dir else 'designs'}"
+    return {**project_info(project), "url": url} if wants_json(request) else go(url)
 
 
 @router.post("/sample")

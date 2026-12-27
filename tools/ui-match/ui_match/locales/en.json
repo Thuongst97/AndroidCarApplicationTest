@@ -303,7 +303,17 @@
   "Mất kết nối với UI Match, đang nối lại": "No connection to UI Match. Trying again",
   "Đang khởi động": "Starting",
   "Tạo token trong Figma": "Create a token in Figma",
-  "Trong Figma: Security, Personal access tokens": "In Figma: Security, Personal access tokens"
+  "Trong Figma: Security, Personal access tokens": "In Figma: Security, Personal access tokens",
+  "Đang tạo test case": "Creating test cases",
+  "Đọc thiết kế từ Figma": "Read the design from Figma",
+  "Figma xuất ảnh các màn hình": "Figma draws the pictures of the screens",
+  "Tải ảnh về": "Download the pictures",
+  "Đo thành phần và viết test case": "Measure the elements and write the test cases",
+  "Figma thường mất nhiều thời gian nhất ở bước xuất ảnh. Bạn cứ để trang này mở.": "Drawing the pictures usually takes Figma the longest. Keep this page open.",
+  "Figma đang giới hạn lượt gọi, UI Match tự thử lại sau": "Figma limits the number of requests. UI Match tries again in",
+  "Đóng và sửa lại": "Close and change it",
+  "UI Match gặp lỗi. Xem cửa sổ đang chạy UI Match để biết lý do.": "Something went wrong in UI Match. The window that runs UI Match shows the reason.",
+  "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không.": "The connection to UI Match is gone. Check that UI Match still runs."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",

@@ -374,3 +374,21 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 @media (max-width: 640px) { .viewer .panes { grid-template-columns: minmax(0, 1fr); } .language-menu summary span { display: none; } .screen .next { grid-column: 1 / -1 !important; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 860px) { .running { margin-left: 4px; } .run-note { padding: 0 10px; } .run-note b { display: none; } }
+
+/* The window that shows what a slow form is doing */
+.working { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 64px rgb(23 24 27 / .28); }
+.working::backdrop { background: rgb(23 24 27 / .45); }
+.working h2 { margin: 0 0 14px; }
+.working ol { list-style: none; margin: 0 0 14px; padding: 0; }
+.working li { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--ink-3); }
+.working li [data-count] { margin-left: auto; }
+.working li i { position: relative; width: 18px; height: 18px; border: 2px solid var(--line-strong); border-radius: 50%; flex: none; }
+.working li.now { color: var(--ink); font-weight: 500; }
+.working li.now i { border-color: var(--line); border-top-color: var(--accent); animation: turn .9s linear infinite; }
+.working li.done { color: var(--ink-2); }
+.working li.done i { border-color: var(--ink); background: var(--ink); }
+.working li.done i::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 3px; height: 7px; border: solid var(--surface); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.working.failed li.now i { border-color: var(--error); animation: none; }
+.working .notice { margin-bottom: 14px; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .working li.now i { animation: none; } }

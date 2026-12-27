@@ -72,10 +72,11 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
     @app.exception_handler(figma.FigmaError)
     @app.exception_handler(SizeMismatch)
     async def explain(request: Request, error: Exception):
+        said = " ".join(t(x) for x in (error.title, error.help_text) if x) if isinstance(error, figma.FigmaError) else t(str(error))
         if "text/html" in request.headers.get("accept", "") and "hx-request" not in request.headers:
             back = urlparse(request.headers.get("referer", "")).path or "/"
-            return render(request, "error.html", {"message": str(error), "back": back}, 400)
-        return JSONResponse({"detail": t(str(error))}, 400)
+            return render(request, "error.html", {"message": said, "back": back}, 400)
+        return JSONResponse({"detail": said}, 400)
 
     from .routes import designs, live as live_routes, mapping, pages, runs
     for module in (pages, designs, mapping, runs, live_routes):

@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
-from ..services import cases, start, token, workflow
+from ..services import cases, progress, start, token, workflow
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
 from ..services.normalize import frame_dp, px_to_dp
@@ -119,14 +119,22 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
             raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
         chosen[name] = str(node)
     key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
-    if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
-        frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name)} for name, n in chosen.items()]
-        await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
-        done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
-    else:
-        done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
+    with progress.track(str(form.get("progress") or "")):
+        if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
+            frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name)} for name, n in chosen.items()]
+            await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
+            done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
+        else:
+            done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
     s.commit()
-    return {"designs": [d.id for d in done]} if wants_json(request) else go(f"/projects/{project.id}/cases")
+    url = f"/projects/{project.id}/cases"
+    return {"designs": [d.id for d in done], "url": url} if wants_json(request) else go(url)
+
+
+@router.get("/progress/{key}")
+def progress_of(key: str):
+    """The page asks for this while it waits for a slow form."""
+    return progress.of(key)
 
 
 @router.get("/designs/{design_id}/image")

@@ -141,10 +141,70 @@
   }
 
   // A form that takes a while says so, and cannot be sent twice.
-  for (const form of $$("form[data-busy]")) form.addEventListener("submit", () => {
-    const button = $("button", form);
+  // Both listeners are on the document, because htmx puts new forms into the page.
+  document.addEventListener("submit", (e) => {
+    const button = e.target.matches("form[data-busy]") && $("button", e.target);
+    if (!button) return;
+    const text = button.textContent;
     button.disabled = true;
-    button.textContent = form.dataset.busy;
+    button.textContent = e.target.dataset.busy;
+    e.target.addEventListener("htmx:afterRequest", () => { button.disabled = false; button.textContent = text; }, { once: true });
+  });
+
+  // ---- Forms that wait for Figma: a window shows each step -------------------------------------------
+  // data-progress="link": only when the field `link` is filled in, because without it nothing is slow.
+  document.addEventListener("submit", async (e) => {
+    const form = e.target, box = $("[data-working]");
+    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.elements[form.dataset.progress].value.trim())) return;
+    e.preventDefault();
+    const data = new FormData(form), begun = Date.now(), steps = $$("[data-step]", box);
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
+    data.append("progress", key);
+    const note = $("[data-working-note]", box), wait = $("[data-working-wait]", box), error = $("[data-working-error]", box), close = $("[data-working-close]", box);
+    const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    const show = (m) => {
+      const at = steps.findIndex((x) => x.dataset.step === m.step);
+      steps.forEach((x, i) => {
+        x.className = i < at ? "done" : i === at ? "now" : "";
+        $("[data-count]", x).textContent = i === at && m.total ? `${m.done}/${m.total}` : "";
+      });
+      wait.hidden = !m.wait_s;
+      if (m.wait_s) $("b", wait).textContent = minutes(m.wait_s);
+    };
+    const stop = (e) => e.preventDefault(); // Escape would only hide the work, not end it
+    show({ step: "read" });
+    note.hidden = false; error.hidden = close.hidden = true;
+    box.classList.remove("failed");
+    box.addEventListener("cancel", stop);
+    box.showModal();
+    let working = true;
+    const clock = setInterval(() => { $("[data-working-time]", box).textContent = minutes((Date.now() - begun) / 1000); }, 500);
+    (async () => {
+      while (working) {
+        await new Promise((r) => setTimeout(r, 400));
+        const m = await fetch(`/progress/${key}`).then((r) => r.json()).catch(() => ({}));
+        if (working && m.step) show(m);
+      }
+    })();
+    let problem;
+    try {
+      const r = await fetch(form.action, { method: "POST", body: data, headers: { accept: "application/json" } });
+      const said = await r.json().catch(() => ({}));
+      if (r.ok && said.url) {
+        working = false; clearInterval(clock);
+        steps.forEach((x) => { x.className = "done"; $("[data-count]", x).textContent = ""; });
+        location.assign(said.url);
+        return;
+      }
+      problem = typeof said.detail === "string" ? said.detail : "UI Match gặp lỗi. Xem cửa sổ đang chạy UI Match để biết lý do.";
+    } catch { problem = "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không."; }
+    working = false; clearInterval(clock);
+    box.removeEventListener("cancel", stop);
+    box.classList.add("failed");
+    note.hidden = wait.hidden = true; error.hidden = close.hidden = false;
+    $("p", error).textContent = problem;
+    close.onclick = () => box.close();
+    close.focus();
   });
 
   // ---- Test cases: one button, which sends notes as soon as there is one ------------------------

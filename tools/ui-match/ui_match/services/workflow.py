@@ -9,7 +9,7 @@ from sqlmodel import Session
 from ..models import Design, Project, Screen
 from ..store import Store, UserError, add_design, create_project, latest_capture, latest_design, parse_spec, project_by_name, read_json, \
     screen_named, screens_of, spec_hash, text_of
-from . import approvals, cases, codegen, figma
+from . import approvals, cases, codegen, figma, progress
 from .repo import RepoConfig, load_config, write_if_changed
 
 
@@ -84,7 +84,8 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
     specs = {name: figma.to_spec(frames[node], name, key, project.frame_unit, project.density_dpi) for name, node in chosen.items()}
     config = config_of(project)
     designs = []
-    for name, node in chosen.items():
+    for n, (name, node) in enumerate(chosen.items()):
+        progress.report("write", n, len(chosen))
         screen = screen_named(s, project.id, name, create=True)
         screen.figma_node = node
         spec = specs[name]
