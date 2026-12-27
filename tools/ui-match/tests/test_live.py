@@ -131,18 +131,25 @@ def test_nobody_touches_the_device_while_a_test_runs(web):
         assert len(FakeScreen.sent) == sent
 
 
-def test_a_still_screen_does_not_restart_the_encoder():
-    from ui_match.services.rtc import Video
+def test_a_still_screen_does_not_restart_the_encoder(monkeypatch):
+    from ui_match.services import rtc
+    monkeypatch.setattr(rtc, "STILL_S", 0)
 
     async def play():
         asked = []
-        video = Video(lambda: asked.append(1))
+        video = rtc.Video(lambda: asked.append(1))
         assert not video.repeat(), "nothing to show yet"
         video.feed("config", b"c")
         video.feed("key", b"k")
-        assert bytes(await video.recv()) == b"ck" and video.repeat() and bytes(await video.recv()) == b"ck"
-        video.feed("delta", b"d")
-        assert not video.repeat(), "the last key frame is an old picture now"
+        video.feed("delta", b"d")  # encoders make a still picture better for a moment
+        first = [await video.recv(), await video.recv()]
+        assert video.repeat()
+        packets = first + [await video.recv(), await video.recv()]
+        assert [bytes(x) for x in packets] == [b"ck", b"d"] * 2 and len({x.pts // 100 for x in packets}) == 4
+        assert video.repeat() and video.repeat() and video._queue.qsize() == 2, "not for ever"
+        monkeypatch.setattr(rtc, "STILL_S", 60)
+        assert not video.repeat(), "a picture was lost while the screen changes"
+        assert not asked
         video.stop()
     asyncio.run(play())
 
