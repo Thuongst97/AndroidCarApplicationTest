@@ -7,4 +7,5 @@
 <tbody>{% for name, cells in table %}<tr><td class="mono"><b>{{ name }}</b></td>{% for c in cells %}<td>{% if c %}<div class="row" style="gap:10px">{{ m.verdict(c.result) }}<a href="{{ c.href }}">Xem</a></div>{% if c.score %}<div style="margin-top:4px">{{ m.score_line(c.score) }}</div>{% endif %}{% if c.error %}<div class="small muted">{{ c.error|t }}</div>{% endif %}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
 <tfoot><tr><td>Cả run</td>{% for r in runs %}<td><div class="row" style="gap:10px">{{ m.verdict(r.status) }}<a href="/runs/{{ r.id }}{{ '' if r.status in ('RUNNING', 'QUEUED') else '/report' }}">Run {{ r.id }}</a></div>{% for v in r.violations %}<div class="small" style="color:var(--error)">{{ v|t }}</div>{% endfor %}</td>{% endfor %}</tr></tfoot></table></div>
 </div>
+{% if active %}<div class="lives">{% for r in runs if r.serial and r.active %}<section><h2>{{ r.device }}</h2>{{ m.live(r.serial) }}</section>{% endfor %}</div>{% endif %}
 {% endblock %}

@@ -59,15 +59,31 @@ def list_serials(runner: Runner = run, adb: str | None = None) -> list[str]:
 
 
 def list_devices(runner: Runner = run, adb: str | None = None) -> list[DeviceInfo]:
-    return [Device(s, runner, adb).info() for s in list_serials(runner, adb)]
+    """The devices that answer. One that is still starting must not hide the others."""
+    found = []
+    for serial in list_serials(runner, adb):
+        try:
+            found.append(Device(serial, runner, adb).info())
+        except DeviceError:
+            pass
+    return found
 
 
 class Device:
     def __init__(self, serial: str, runner: Runner = run, adb: str | None = None, tick=None):
         self.serial, self._run, self._adb, self._tick = serial, runner, adb or find_adb(), tick
 
+    def argv(self, *args: str) -> list[str]:
+        return [self._adb, "-s", self.serial, *args]
+
+    def connect(self) -> str:
+        """For a device on the network, whose serial is its address. Returns what adb said."""
+        # After a restart adb still holds the dead connection and would answer "already connected".
+        self._run([self._adb, "disconnect", self.serial], timeout=10)
+        return self._run([self._adb, "connect", self.serial], timeout=15).text.strip()[:200]
+
     def adb(self, *args: str, timeout: float = 60, **kw) -> Done:
-        done = self._run([self._adb, "-s", self.serial, *args], timeout=timeout, tick=self._tick, **kw)
+        done = self._run(self.argv(*args), timeout=timeout, tick=self._tick, **kw)
         if done.timed_out:
             raise DeviceError(f"Device {self.serial} không trả lời sau {timeout:g} giây (adb {args[0]}).")
         return done

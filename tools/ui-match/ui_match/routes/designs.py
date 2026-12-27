@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
 from ..services import cases, start, token, workflow
+from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
 from ..services.normalize import frame_dp, px_to_dp
 from ..services.report import when
@@ -195,22 +196,30 @@ def shot(store, s, project: Project, name: str | None) -> dict | None:
             "source": "Compose test" if c.source == "compose_test" else "chụp nhanh", "warning": row and row["warning"], "shape": views.shape(c.width_px, c.height_px)}
 
 
-@router.get("/projects/{project_id}/capture")
-def capture_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None):
+@router.get("/projects/{project_id}/device")
+def device_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None):
     project = find(s, Project, project_id)
     names = [x.name for x in screens_of(s, project.id)]
     current = screen if screen in names else names[0] if names else None
     found, problem = devices(request)
-    return page(request, "capture.html", project=project, page="capture", screens=names, current=current, devices=found, device_error=problem,
+    starting = [x for x in connected(request) if x not in {d["serial"] for d in found}]
+    chosen = project.device or next(iter([*(d["serial"] for d in found), *starting]), None)
+    return page(request, "device.html", project=project, page="device", screens=names, current=current, devices=found, device_error=problem,
+                chosen=chosen, starting=starting, info=next((d for d in found if d["serial"] == chosen), None),
                 shot=shot(store, s, project, current))
+
+
+def connected(request: Request) -> list[str]:
+    try:
+        return request.app.state.list_serials()
+    except DeviceError:
+        return []
 
 
 @router.get("/devices")
 def get_devices(request: Request):
-    found, problem = devices(request)
-    if "hx-request" in request.headers:
-        return page(request, "_devices.html", devices=found, device_error=problem)
-    return {"devices": found, "error": problem}
+    """Only the serials: pages ask often, to notice a device that was just connected."""
+    return {"serials": connected(request)}
 
 
 @router.post("/projects/{project_id}/captures")

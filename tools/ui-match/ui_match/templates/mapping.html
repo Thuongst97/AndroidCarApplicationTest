@@ -7,7 +7,7 @@
   <form><label class="field">Screen<select name="screen" data-autosubmit>{% for s in screens %}<option {{ "selected" if s == screen_id }}>{{ s }}</option>{% endfor %}</select></label></form>
 </div>
 {% if not design or (not capture and not pairs) %}
-<div class="notice">{% if not design %}<p>Screen này chưa có thiết kế. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></p>{% endif %}{% if not capture %}<p>Screen này chưa có ảnh từ device. <a href="/projects/{{ project.id }}/capture?screen={{ screen_id }}">Chụp UI</a> hoặc <a href="/projects/{{ project.id }}/run">chạy Compose test</a></p>{% endif %}</div>
+<div class="notice">{% if not design %}<p>Screen này chưa có thiết kế. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></p>{% endif %}{% if not capture %}<p>Screen này chưa có ảnh từ device. <a href="/projects/{{ project.id }}/device?screen={{ screen_id }}">Chụp UI</a> hoặc <a href="/projects/{{ project.id }}/run">chạy Compose test</a></p>{% endif %}</div>
 {% else %}
 <div class="stack" data-mapping data-url="/projects/{{ project.id }}/mappings" data-screen="{{ screen_id }}">
 <div class="viewer {{ design.shape }}" data-look>

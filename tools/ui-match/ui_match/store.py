@@ -50,6 +50,8 @@ class Store:
         with self.engine.begin() as c:  # a database of an older version
             if "batch" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(run)")}:
                 c.exec_driver_sql("ALTER TABLE run ADD COLUMN batch INTEGER")
+            if "device" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(project)")}:
+                c.exec_driver_sql("ALTER TABLE project ADD COLUMN device VARCHAR")
 
     def session(self) -> Session:
         return Session(self.engine, expire_on_commit=False)

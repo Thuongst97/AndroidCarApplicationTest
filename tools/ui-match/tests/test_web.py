@@ -59,7 +59,7 @@ def test_image_flow_finds_a_missing_button(web):
 
 def test_every_page_opens(web):
     p = web.project(name="climate")
-    pages = ["", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "capture", "mapping", "run", "reports", "settings"))]
+    pages = ["", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "device", "mapping", "run", "reports", "settings"))]
     for url in pages:
         assert web.get(url or "/").status_code == 200, url
     web.post("/sample", follow_redirects=False)

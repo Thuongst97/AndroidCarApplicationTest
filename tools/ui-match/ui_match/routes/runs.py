@@ -29,6 +29,7 @@ def run_page(request: Request, project_id: int, s: S):
     project = find(s, Project, project_id)
     found, problem = devices(request)
     return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem,
+                chosen=project.device if any(d["serial"] == project.device for d in found) else found[0]["serial"] if found else None,
                 screens=[x.name for x in screens_of(s, project.id)])
 
 
@@ -73,7 +74,7 @@ def batch_page(request: Request, batch: int, s: S):
     states = [r.status for r in runs]
     return page(request, "batch.html", project=find(s, Project, runs[0].project_id), page="reports", batch=batch, table=table.items(),
                 result=runner.worst(states), active=not all(r.finished for r in runs),
-                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "build": r.device_build,
+                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "active": not r.finished, "build": r.device_build,
                        "violations": r.violations} for r in runs])
 
 
@@ -96,7 +97,7 @@ def run_progress(request: Request, run_id: int, s: S):
     rows = rows_of(s, run)
     log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
     return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
-                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "active": run.status in ("QUEUED", "RUNNING"),
+                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": run.serial, "active": run.status in ("QUEUED", "RUNNING"),
                      "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "done": done_count(rows)})
 
 

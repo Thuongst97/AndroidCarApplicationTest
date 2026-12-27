@@ -32,6 +32,7 @@ def parser() -> argparse.ArgumentParser:
 
     serve = commands.add_parser("serve", help=t("mở web app ở 127.0.0.1"))
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
     serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
 
     c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
@@ -138,7 +139,12 @@ def do_changes(a, store, s, project, tools):
     return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã Verify."]
 
 
-def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str]) -> list[str]:
+def own_addresses() -> list[str]:
+    from aioice.ice import get_host_addresses  # the addresses that the live screen uses, too
+    return get_host_addresses(use_ipv4=True, use_ipv6=False)
+
+
+def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str], preferred: str | None = None) -> list[str]:
     for serial in wanted or ():
         if serial not in serials:
             raise UserError(f"Không thấy device {serial}. Đang có: {', '.join(serials) or 'không có device nào'}.")
@@ -146,6 +152,8 @@ def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str])
         return list(dict.fromkeys(wanted))
     if not serials:
         raise UserError("Không có device nào đang kết nối.")
+    if len(serials) > 1 and not everything and preferred in serials:
+        return [preferred]  # chosen on the Device page
     if len(serials) > 1 and not everything:
         raise UserError(f"Có nhiều device, thêm --device hoặc --all-devices: {', '.join(serials)}.")
     return serials
@@ -160,7 +168,7 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    serials = pick_devices(a.device, a.all_devices, tools["serials"]()) if source == "compose" else [None]
+    serials = pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
     s.commit()
@@ -258,7 +266,11 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
         import uvicorn
 
         from .main import create_app
-        uvicorn.run(create_app(store), host="127.0.0.1", port=a.port)
+        if a.share:
+            for address in own_addresses():
+                note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
+            note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
+        uvicorn.run(create_app(store, shared=a.share), host="0.0.0.0" if a.share else "127.0.0.1", port=a.port)
         return 0
     try:
         if a.command in SETUP:

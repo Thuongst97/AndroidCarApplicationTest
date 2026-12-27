@@ -321,6 +321,169 @@
     events.addEventListener("end", () => { events.close(); location.reload(); });
   }
 
+  // ---- A test runs somewhere: said on every page ---------------------------------------------------
+  const running = $("[data-running]");
+  const repeat = (ms, work) => { // only while someone looks at the page
+    const step = async () => {
+      if (!document.hidden) { try { await work(); } catch { /* the server restarts */ } }
+      setTimeout(step, ms);
+    };
+    step();
+  };
+  repeat(2500, async () => {
+    const answer = await fetch(`/running?skip=${running.dataset.running}`);
+    const html = answer.ok ? await answer.text() : "";
+    if (running.innerHTML !== html) running.innerHTML = html; // rendered and escaped by the server
+  });
+
+  // ---- Device page: a device that was just connected appears by itself ------------------------------
+  for (const form of $$("[data-autosubmit]")) document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
+  if ($("#picker")) {
+    repeat(4000, async () => {
+      const { serials } = await (await fetch("/devices")).json();
+      const picker = $("#picker");
+      if (serials.sort().join(" ") === picker.dataset.serials) return;
+      if (!$("[data-live]")) return location.reload();
+      await htmx.ajax("GET", location.pathname, { target: "#picker", select: "#picker", swap: "outerHTML" });
+    });
+  }
+
+  // ---- The live screen of a device ------------------------------------------------------------------
+  // Video comes over WebRTC, touches go over a WebSocket. Both the page and the server connect again by themselves.
+  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
+  for (const box of $$("[data-live]")) {
+    const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
+    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false;
+    const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
+    const say = (state, text) => {
+      box.dataset.state = state;
+      $("[data-live-text]", box).textContent = state === "live" ? "Trực tiếp" : text;
+      $("[data-live-veil]", box).textContent = text || "";
+      for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
+    };
+
+    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); };
+    const call = async () => {
+      // The device sends H.264; the others are helpers, such as repeated packets.
+      const codecs = window.RTCRtpReceiver?.getCapabilities("video").codecs.filter((c) => /h264|rtx$/i.test(c.mimeType)) || [];
+      if (noVideo || !codecs.some((c) => /h264/i.test(c.mimeType))) return pictures();
+      const mine = peer = new RTCPeerConnection();
+      const line = mine.addTransceiver("video", { direction: "recvonly" });
+      line.setCodecPreferences(codecs);
+      if ("jitterBufferTarget" in line.receiver) line.receiver.jitterBufferTarget = 0;
+      mine.addEventListener("track", (e) => { video.srcObject = new MediaStream([e.track]); });
+      await mine.setLocalDescription(await mine.createOffer());
+      if (mine.iceGatheringState !== "complete") await new Promise((done) => {
+        mine.addEventListener("icegatheringstatechange", () => mine.iceGatheringState === "complete" && done());
+        setTimeout(done, 1500);
+      });
+      send({ t: "offer", sdp: mine.localDescription.sdp });
+      // A firewall can block the video. Then pictures go over the connection that the page has already.
+      setTimeout(() => { if (mine === peer && mine.connectionState !== "connected") pictures(); }, 8000);
+      mine.addEventListener("connectionstatechange", () => { if (mine === peer && mine.connectionState === "failed") pictures(); });
+    };
+    const hang = () => {
+      const [s, p] = [socket, peer];
+      socket = peer = null;
+      s?.close();
+      p?.close();
+    };
+    const connect = () => {
+      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}`);
+      mine.binaryType = "blob";
+      mine.addEventListener("open", () => call().catch(pictures));
+      mine.addEventListener("message", async (e) => {
+        if (mine !== socket) return;
+        if (e.data instanceof Blob) {
+          const old = image.src;
+          image.src = URL.createObjectURL(e.data);
+          if (old) URL.revokeObjectURL(old);
+          return;
+        }
+        const m = JSON.parse(e.data);
+        if (m.answer) return peer?.setRemoteDescription({ type: "answer", sdp: m.answer });
+        if ("locked" in m) {
+          locked = m.locked;
+          const run = $("[data-live-run]", box);
+          $("[data-live-lock]", box).hidden = !locked;
+          run.hidden = !locked?.run || location.pathname === `/runs/${locked.run}`;
+          run.href = `/runs/${locked?.run}`;
+          box.classList.toggle("locked", !!locked);
+          if (!m.state) say(box.dataset.state, $("[data-live-veil]", box).textContent);
+        }
+        if (m.displays?.length > 1 && pick.options.length !== m.displays.length) {
+          pick.replaceChildren(...m.displays.map((d) => new Option(d.name, d.id)));
+          pick.hidden = false;
+        }
+        if (m.w) {
+          size = m;
+          stage.style.setProperty("--ratio", m.w / m.h);
+        }
+        if (m.state) say(m.state, m.message || WAITING[m.state]);
+      });
+      mine.addEventListener("close", () => {
+        if (mine !== socket) return;
+        hang();
+        say("offline", "Mất kết nối với UI Match, đang nối lại");
+        setTimeout(() => { if (!socket && !document.hidden) connect(); }, 2000);
+      });
+    };
+    connect();
+    pick.addEventListener("change", () => { hang(); say("starting", WAITING.starting); connect(); });
+    document.addEventListener("visibilitychange", () => { // a hidden page must not keep the device busy
+      clearTimeout(away);
+      if (document.hidden) away = setTimeout(hang, 20000);
+      else if (!socket) connect();
+    });
+
+    // Touch: every finger or the left mouse button. Moves are sent once per frame.
+    const fingers = new Map();
+    let moved = false;
+    const at = (e) => {
+      const r = stage.getBoundingClientRect(), part = (v, from, length) => Math.min(1, Math.max(0, (v - from) / length));
+      return { x: Math.min(size.w - 1, Math.round(part(e.clientX, r.left, r.width) * size.w)), y: Math.min(size.h - 1, Math.round(part(e.clientY, r.top, r.height) * size.h)), w: size.w, h: size.h };
+    };
+    const flush = () => {
+      moved = false;
+      for (const [id, p] of fingers) if (p.moved) { p.moved = false; send({ t: "touch", a: 2, id, ...p.at }); }
+    };
+    stage.addEventListener("pointerdown", (e) => {
+      if (!size || locked || box.dataset.state !== "live" || e.button !== 0) return;
+      stage.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { at: at(e) });
+      send({ t: "touch", a: 0, id: e.pointerId, ...at(e) });
+    });
+    stage.addEventListener("pointermove", (e) => {
+      const p = fingers.get(e.pointerId);
+      if (!p) return;
+      Object.assign(p, { at: at(e), moved: true });
+      if (!moved) { moved = true; requestAnimationFrame(flush); }
+    });
+    for (const type of ["pointerup", "pointercancel"]) stage.addEventListener(type, (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      flush();
+      fingers.delete(e.pointerId);
+      send({ t: "touch", a: 1, id: e.pointerId, ...at(e) });
+    });
+    stage.addEventListener("wheel", (e) => {
+      if (!size || locked || e.ctrlKey || document.activeElement !== stage) return; // the page scrolls until someone clicks the screen
+      e.preventDefault();
+      send({ t: "scroll", dx: -Math.sign(e.deltaX), dy: -Math.sign(e.deltaY), ...at(e) });
+    }, { passive: false });
+    stage.addEventListener("contextmenu", (e) => { e.preventDefault(); send({ t: "key", key: "back" }); });
+    stage.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key === "Tab" || e.key === "Escape") return;
+      if (e.key.length === 1) send({ t: "text", text: e.key });
+      else send({ t: "key", key: e.key });
+      e.preventDefault();
+    });
+    box.addEventListener("click", (e) => {
+      const key = e.target.closest("[data-live-key]");
+      if (key) send({ t: "key", key: key.dataset.liveKey });
+      if (e.target.closest("[data-live-full]")) document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen();
+    });
+  }
+
   // ---- Mapping --------------------------------------------------------------------------------------
   const mapping = $("[data-mapping]");
   if (mapping) {

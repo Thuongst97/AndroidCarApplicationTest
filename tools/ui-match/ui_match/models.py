@@ -28,6 +28,7 @@ class Project(SQLModel, table=True):
     figma_file: str | None = None
     # A repository with ui-match/screens.yaml: turns on gen, status, verify and Compose test runs.
     repo_dir: str | None = None
+    device: str | None = None  # serial of the device that runs use when nobody names one
     lock_hash: str | None = None
     # Hash of each part of the configuration, as a person last confirmed it.
     approved: dict = json_field()
