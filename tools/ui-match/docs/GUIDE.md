@@ -9,6 +9,9 @@ There are two ways to work. Choose by who writes the UI code.
 
 Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.vi.md](GUIDE.vi.md).
 
+When UI Match was installed with the setup in your app's repository, type `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh`
+(macOS, Linux) in the root of that repository wherever this guide says `ui-match`.
+
 ## Test cases from Figma first
 
 There is no need for a UI yet. Each screen in Figma becomes a test case with its reference picture and the expected values of
@@ -16,7 +19,7 @@ every element.
 
 1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
 2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
-3. The **Test case** page opens: the reference picture next to the test cases. A very wide screen (4:1 or more) is above them.
+3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
 ![Test case page](images/cases.png)
 
@@ -70,8 +73,20 @@ Only for a first impression: it finds areas that differ, without names or measur
 
 1. **Create project** with a name.
 2. **Designs**, **Upload image**: the PNG that you exported from Figma.
-3. Open the screen on the device. **Capture UI**, then capture.
+3. Open the screen on the device. On the page **Device**, press **Capture**. The picture holds only the app that is open, without the status bar or other apps. If the app draws behind the status bar, that part stays in the picture. When **Settings** gives the size of the system bars, it is the whole screen.
 4. **Run comparison**.
+
+### Watch and control the device
+
+The page **Device** shows the screen of the device live. Click to tap, drag to swipe, type on the keyboard, and use the buttons for Back,
+Home and Recent apps.
+
+![The page Device](images/device.png)
+
+- **Choose the device** at the top when several are connected. The coding agent uses the same one for its tests.
+- **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
+- **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
+- **After a restart of the device**, the page connects again by itself.
 
 ### Full check with Compose tests
 
@@ -87,10 +102,26 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 4. **Run comparison**: choose *Compose tests in the repository*, tick *Rebuild the APK first*, choose the device and the screens, and run.
 5. Open the report. Click a number in the image to see that difference.
 
-   ![Report with two differences](images/report.png)
+   ![Report with the details of one difference](images/report.png)
+
+   Numbers in the pictures: red is High, orange is Medium, grey is Low and green **PASS** means that the element passed
+   every check. The buttons above the pictures show or hide each kind.
+
+   **Details** next to a difference shows that part of both pictures and one on the other. **Hide device UI** switches
+   the picture of the device off and on, the slider mixes the two, and red outlines go around what differs. The
+   percentage is the part without red outlines. It is for reference and does not change the score.
 
    On a wide display such as 1920 × 720 the two pictures stand above each other, so that they stay large. **Left**,
    **Centre** and **Right** show one zone, + and − zoom, and you can drag the picture. Both pictures always show the same area.
+
+### Buttons, icons and popups
+
+- **Inside a screen**, every layer named `#tag` and every text is compared on its own: position, size, text and colors.
+  An icon needs a name such as `#icon_sunroof` in Figma and the same `testTag` in the app. Without it only the red outlines show it.
+- **An open popup or a pressed button** is another state of the screen: draw it as its own frame, such as `Home / Popup open`,
+  and let `prepare` in `screens.yaml` open it. Compose `Dialog` and `Popup` are part of the picture.
+- **One small part alone**: choose its frame on **Designs** and tick **Component**. The test shows only that part, at the size
+  of the frame. The variants of a Figma component are in the list too, such as `Button / State=Pressed`.
 
 ### Decide on each difference
 
@@ -102,7 +133,9 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 **Accepted** and **False alarm** need your name and a reason.
 
-- **PASS**: the score is at least 95% and no open difference is High.
+- **PASS** of a screen: the score is at least 95% and no open difference is High.
+- **PASS** of an element: its place, size, text, font size, color and corner radius are right, and its picture is at least 95% like Figma. When only
+  the picture is less alike, such as another icon or font, that is a Medium difference to look at. Elements inside it are judged on their own. Both limits are in **Settings**.
 - **FAIL**: the UI differs from the design.
 - **ERROR**: it could not compare (build, device, wrong size). Fix the cause and run again.
 
@@ -120,6 +153,21 @@ A PASS is not the end. A screen becomes **VERIFIED** in two steps:
 The button only appears in the report of a verify run that passed. If it is missing, the page says why.
 The name, the build of the device and the version of the design are saved. When the designer changes the frame and you sync again, the screen
 becomes **CHANGED** and needs a new check.
+
+### A test machine for the team
+
+UI Match and the devices are at one PC, and everyone else opens the web app in a browser.
+
+1. On the test machine, run `ui-match serve --share`. It prints the address for other computers, such as `http://192.168.1.20:8000`.
+2. On the page **Device**, open **Connect over the network** and enter its address, such as `192.168.1.50:5555`. This is the same as
+   `adb connect`.
+3. Open the address of step 1 on any other computer in the same network.
+
+When Windows asks whether Python may use the network, allow it, also for public networks. If it no longer asks: **Windows Security**, **Firewall &
+network protection**, **Allow an app through firewall**, and tick both columns for Python. Without that permission other computers cannot open the page, or they see the
+screen as slow pictures instead of a video.
+
+There is no password. Everyone on the network can control the device, start runs and approve.
 
 ## 2. Build a screen with an agent (full workflow)
 
@@ -148,6 +196,7 @@ To check an existing screen without code changes:
 | What you see | What to do |
 |---|---|
 | Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
+| The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
 | ERROR: the APK is older than the code | Tick *Rebuild the APK first*, or add `--build` |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |

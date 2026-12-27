@@ -25,11 +25,11 @@
   // Zoomed in, a wide one (8:3) uses the room better side by side; a strip (4:1 and more) stays stacked.
   // All pictures of one viewer always show the same area.
   const lookers = new Map();
+  const LEVELS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
   for (const viewer of $$("[data-look]")) {
-    const view = { width: 0, x: 0.5, y: 0.5 }; // width of the whole picture on the page in px, 0 = fit
+    const view = { width: 0, x: 0.5, y: 0.5, start: true }; // width of the whole picture on the page in px, 0 = fit
     const stages = $$(".stage", viewer);
     const picture = $("img", viewer);
-    const listed = viewer.matches(".case-picture") && viewer.closest(".strip"); // stays in view over a list
     const measure = (zoomed) => {
       viewer.classList.toggle("zoomed", zoomed);
       for (const stage of stages) stage.style.width = "";
@@ -37,22 +37,31 @@
       const full = seen[0]?.clientWidth || 0;
       const ratio = picture.naturalWidth / picture.naturalHeight;
       const rows = new Set(seen.map((el) => Math.round(el.parentElement.getBoundingClientRect().top))).size || 1;
-      const room = (document.fullscreenElement === viewer ? innerHeight - 90 : innerHeight * (listed ? 0.42 : rows > 1 ? 0.96 : 0.84)) / rows - 34;
+      const room = (document.fullscreenElement === viewer ? innerHeight - 90 : innerHeight * (rows > 1 ? 0.96 : 0.84)) / rows - 34;
       const w = Math.min(full, room * ratio);
       return { full, room, w, h: w / ratio, ratio };
     };
+    // 100% is one dp of the design on one px of the page, whatever size Figma exported the image in.
+    const actual = () => Number(viewer.dataset.width) || picture.naturalWidth;
     const apply = () => {
       if (!picture.naturalWidth) return;
       let m = measure(false);
       if (!m.w) return;
-      const zoomed = view.width > m.w + 1;
+      if (view.start) {
+        // Pages open at 100%, from the left. Two pictures that are too large for that are shown whole, to compare them.
+        const whole = actual() > m.w && !("actual" in viewer.dataset);
+        Object.assign(view, whole ? { width: 0, x: 0.5, y: 0.5 } : { width: actual(), x: 0, y: 0 });
+      }
+      if (Math.abs(view.width - m.w) <= 1) view.width = 0;
+      if (view.start) for (const b of $$("[data-zone]", viewer)) b.setAttribute("aria-pressed", b.dataset.zone === "" && view.width <= m.w);
+      const zoomed = view.width > m.w; // larger than what fits: it can be dragged
       if (zoomed) m = measure(true);
-      const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 2.5 * picture.naturalWidth)) : m.w;
+      const w = zoomed ? Math.min(view.width, Math.max(8 * m.w, 8 * actual())) : view.width ? Math.min(m.w, Math.max(view.width, LEVELS[0] * actual())) : m.w;
       const h = w / m.ratio, wide = Math.min(m.full, w), tall = Math.min(h, m.room), scale = w / m.w;
       const shift = (centre, size, all) => Math.min(0, Math.max(size - all, size / 2 - centre * all));
       const x = shift(view.x, wide, w), y = shift(view.y, tall, h);
       if (zoomed) Object.assign(view, { width: w, x: (wide / 2 - x) / w, y: (tall / 2 - y) / h });
-      else view.width = 0;
+      else if (view.width) view.width = w;
       for (const stage of stages) {
         stage.style.width = `${wide}px`;
         stage.style.height = `${tall}px`;
@@ -68,19 +77,20 @@
         mini.style.aspectRatio = m.ratio;
         Object.assign(mini.firstElementChild.style, { left: part(-x / w), top: part(-y / h), width: part(wide / w), height: part(tall / h) });
       }
-      const label = $("[data-zoom=fit]", viewer);
-      if (label) label.textContent = `${Math.round((100 * w) / picture.naturalWidth)}%`;
+      const label = $("[data-zoom=actual]", viewer);
+      if (label) label.textContent = `${Math.round((100 * w) / actual())}%`;
     };
     const go = (width, x = view.x, y = view.y, zone = null) => {
-      Object.assign(view, { width, x, y });
+      Object.assign(view, { width, x, y, start: false });
       apply();
       for (const b of $$("[data-zone]", viewer)) b.setAttribute("aria-pressed", zone ? b.dataset.zone === zone : b.dataset.zone === "" && !view.width);
     };
     const fit = () => go(0, 0.5, 0.5);
+    const home = () => { view.start = true; apply(); };
     const current = () => view.width || measure(false).w;
     // A box in percent of the picture, with some of what is around it.
     const show = (box, fill = 0.45, zone = null) => {
-      if (!box) return fit();
+      if (!box) return home();
       const least = measure(false).w;
       const m = measure(true);
       const width = Math.min((fill * m.full * 100) / box.w, (fill * m.room * m.ratio * 100) / box.h);
@@ -97,8 +107,11 @@
       go(view.width, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     });
     for (const b of $$("[data-zoom]", viewer)) b.addEventListener("click", () => {
+      const now = current() / actual();
       if (b.dataset.zoom === "fit") fit();
-      else go(current() * (b.dataset.zoom === "in" ? 1.5 : 1 / 1.5));
+      else if (b.dataset.zoom === "actual") go(actual());
+      else if (b.dataset.zoom === "in") go(actual() * (LEVELS.find((v) => v > now * 1.01) || LEVELS.at(-1)));
+      else go(actual() * (LEVELS.findLast((v) => v < now * 0.99) || LEVELS[0]));
     });
     $("[data-full]", viewer)?.addEventListener("click", () => {
       if (document.fullscreenElement) document.exitFullscreen(); else viewer.requestFullscreen?.();
@@ -106,7 +119,7 @@
     for (const stage of stages) {
       let from = null;
       stage.addEventListener("pointerdown", (e) => {
-        if (!view.width || e.button || viewer.closest(".drawing")) return;
+        if (!viewer.classList.contains("zoomed") || e.button || viewer.closest(".drawing")) return;
         from = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
       });
       stage.addEventListener("pointermove", (e) => {
@@ -131,7 +144,7 @@
       stage.addEventListener("dragstart", (e) => e.preventDefault());
       stage.addEventListener("wheel", (e) => {
         if (e.ctrlKey || e.metaKey) { e.preventDefault(); go(current() * Math.exp(-e.deltaY / 200)); }
-        else if (view.width && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); go(view.width, view.x + e.deltaX / view.width); }
+        else if (viewer.classList.contains("zoomed") && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); go(view.width, view.x + e.deltaX / view.width); }
       }, { passive: false });
     }
     addEventListener("resize", apply);
@@ -141,10 +154,70 @@
   }
 
   // A form that takes a while says so, and cannot be sent twice.
-  for (const form of $$("form[data-busy]")) form.addEventListener("submit", () => {
-    const button = $("button", form);
+  // Both listeners are on the document, because htmx puts new forms into the page.
+  document.addEventListener("submit", (e) => {
+    const button = e.target.matches("form[data-busy]") && $("button", e.target);
+    if (!button) return;
+    const text = button.textContent;
     button.disabled = true;
-    button.textContent = form.dataset.busy;
+    button.textContent = e.target.dataset.busy;
+    e.target.addEventListener("htmx:afterRequest", () => { button.disabled = false; button.textContent = text; }, { once: true });
+  });
+
+  // ---- Forms that wait for Figma: a window shows each step -------------------------------------------
+  // data-progress="link": only when the field `link` is filled in, because without it nothing is slow.
+  document.addEventListener("submit", async (e) => {
+    const form = e.target, box = $("[data-working]");
+    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.elements[form.dataset.progress].value.trim())) return;
+    e.preventDefault();
+    const data = new FormData(form), begun = Date.now(), steps = $$("[data-step]", box);
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
+    data.append("progress", key);
+    const note = $("[data-working-note]", box), wait = $("[data-working-wait]", box), error = $("[data-working-error]", box), close = $("[data-working-close]", box);
+    const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    const show = (m) => {
+      const at = steps.findIndex((x) => x.dataset.step === m.step);
+      steps.forEach((x, i) => {
+        x.className = i < at ? "done" : i === at ? "now" : "";
+        $("[data-count]", x).textContent = i === at && m.total ? `${m.done}/${m.total}` : "";
+      });
+      wait.hidden = !m.wait_s;
+      if (m.wait_s) $("b", wait).textContent = minutes(m.wait_s);
+    };
+    const stop = (e) => e.preventDefault(); // Escape would only hide the work, not end it
+    show({ step: "read" });
+    note.hidden = false; error.hidden = close.hidden = true;
+    box.classList.remove("failed");
+    box.addEventListener("cancel", stop);
+    box.showModal();
+    let working = true;
+    const clock = setInterval(() => { $("[data-working-time]", box).textContent = minutes((Date.now() - begun) / 1000); }, 500);
+    (async () => {
+      while (working) {
+        await new Promise((r) => setTimeout(r, 400));
+        const m = await fetch(`/progress/${key}`).then((r) => r.json()).catch(() => ({}));
+        if (working && m.step) show(m);
+      }
+    })();
+    let problem;
+    try {
+      const r = await fetch(form.action, { method: "POST", body: data, headers: { accept: "application/json" } });
+      const said = await r.json().catch(() => ({}));
+      if (r.ok && said.url) {
+        working = false; clearInterval(clock);
+        steps.forEach((x) => { x.className = "done"; $("[data-count]", x).textContent = ""; });
+        location.assign(said.url);
+        return;
+      }
+      problem = typeof said.detail === "string" ? said.detail : "UI Match gặp lỗi. Xem cửa sổ đang chạy UI Match để biết lý do.";
+    } catch { problem = "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không."; }
+    working = false; clearInterval(clock);
+    box.removeEventListener("cancel", stop);
+    box.classList.add("failed");
+    note.hidden = wait.hidden = true; error.hidden = close.hidden = false;
+    $("p", error).textContent = problem;
+    close.onclick = () => box.close();
+    close.focus();
   });
 
   // ---- Test cases: one button, which sends notes as soon as there is one ------------------------
@@ -156,24 +229,64 @@
     };
     form.addEventListener("input", update);
     update();
+    // What was typed is not lost by a click on another test case.
+    const written = () => $$("[name^=note_]", form).some((el) => el.value !== el.defaultValue);
+    let sending = false;
+    form.addEventListener("submit", () => { sending = true; });
+    addEventListener("beforeunload", (e) => { if (!sending && written()) e.preventDefault(); });
+
     const picture = $("[data-look]");
-    for (const row of $$("[data-spot]", form)) {
-      const spot = document.getElementById(row.dataset.spot);
-      const pick = () => {
-        const again = row.classList.contains("on");
-        for (const el of $$("tr.on", form)) el.classList.remove("on");
-        for (const el of $$(".spot.picked")) el.classList.remove("picked");
-        if (!spot) return;
-        const num = (p) => parseFloat(spot.style[p]);
-        lookers.get(picture).show(again ? null : { x: num("left"), y: num("top"), w: num("width"), h: num("height") });
-        row.classList.toggle("on", !again);
-        spot.classList.toggle("picked", !again);
-      };
-      row.addEventListener("click", pick);
-      row.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pick(); } });
-      row.addEventListener("mouseenter", () => spot?.classList.add("on"));
-      row.addEventListener("mouseleave", () => spot?.classList.remove("on"));
+    const all = [...$$("[data-spot]", form), ...$$("[data-box]", picture)];
+    const same = (n) => all.filter((el) => (el.dataset.spot || el.dataset.box) === n);
+    const unpick = () => {
+      delete picture.dataset.focus;
+      for (const el of all) el.classList.remove("focus");
+    };
+    const pick = (n) => {
+      const again = picture.dataset.focus === n;
+      unpick();
+      const box = same(n).find((el) => el.dataset.box);
+      if (again || !box) { lookers.get(picture).show(null); return; }
+      const num = (p) => parseFloat(box.style[p]);
+      picture.dataset.focus = n;
+      for (const el of same(n)) el.classList.add("focus");
+      lookers.get(picture).show({ x: num("left"), y: num("top"), w: num("width"), h: num("height") });
+    };
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    for (const el of all) {
+      const n = el.dataset.spot || el.dataset.box;
+      el.addEventListener("click", () => {
+        pick(n);
+        if (el.dataset.spot && picture.dataset.focus && picture.getBoundingClientRect().top < 0) picture.scrollIntoView({ block: "start", behavior });
+      });
+      el.addEventListener("mouseenter", () => { for (const x of same(n)) x.classList.add("on"); });
+      el.addEventListener("mouseleave", () => { for (const x of same(n)) x.classList.remove("on"); });
+      if (el.dataset.spot) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.click(); } });
     }
+    for (const b of $$("[data-zoom=fit], [data-zone]", picture)) b.addEventListener("click", unpick);
+    $("[data-numbers]", picture)?.addEventListener("click", (e) => {
+      const on = !picture.classList.toggle("no-numbers");
+      e.currentTarget.setAttribute("aria-pressed", on);
+    });
+  }
+
+  // The list of test cases: hide it for a long display, find a name in it.
+  const caseArea = $("[data-case]");
+  if (caseArea) {
+    const showList = (on) => {
+      caseArea.classList.toggle("alone", !on);
+      $("[data-list-show]", caseArea).hidden = on;
+      try { localStorage.setItem("ui-match.case-list", on ? "" : "hidden"); } catch { /* storage is blocked */ }
+      lookers.get($("[data-look]", caseArea)).apply();
+    };
+    $("[data-list]", caseArea).addEventListener("click", () => showList(false));
+    $("[data-list-show]", caseArea).addEventListener("click", () => showList(true));
+    try { if (localStorage.getItem("ui-match.case-list")) showList(false); } catch { /* storage is blocked */ }
+    $("[data-find]", caseArea)?.addEventListener("input", (e) => {
+      for (const row of $$("[data-name]", caseArea)) row.hidden = !row.dataset.name.includes(e.target.value.trim().toLowerCase());
+    });
+    const names = $(".case-names", caseArea), now = $("tr.on", names);
+    if (now) names.scrollTop = now.offsetTop - names.clientHeight / 2;
   }
 
   for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
@@ -201,18 +314,70 @@
   addEventListener("beforeprint", () => { closed = folds.filter((d) => !d.open); for (const d of closed) d.open = true; });
   addEventListener("afterprint", () => { for (const d of closed) d.open = false; });
 
-  // ---- Report: view modes, opacity, synchronised zoom ----------------------------------------
-  for (const viewer of $$("[data-viewer]")) {
-    const section = viewer.parentElement;
+  // ---- Report: one image on the other, in the viewer and in the details of a finding --------------
+  function overlay(root) {
+    const top = $("[data-top]", root), slider = $("[data-opacity]", root), hide = $("[data-hide-device]", root), marks = $("[data-marks]", root);
+    const press = (b, on) => b.setAttribute("aria-pressed", on);
+    const hidden = (on) => { press(hide, on); top.style.visibility = on ? "hidden" : ""; };
+    slider.addEventListener("input", () => { hidden(false); top.style.opacity = slider.value / 100; });
+    hide.addEventListener("click", () => hidden(hide.getAttribute("aria-pressed") !== "true"));
+    marks.addEventListener("click", () => {
+      const on = marks.getAttribute("aria-pressed") !== "true";
+      press(marks, on);
+      $(".marks", root).style.display = on ? "" : "none";
+    });
+  }
 
+  // The details of a finding: the same part of both images. Reviewing reloads the page, so what is open is kept.
+  const openKey = `ui-match.details.${location.pathname}`;
+  const opened = () => { try { return JSON.parse(sessionStorage.getItem(openKey)) || []; } catch { return []; } };
+  const setDetails = (finding, open) => {
+    const id = finding.dataset.finding, button = $("[data-closer]", finding);
+    button.setAttribute("aria-expanded", open);
+    try { sessionStorage.setItem(openKey, JSON.stringify([...opened().filter((x) => x !== id), ...(open ? [id] : [])])); } catch { /* storage is blocked */ }
+    let view = $("[data-closer-view]", finding);
+    if (view) { view.hidden = !open; return; }
+    const section = finding.closest("[data-fold-scope]:has([data-viewer])");
+    view = $("[data-closer-template]", section).content.firstElementChild.cloneNode(true);
+    const area = JSON.parse(finding.dataset.area);
+    for (const crop of $$(".crop", view)) {
+      crop.style.aspectRatio = area.ratio;
+      Object.assign($(".whole", crop).style, { width: `${10000 / area.w}%`, height: `${10000 / area.h}%`, left: `${(-100 * area.x) / area.w}%`, top: `${(-100 * area.y) / area.h}%` });
+    }
+    const [design, device] = $$("[data-viewer] .only-side img", section);
+    for (const img of $$("[data-design]", view)) img.src = design.src;
+    for (const img of $$("[data-device]", view)) img.src = device.src;
+    for (const side of ["design", "device"]) {
+      const box = JSON.parse(finding.dataset[`${side}Box`]), mark = $(`.mark.${side}`, view);
+      if (box) Object.assign(mark.style, { left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` });
+      else mark.remove();
+    }
+    if (finding.dataset.alike) { const same = $("[data-alike]", view); same.hidden = false; $("b", same).textContent = `${finding.dataset.alike}%`; }
+    finding.append(view);
+    overlay(view);
+  };
+  for (const b of $$("[data-closer]")) b.addEventListener("click", () => setDetails(b.closest(".finding"), b.getAttribute("aria-expanded") !== "true"));
+  for (const id of opened()) { const finding = document.getElementById(`finding-${id}`); if (finding?.dataset.area) setDetails(finding, true); }
+
+  // Also on the page Match elements.
+  for (const viewer of $$("[data-look][data-mode]")) {
     const setMode = (mode) => {
       viewer.dataset.mode = mode;
       for (const b of $$("[data-set-mode]", viewer)) b.setAttribute("aria-pressed", b.dataset.setMode === mode);
       lookers.get(viewer).apply();
     };
     for (const b of $$("[data-set-mode]", viewer)) b.addEventListener("click", () => setMode(b.dataset.setMode));
-    $("[data-opacity]", viewer).addEventListener("input", (e) => {
-      $("[data-top]", viewer).style.opacity = e.target.value / 100;
+    overlay(viewer);
+  }
+
+  // ---- Report: numbers in the pictures, synchronised zoom -----------------------------------------------------
+  for (const viewer of $$("[data-viewer]")) {
+    const section = viewer.parentElement;
+
+    for (const b of $$("[data-tone]", viewer)) b.addEventListener("click", () => {
+      const off = viewer.classList.toggle(`no-${b.dataset.tone}`);
+      b.setAttribute("aria-pressed", !off);
+      for (const d of $$(`details[data-key$="-${b.dataset.tone}"]`, section)) d.hidden = off; // the same group in the list below
     });
 
     const unfocus = () => {
@@ -272,6 +437,12 @@
     else button.closest(".finding").insertAdjacentHTML("beforeend", '<p class="notice bad" role="alert">Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.</p>');
   });
 
+  document.addEventListener("click", (e) => {
+    const open = e.target.closest("[data-open]");
+    if (open) document.getElementById(open.dataset.open).showModal();
+    else if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+  });
+
   function askReason(title) {
     const dialog = document.createElement("dialog");
     dialog.innerHTML = '<form method="dialog" class="stack" style="gap:14px;min-width:min(360px,80vw)"><h2></h2><label class="field">Lý do<input type="text" name="reason" required maxlength="300"></label><div class="row"><button class="primary" value="ok">Lưu</button><button value="cancel" formnovalidate>Đóng</button></div></form>';
@@ -321,6 +492,172 @@
     events.addEventListener("end", () => { events.close(); location.reload(); });
   }
 
+  // ---- A test runs somewhere: said on every page ---------------------------------------------------
+  const running = $("[data-running]");
+  const repeat = (ms, work) => { // only while someone looks at the page
+    const step = async () => {
+      if (!document.hidden) { try { await work(); } catch { /* the server restarts */ } }
+      setTimeout(step, ms);
+    };
+    step();
+  };
+  repeat(2500, async () => {
+    const answer = await fetch(`/running?skip=${running.dataset.running}`);
+    const html = answer.ok ? await answer.text() : "";
+    if (running.innerHTML !== html) running.innerHTML = html; // rendered and escaped by the server
+  });
+
+  // ---- Device page: a device that was just connected appears by itself ------------------------------
+  for (const form of $$("[data-autosubmit]")) document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
+  if ($("#picker")) {
+    repeat(4000, async () => {
+      const { serials } = await (await fetch("/devices")).json();
+      const picker = $("#picker");
+      if (serials.sort().join(" ") === picker.dataset.serials) return;
+      if (!$("[data-live]")) return location.reload();
+      await htmx.ajax("GET", location.pathname, { target: "#picker", select: "#picker", swap: "outerHTML" });
+    });
+  }
+
+  // ---- The live screen of a device ------------------------------------------------------------------
+  // Video comes over WebRTC, touches go over a WebSocket. Both the page and the server connect again by themselves.
+  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
+  const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
+  for (const box of $$("[data-live]")) {
+    const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
+    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false;
+    const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
+    const say = (state, text) => {
+      box.dataset.state = state;
+      $("[data-live-text]", box).textContent = state === "live" ? "Trực tiếp" : text;
+      $("[data-live-veil]", box).textContent = text || "";
+      for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
+    };
+
+    const waiting = (state) => (locked?.run && state !== "booting" ? BUSY : WAITING[state]);
+
+    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); };
+    const call = async () => {
+      // The device sends H.264; the others are helpers, such as repeated packets.
+      const codecs = window.RTCRtpReceiver?.getCapabilities("video").codecs.filter((c) => /h264|rtx$/i.test(c.mimeType)) || [];
+      if (noVideo || !codecs.some((c) => /h264/i.test(c.mimeType))) return pictures();
+      const mine = peer = new RTCPeerConnection();
+      const line = mine.addTransceiver("video", { direction: "recvonly" });
+      line.setCodecPreferences(codecs);
+      if ("jitterBufferTarget" in line.receiver) line.receiver.jitterBufferTarget = 0;
+      mine.addEventListener("track", (e) => { video.srcObject = new MediaStream([e.track]); });
+      await mine.setLocalDescription(await mine.createOffer());
+      if (mine.iceGatheringState !== "complete") await new Promise((done) => {
+        mine.addEventListener("icegatheringstatechange", () => mine.iceGatheringState === "complete" && done());
+        setTimeout(done, 1500);
+      });
+      send({ t: "offer", sdp: mine.localDescription.sdp });
+      // A firewall can block the video. Then pictures go over the connection that the page has already.
+      setTimeout(() => { if (mine === peer && mine.connectionState !== "connected") pictures(); }, 8000);
+      mine.addEventListener("connectionstatechange", () => { if (mine === peer && mine.connectionState === "failed") pictures(); });
+    };
+    const hang = () => {
+      const [s, p] = [socket, peer];
+      socket = peer = null;
+      s?.close();
+      p?.close();
+    };
+    const connect = () => {
+      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}`);
+      mine.binaryType = "blob";
+      mine.addEventListener("open", () => call().catch(pictures));
+      mine.addEventListener("message", async (e) => {
+        if (mine !== socket) return;
+        if (e.data instanceof Blob) {
+          const old = image.src;
+          image.src = URL.createObjectURL(e.data);
+          if (old) URL.revokeObjectURL(old);
+          return;
+        }
+        const m = JSON.parse(e.data);
+        if (m.answer) return peer?.setRemoteDescription({ type: "answer", sdp: m.answer });
+        if ("locked" in m) {
+          locked = m.locked;
+          const run = $("[data-live-run]", box);
+          $("[data-live-lock]", box).hidden = !locked;
+          run.hidden = !locked?.run || location.pathname === `/runs/${locked.run}`;
+          run.href = `/runs/${locked?.run}`;
+          box.classList.toggle("locked", !!locked);
+          if (!m.state) say(box.dataset.state, box.dataset.state in WAITING ? waiting(box.dataset.state) : $("[data-live-veil]", box).textContent);
+        }
+        if (m.displays?.length > 1 && pick.options.length !== m.displays.length) {
+          pick.replaceChildren(...m.displays.map((d) => new Option(d.name, d.id)));
+          pick.hidden = false;
+        }
+        if (m.w) {
+          size = m;
+          stage.style.setProperty("--ratio", m.w / m.h);
+        }
+        if (m.state) say(m.state, m.message || (m.state in WAITING ? waiting(m.state) : ""));
+      });
+      mine.addEventListener("close", () => {
+        if (mine !== socket) return;
+        hang();
+        say("offline", "Mất kết nối với UI Match, đang nối lại");
+        setTimeout(() => { if (!socket && !document.hidden) connect(); }, 2000);
+      });
+    };
+    connect();
+    pick.addEventListener("change", () => { hang(); say("starting", WAITING.starting); connect(); });
+    document.addEventListener("visibilitychange", () => { // a hidden page must not keep the device busy
+      clearTimeout(away);
+      if (document.hidden) away = setTimeout(hang, 20000);
+      else if (!socket) connect();
+    });
+
+    // Touch: every finger or the left mouse button. Moves are sent once per frame.
+    const fingers = new Map();
+    let moved = false;
+    const at = (e) => {
+      const r = stage.getBoundingClientRect(), part = (v, from, length) => Math.min(1, Math.max(0, (v - from) / length));
+      return { x: Math.min(size.w - 1, Math.round(part(e.clientX, r.left, r.width) * size.w)), y: Math.min(size.h - 1, Math.round(part(e.clientY, r.top, r.height) * size.h)), w: size.w, h: size.h };
+    };
+    const flush = () => {
+      moved = false;
+      for (const [id, p] of fingers) if (p.moved) { p.moved = false; send({ t: "touch", a: 2, id, ...p.at }); }
+    };
+    stage.addEventListener("pointerdown", (e) => {
+      if (!size || locked || box.dataset.state !== "live" || e.button !== 0) return;
+      stage.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { at: at(e) });
+      send({ t: "touch", a: 0, id: e.pointerId, ...at(e) });
+    });
+    stage.addEventListener("pointermove", (e) => {
+      const p = fingers.get(e.pointerId);
+      if (!p) return;
+      Object.assign(p, { at: at(e), moved: true });
+      if (!moved) { moved = true; requestAnimationFrame(flush); }
+    });
+    for (const type of ["pointerup", "pointercancel"]) stage.addEventListener(type, (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      flush();
+      fingers.delete(e.pointerId);
+      send({ t: "touch", a: 1, id: e.pointerId, ...at(e) });
+    });
+    stage.addEventListener("wheel", (e) => {
+      if (!size || locked || e.ctrlKey || document.activeElement !== stage) return; // the page scrolls until someone clicks the screen
+      e.preventDefault();
+      send({ t: "scroll", dx: -Math.sign(e.deltaX), dy: -Math.sign(e.deltaY), ...at(e) });
+    }, { passive: false });
+    stage.addEventListener("contextmenu", (e) => { e.preventDefault(); send({ t: "key", key: "back" }); });
+    stage.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key === "Tab" || e.key === "Escape") return;
+      if (e.key.length === 1) send({ t: "text", text: e.key });
+      else send({ t: "key", key: e.key });
+      e.preventDefault();
+    });
+    box.addEventListener("click", (e) => {
+      const key = e.target.closest("[data-live-key]");
+      if (key) send({ t: "key", key: key.dataset.liveKey });
+      if (e.target.closest("[data-live-full]")) document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen();
+    });
+  }
+
   // ---- Mapping --------------------------------------------------------------------------------------
   const mapping = $("[data-mapping]");
   if (mapping) {
@@ -341,6 +678,18 @@
         return;
       }
       e.target.closest("[data-mask]")?.remove();
+    });
+
+    const filters = $$("[data-filter]", mapping);
+    for (const b of filters) b.addEventListener("click", () => {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+      const off = filters.filter((f) => f.getAttribute("aria-pressed") !== "true");
+      // Only "Certain" on, and no result: the results do not filter then. With everything off, the pictures are bare.
+      const unused = (kind) => off.length < filters.length && filters.every((f) => f.dataset.filter !== kind || off.includes(f));
+      const hides = (el) => off.some((f) => !unused(f.dataset.filter) && el.dataset[f.dataset.filter] === f.dataset.value);
+      for (const f of filters) f.classList.toggle("unused", unused(f.dataset.filter));
+      for (const el of $$("[data-pair], [data-row]", mapping)) el.hidden = hides(el);
+      $("[data-hidden-rows]", mapping).hidden = !$("[data-row][hidden]", mapping);
     });
 
     // Masks are drawn on the device image and stored in percent; the server turns them into dp.

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ s.screen_id }} · run {{ run.id }}{% endblock %}
 {% block width %}full{% endblock %}
+{% set skip_run = run.id %}
 {% block main %}
 <p class="crumbs"><a href="/projects/{{ project.id }}/reports">Báo cáo</a> <span aria-hidden="true">/</span> <a href="/runs/{{ run.id }}/report">Report run {{ run.id }}</a></p>
 {% include "_screen_body.html" %}

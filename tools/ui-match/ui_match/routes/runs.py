@@ -14,7 +14,7 @@ from ..i18n import environment, language, t
 from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
 from ..services import report, runner, workflow
 from ..services.compare_spec import percent
-from ..store import UserError, iso, screens_of
+from ..store import UserError, iso, latest_capture, screens_of
 from .common import S, St, devices, find, go, page, wants_json
 
 router = APIRouter()
@@ -29,7 +29,8 @@ def run_page(request: Request, project_id: int, s: S):
     project = find(s, Project, project_id)
     found, problem = devices(request)
     return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem,
-                screens=[x.name for x in screens_of(s, project.id)])
+                chosen=project.device if any(d["serial"] == project.device for d in found) else found[0]["serial"] if found else None,
+                screens=[(x.name, bool(latest_capture(s, x.id))) for x in screens_of(s, project.id)])
 
 
 @router.post("/projects/{project_id}/runs")
@@ -46,6 +47,8 @@ async def start(request: Request, project_id: int, s: S, store: St):
     if source == "compose" or kind == "verify":
         source = "compose"
         screens = [x for x in screens if config and config.screen(x.name)]
+    elif missing := [x.name for x in screens if not latest_capture(s, x.id)]:
+        raise UserError(f"Chưa có ảnh từ device cho: {', '.join(missing)}. Vào trang Device, chụp các screen này rồi chạy lại.")
     serials = form.getlist("serial") if source == "compose" else [None]
     if not serials:
         raise UserError("Chưa chọn device để chạy Compose test.")
@@ -73,7 +76,7 @@ def batch_page(request: Request, batch: int, s: S):
     states = [r.status for r in runs]
     return page(request, "batch.html", project=find(s, Project, runs[0].project_id), page="reports", batch=batch, table=table.items(),
                 result=runner.worst(states), active=not all(r.finished for r in runs),
-                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "build": r.device_build,
+                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "active": not r.finished, "build": r.device_build,
                        "violations": r.violations} for r in runs])
 
 
@@ -96,7 +99,7 @@ def run_progress(request: Request, run_id: int, s: S):
     rows = rows_of(s, run)
     log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
     return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
-                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "active": run.status in ("QUEUED", "RUNNING"),
+                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": run.serial, "active": run.status in ("QUEUED", "RUNNING"),
                      "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "done": done_count(rows)})
 
 
@@ -166,7 +169,7 @@ def run_image(rs_id: int, what: str, s: S, store: St):
     path = store.run_file(rs.run_id, rs.id, what) if what in ("design", "device", "diff") else None
     if not path or not path.is_file():
         raise HTTPException(404, t("Không có ảnh."))
-    return FileResponse(path, media_type="image/png")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/runs/{run_id}/export")

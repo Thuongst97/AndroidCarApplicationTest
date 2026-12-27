@@ -50,6 +50,19 @@ class Store:
         with self.engine.begin() as c:  # a database of an older version
             if "batch" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(run)")}:
                 c.exec_driver_sql("ALTER TABLE run ADD COLUMN batch INTEGER")
+            if "device" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(project)")}:
+                c.exec_driver_sql("ALTER TABLE project ADD COLUMN device VARCHAR")
+
+    @property
+    def encoders_file(self) -> Path:
+        return self.dir / "encoders.json"
+
+    def encoders(self) -> dict[str, int]:
+        """Which video encoder works on which device, so that only the first live screen has to try."""
+        try:
+            return {str(k): int(v) for k, v in json.loads(self.encoders_file.read_text(encoding="utf-8")).items()}
+        except (OSError, ValueError, AttributeError, TypeError):
+            return {}
 
     def session(self) -> Session:
         return Session(self.engine, expire_on_commit=False)

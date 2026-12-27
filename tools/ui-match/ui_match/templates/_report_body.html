@@ -1,14 +1,15 @@
 <div class="stack">
-<div class="tally">
-  <div><strong class="num" style="color:var(--pass)">{{ counts.PASS }}</strong>screen đạt</div>
-  <div><strong class="num">{{ counts.FAIL }}</strong>screen không đạt</div>
-  <div><strong class="num">{{ counts.ERROR }}</strong>screen lỗi khi chạy</div>
-  {% if previous %}
-  <div style="border-left:1px solid var(--line-strong);padding-left:40px"><strong class="num">{{ changes.new|length }}</strong>lỗi mới</div>
-  <div><strong class="num">{{ changes.remaining|length }}</strong>lỗi còn lại</div>
-  <div><strong class="num">{{ changes.fixed|length }}</strong>lỗi đã hết</div>
-  {% endif %}
+{% macro tile(kind, n, label, sign) %}<div class="tile {{ kind if n else 'zero' }}"><i>{{ sign }}</i><div><strong class="num">{{ n }}</strong><span>{{ label }}</span></div></div>{% endmacro %}
+<div class="tiles">
+  {{ tile("PASS", counts.PASS, "screen đạt", m.icon("PASS")) }}
+  {{ tile("FAIL", counts.FAIL, "screen không đạt", m.icon("FAIL")) }}
+  {{ tile("ERROR", counts.ERROR, "screen lỗi khi chạy", m.icon("ERROR")) }}
 </div>
+{% if previous %}<div class="tiles small-tiles">
+  {{ tile("FAIL", changes.new|length, "lỗi mới xuất hiện", m.sign("plus")) }}
+  {{ tile("ERROR", changes.remaining|length, "lỗi còn lại", m.icon("")) }}
+  {{ tile("PASS", changes.fixed|length, "lỗi đã hết", m.icon("PASS")) }}
+</div>{% endif %}
 {% if integrity %}<div class="notice bad"><p><b>Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
 <dl class="facts panel">
   {% for k, v in facts %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}

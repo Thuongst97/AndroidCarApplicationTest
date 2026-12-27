@@ -1,6 +1,7 @@
 """The steps shared by the CLI and the web app: open a repository, sync, gen, confirm."""
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 from PIL import Image
@@ -9,7 +10,8 @@ from sqlmodel import Session
 from ..models import Design, Project, Screen
 from ..store import Store, UserError, add_design, create_project, latest_capture, latest_design, parse_spec, project_by_name, read_json, \
     screen_named, screens_of, spec_hash, text_of
-from . import approvals, cases, codegen, figma
+from . import approvals, cases, codegen, figma, progress
+from .elements import COMPONENT
 from .repo import RepoConfig, load_config, write_if_changed
 
 
@@ -70,6 +72,15 @@ def capture_scale(store: Store, s: Session, project: Project) -> float:
     return max((c.density_dpi for c in captures), default=160) / 160
 
 
+def on_background(png: bytes, color: str) -> bytes:
+    """Figma leaves what is around a component transparent. The test shows the component on the same color."""
+    with Image.open(io.BytesIO(png)) as im:
+        whole = Image.alpha_composite(Image.new("RGBA", im.size, color), im.convert("RGBA")).convert("RGB")
+    out = io.BytesIO()
+    whole.save(out, "PNG")
+    return out.getvalue()
+
+
 def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, chosen: dict[str, str],
          file_key: str | None = None) -> list[Design]:
     """`chosen`: screen name -> Figma node id. Downloads everything first: all frames, or nothing."""
@@ -81,19 +92,23 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
     nodes = list(dict.fromkeys(chosen.values()))
     frames = client.nodes(key, nodes)
     images = client.images(key, nodes, capture_scale(store, s, project))
-    specs = {name: figma.to_spec(frames[node], name, key, project.frame_unit, project.density_dpi) for name, node in chosen.items()}
     config = config_of(project)
+    parts = {x.id: x.background for x in config.screens if x.component} if config else {}
+    specs = {name: figma.to_spec(frames[node], name, key, project.frame_unit, project.density_dpi, background=parts.get(name))
+             for name, node in chosen.items()}
+    pictures = {name: on_background(images[node], parts[name]) if name in parts else images[node] for name, node in chosen.items()}
     designs = []
-    for name, node in chosen.items():
+    for n, (name, node) in enumerate(chosen.items()):
+        progress.report("write", n, len(chosen))
         screen = screen_named(s, project.id, name, create=True)
         screen.figma_node = node
         spec = specs[name]
-        designs.append(add_design(store, s, screen, images[node], spec, "figma"))
+        designs.append(add_design(store, s, screen, pictures[name], spec, "figma"))
         if config and config.screen(name):
             old = codegen.read_spec(config, name)
             if not old or spec_hash(old) != spec_hash(spec):  # keeps Git quiet when nothing changed
                 write_if_changed(config.spec_path(name), text_of(spec))
-                config.spec_path(name, "png").write_bytes(images[node])
+                config.spec_path(name, "png").write_bytes(pictures[name])
     project.figma_file = key
     s.add(project)
     return designs
@@ -176,7 +191,7 @@ def flags_of(screen: Screen, spec: dict, lock_elements: dict | None = None) -> d
     flags = {}
     for e in spec["elements"]:
         saved = screen.mapping.get(e["id"], {})
-        flags[e["id"]] = {"required": saved.get("required", required.get(e["id"], codegen.is_tag(e["id"]))),
+        flags[e["id"]] = {"required": saved.get("required", required.get(e["id"], codegen.is_tag(e["id"]) or e["id"] == COMPONENT)),
                           "ignored": saved.get("ignored", False), "dynamic": saved.get("dynamic", False)}
     return flags
 

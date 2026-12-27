@@ -10,10 +10,12 @@ from .services.runner import Execution
 class Jobs:
     def __init__(self, store, **execution_options):
         self._store, self._options = store, execution_options
+        self.ids: set[int] = set()  # every other run comes from the CLI, so from an agent or a terminal
         self._queues: dict[str | None, Queue] = {}
         self._lock = threading.Lock()
 
     def start(self, run_id: int, serial: str | None) -> None:
+        self.ids.add(run_id)
         with self._lock:
             if serial not in self._queues:
                 self._queues[serial] = Queue()

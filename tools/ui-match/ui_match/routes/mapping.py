@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from .. import views
 from ..i18n import t
 from ..models import Project
-from ..services import codegen, matching, normalize, workflow
+from ..services import codegen, matching, normalize, report, runner, workflow
 from ..services.report import when
 from ..store import UserError, latest_capture, latest_design, read_json, screen_named, screens_of
 from .common import S, St, find, page
@@ -17,7 +17,7 @@ router = APIRouter()
 def _area(project: Project, capture, spec: dict | None) -> tuple[float, float, dict]:
     """Size of the whole capture in dp, and what is cut from it."""
     w, h = (normalize.px_to_dp(v, capture.density_dpi) for v in (capture.width_px, capture.height_px))
-    return w, h, normalize.Insets.of(project.insets).capture_cut()
+    return w, h, normalize.insets_of(project.insets, spec).capture_cut()
 
 
 @router.get("/projects/{project_id}/mapping")
@@ -47,7 +47,8 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
         context["masks"] = [m for m in context["masks"] if m["box"]]
     if spec:
         dw, dh = normalize.frame_dp(spec, project.density_dpi or 160)
-        cut = normalize.Insets.of(project.insets)
+        context["design"]["width"] = dw
+        cut = normalize.insets_of(project.insets, spec)
         dx, dy = cut.design_cut(), cut.capture_cut()
 
         def moved(items, off):
@@ -64,9 +65,19 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
                           "design_box": views.box(original_d[d["id"]], dw, dh),
                           "capture_box": p.capture and views.box(original_c[p.capture["id"]], w, h),
                           "confidence": p.confidence, "method": p.method, "note": note, **flags[d["id"]]})
+            if p.capture is None and codegen.is_tag(d["id"]) and d["text"] and \
+                    any(matching.normalize_text(e["text"]) == matching.normalize_text(d["text"]) for e in elements):
+                pairs[-1]["hint"] = "Device có chữ này. Có thể app chưa gắn testTag cho phần tử."
         order = {"none": 0, "likely": 1, "sure": 2}
         pairs.sort(key=lambda p: (p["note"] is None, order[p["confidence"]]))
         used = {p["design_id"] for p in pairs}
+        if last := report.last_results(store, s, project, current):
+            rs, results = last
+            context["run_id"] = rs.run_id
+            context["compared"] = {**{f"{k}_url": f"/run-screens/{rs.id}/{k}.png" for k in ("design", "device", "diff")},
+                                   "look": runner.look(store, s, project, rs), "score": {"kind": rs.kind}, "run": rs.run_id}
+            for p in pairs:
+                p["result"] = results.get(p["design_id"])
         context["removed"] = [e["tag"] for e in codegen.removed_nodes({"screens": {current.name: {"elements": lock}}}, current.name, spec).values()
                               if e["tag"] not in used]
     return page(request, "mapping.html", **context, pairs=pairs, capture_ids=[e["id"] for e in elements])
@@ -103,7 +114,7 @@ def put_mapping(project_id: int, body: MappingIn, s: S, store: St):
     capture, design = latest_capture(s, screen.id), latest_design(s, screen.id)
     masks = screen.masks
     if capture:
-        w, h, by = _area(project, capture, None)
+        w, h, by = _area(project, capture, workflow.screen_design(store, project, design) if design else None)
         masks = [{"x": round(m.x * w / 100 - by["left"], 1), "y": round(m.y * h / 100 - by["top"], 1),
                   "w": round(m.w * w / 100, 1), "h": round(m.h * h / 100, 1)} for m in body.masks]
     taken = [p.capture_id for p in body.pairs if p.capture_id]

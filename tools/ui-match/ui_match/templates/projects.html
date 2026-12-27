@@ -16,7 +16,7 @@
       {% else %}<p class="small muted">Chưa chạy lần nào</p>{% endif %}
     </div>
     <div class="row">{% if p.waiting %}<a class="button primary" href="/projects/{{ p.id }}/pipeline">{{ p.waiting }} screen chờ xử lý</a>{% endif %}
-    <a class="button {{ 'primary' if not p.waiting }}" href="/projects/{{ p.id }}/run">Chạy so sánh</a></div>
+    <a class="button {{ 'primary' if not p.waiting }}" href="/projects/{{ p.id }}/run">Chạy so sánh</a>{{ m.delete_project(p, p) }}</div>
   </article>
   {% endfor %}
 </div>

@@ -1,22 +1,23 @@
 <div class="stack" style="gap:20px">
-<form class="form" hx-post="/projects/{{ project.id }}/designs/figma-check" hx-target="#figma" hx-disabled-elt="find button">
-  <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Chỉ cần quyền đọc file (file_content:read). {{ token.where|t }}</span></label>
+<form class="form" hx-post="/projects/{{ project.id }}/designs/figma-check" hx-target="#figma" hx-disabled-elt="find button" data-busy="Đang đọc Figma…">
+  <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Chỉ cần quyền đọc file (file_content:read). {{ token.where|t }} <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer" title="Trong Figma: Security, Personal access tokens">Tạo token trong Figma</a></span></label>
   <label class="field">Link file Figma<input type="url" name="link" required value="{{ link or '' }}" placeholder="https://www.figma.com/design/…"></label>
-  <div style="align-self:center"><button>Kiểm tra và lấy danh sách frame</button></div>
+  <div style="padding-top:26px"><button>Kiểm tra và lấy danh sách frame</button></div>
 </form>
 {% if check %}<div class="notice {{ check.kind }}" role="status"><p><b>{{ check.title|t }}</b></p>{% if check.text %}<p>{{ check.text|t }}</p>{% endif %}</div>{% endif %}
 {% if frames %}
-<form method="post" action="/projects/{{ project.id }}/designs/figma-sync" class="stack" style="gap:16px">
+<form method="post" action="/projects/{{ project.id }}/designs/figma-sync" class="stack" style="gap:16px" data-progress>
   <input type="hidden" name="file_key" value="{{ file_key }}">
   <div class="scroll"><table>
-    <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th></tr></thead>
+    <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th>{% if in_repo %}<th>Component</th>{% endif %}</tr></thead>
     <tbody>{% for f in frames %}<tr>
       <td><input type="checkbox" name="node" value="{{ f.node_id }}" {{ "checked" if f.checked }} aria-label="Lấy frame {{ f.name }}"><input type="hidden" name="name_{{ f.node_id }}" value="{{ f.name }}"></td>
       <td>{{ f.name }} <span class="small muted mono">{{ f.node_id }}</span></td>
       <td class="num">{{ f.w }} × {{ f.h }}{% if f.warning %}<div class="small" style="color:var(--error)">{{ f.warning|t }}</div>{% endif %}</td>
       <td><input type="text" name="screen_{{ f.node_id }}" value="{{ f.screen_id }}" pattern="[A-Za-z0-9_\-]{1,80}" aria-label="Tên screen của {{ f.name }}"></td>
+      {% if in_repo %}<td><input type="checkbox" name="part_{{ f.node_id }}" {{ "checked" if f.component }} {{ "disabled" if f.node_id in known }} aria-label="{{ f.name }} là component"></td>{% endif %}
     </tr>{% endfor %}</tbody></table></div>
-  <div class="row"><button class="primary">Tạo test case từ các frame đã chọn</button><span class="hint">Tạo version mới cho mỗi screen. App không tự tải lại từ Figma.</span></div>
+  <div class="row"><button class="primary">Tạo test case từ các frame đã chọn</button><span class="hint">Tạo version mới cho mỗi screen. App không tự tải lại từ Figma.{% if in_repo %} Component là một phần nhỏ như button hay popup: test dựng riêng phần đó đúng cỡ frame.{% endif %}</span></div>
 </form>
 {% endif %}
 </div>

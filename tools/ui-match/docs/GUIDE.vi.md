@@ -9,13 +9,16 @@ Có hai cách dùng, tùy việc ai viết code UI.
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
+Nếu cài bằng setup trong repo của app, đứng ở gốc repo và gõ `ui-match\ui-match.bat` (Windows) hoặc `sh ui-match/ui-match.sh`
+(macOS, Linux) ở mọi chỗ hướng dẫn này viết `ui-match`.
+
 ## Tạo test case từ Figma trước
 
 Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
 
 1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
 2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
-3. Trang **Test case** mở ra: ảnh mẫu nằm cạnh test case. Màn hình rất dài (từ 4:1) thì ảnh nằm phía trên.
+3. Trang **Test case** mở ra: danh sách test case bên trái, ảnh mẫu của test case đang chọn bên phải, chi tiết trong bảng bên dưới. Số trên ảnh trùng với số trong bảng.
 
 ![Trang Test case](images/cases.vi.png)
 
@@ -68,8 +71,19 @@ Chỉ để xem sơ bộ: tìm được vùng khác nhau, không có tên thành
 
 1. **Tạo project**, đặt tên.
 2. **Thiết kế**, **Upload ảnh**: file PNG xuất từ Figma.
-3. Mở màn hình cần kiểm tra trên device. Vào **Chụp UI** và bấm chụp.
+3. Mở màn hình cần kiểm tra trên device. Vào trang **Device** và bấm **Chụp**. Ảnh chỉ lấy vùng của app đang mở, không có status bar hay app khác. App vẽ tràn xuống dưới status bar thì phần đó vẫn còn trong ảnh. Nếu trong **Cài đặt** có khai báo phần hệ thống che thì chụp cả màn hình.
 4. **Chạy so sánh**.
+
+### Xem và điều khiển device
+
+Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạm, kéo để vuốt, gõ bằng bàn phím, và có nút Quay lại, Màn hình chính, App gần đây.
+
+![Trang Device](images/device.vi.png)
+
+- **Chọn device** ở phía trên khi có nhiều device. Coding agent cũng chạy test trên device đó.
+- **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
+- **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
+- **Device reboot xong** thì trang tự nối lại.
 
 ### Kiểm tra đầy đủ bằng Compose test
 
@@ -85,10 +99,26 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 4. **Chạy so sánh**: chọn *Compose test trong repo*, đánh dấu *Build lại APK trước khi chạy*, chọn device và screen, rồi chạy.
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
-   ![Report có hai lỗi](images/report.vi.png)
+   ![Report đang mở chi tiết một lỗi](images/report.vi.png)
+
+   Số trên ảnh: đỏ là mức Cao, cam là Vừa, xám là Thấp, xanh lá **PASS** là phần tử đạt mọi tiêu chí. Các nút phía trên
+   ảnh dùng để ẩn hoặc hiện từng loại.
+
+   Nút **Chi tiết** ở mỗi lỗi mở đúng phần đó của hai ảnh và ảnh chồng lên nhau. **Ẩn UI device** tắt và bật ảnh của
+   device, thanh trượt trộn hai ảnh, đường đỏ khoanh chỗ khác nhau. Số % là phần ảnh không bị khoanh đỏ, chỉ để tham khảo
+   và không làm đổi điểm.
 
    Màn hình dài như 1920 × 720 thì hai ảnh xếp chồng lên nhau cho to. Bấm **Trái**, **Giữa**, **Phải** để xem từng vùng,
    dùng nút + và − để phóng to, rồi kéo ảnh để di chuyển. Hai ảnh luôn ở cùng một chỗ.
+
+### Button, icon và popup
+
+- **Trong một màn hình**, mỗi layer tên `#tag` và mỗi chữ được so riêng: vị trí, kích thước, chữ và màu. Icon cần đặt tên
+  trên Figma như `#icon_sunroof` và gắn cùng `testTag` trong app. Không có tên thì chỉ thấy nó qua đường khoanh đỏ.
+- **Popup đang mở hay button đang bấm** là một trạng thái khác của màn hình: vẽ thành frame riêng, ví dụ `Home / Popup open`,
+  rồi dùng `prepare` trong `screens.yaml` để mở nó. `Dialog` và `Popup` của Compose có trong ảnh chụp.
+- **Chỉ một phần nhỏ**: chọn frame của nó ở trang **Thiết kế** và đánh dấu **Component**. Test chỉ dựng riêng phần đó, đúng cỡ
+  frame. Các variant của component Figma cũng có trong danh sách, ví dụ `Button / State=Pressed`.
 
 ### Duyệt từng lỗi
 
@@ -100,7 +130,9 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 **Chấp nhận** và **Báo nhầm** cần tên và lý do.
 
-- **PASS**: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **PASS** của một phần tử: đúng vị trí, kích thước, chữ, cỡ chữ, màu, bo góc, và ảnh của nó giống Figma từ 95% trở lên. Đúng số đo mà ảnh
+  giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
 - **FAIL**: UI khác thiết kế.
 - **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
 
@@ -118,6 +150,19 @@ PASS chưa phải là xong. Một screen thành **VERIFIED** qua hai bước:
 Nút này chỉ hiện trong report của lần chạy Verify đã đạt. Không thấy nút thì trang có ghi lý do.
 Tên người duyệt, build của device và version thiết kế được lưu lại. Khi designer đổi frame và bạn sync lại, screen
 chuyển thành **CHANGED** và cần kiểm tra lại.
+
+### Một máy test dùng chung
+
+UI Match và device ở một PC, những người khác mở web app bằng trình duyệt.
+
+1. Trên máy test, chạy `ui-match serve --share`. Lệnh in ra địa chỉ cho máy khác, ví dụ `http://192.168.1.20:8000`.
+2. Ở trang **Device**, mở **Nối device qua mạng** và nhập địa chỉ của device, ví dụ `192.168.1.50:5555`. Việc này giống `adb connect`.
+3. Trên máy khác trong cùng mạng, mở địa chỉ ở bước 1.
+
+Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép, cả với mạng Public. Nếu Windows không hỏi nữa: mở **Windows Security**,
+**Firewall & network protection**, **Allow an app through firewall**, rồi đánh dấu cả hai cột ở dòng Python. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
+
+Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả.
 
 ## 2. Dùng agent để implement (full workflow)
 
@@ -146,6 +191,7 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 | Thấy gì | Làm gì |
 |---|---|
 | Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
+| Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
 | ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |

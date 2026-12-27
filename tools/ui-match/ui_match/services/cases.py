@@ -117,7 +117,7 @@ def markdown(screen_id: str, spec: dict, test: str) -> str:
             f"- Frame: {frame['w']:g} × {frame['h']:g} {frame['unit']}\n"
             f"- Test: `{test}`\n"
             f"- Design: `{spec_hash(spec)[:19]}`\n\n"
-            f"## Steps\n\n1. Show the screen on a device of the size of the frame.\n2. Capture it: `ui-match run --screen {screen_id} --build`.\n"
+            f"## Steps\n\n1. Show {'the component alone, in an area' if frame.get('background') else 'the screen on a device'} of the size of the frame.\n2. Capture it: `ui-match run --screen {screen_id} --build`.\n"
             f"3. Compare it with the picture above and the table below.\n\n"
             f"What a tap does is in `ui-match/behaviour/{screen_id}.yaml`, if there is such a file.\n\n"
             f"## Expected\n\nEvery element is there, with these values. Positions and sizes are in dp.\n\n"

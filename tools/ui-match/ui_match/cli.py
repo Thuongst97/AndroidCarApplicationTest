@@ -9,13 +9,17 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import socket
 import sys
+import threading
+import webbrowser
 from pathlib import Path
+from urllib.parse import quote
 
 from .i18n import t
 from .services import codegen, device, figma, pipeline, report, runner, setup, start, token, workflow
-from .services.repo import find_repo, load_config
-from .store import Store, UserError, project_by_name, screens_of, text_of
+from .services.repo import SETTINGS, find_repo, load_config
+from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
 NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
 EXIT = {"PASS": 0, "FAIL": 1}
@@ -32,15 +36,27 @@ def parser() -> argparse.ArgumentParser:
 
     serve = commands.add_parser("serve", help=t("mở web app ở 127.0.0.1"))
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
     serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
+
+    c = commands.add_parser("setup", help=t("cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app"))
+    c.add_argument("--repo", type=Path, default=Path("."), help=t("thư mục repo của app, mặc định là thư mục hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là tự nhận ra"))
+    c.add_argument("--no-serve", action="store_true", help=t("không mở web app sau khi cài"))
+    c.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
+    c.add_argument("--port", type=int, default=8000)
+    c.add_argument("--data", help=argparse.SUPPRESS)
 
     c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
-    c = commands.add_parser("token", help=t("lưu token Figma vào kho mật khẩu của máy"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
+    c = commands.add_parser("token", help=t("lưu token Figma vào database của UI Match"))
     c.add_argument("link", nargs="?", help=t("link file Figma để thử token trước khi lưu"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
     c.add_argument("link", help=t("link file Figma"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
     c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó"))
     c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
@@ -97,12 +113,23 @@ def chosen(s, project, names: list[str] | None) -> list:
     return [x for x in screens if not names or x.name in names]
 
 
+def kept(a) -> Store | None:
+    """The data of this machine, if there is any: only looking must not make a data folder."""
+    folder = Path(a.data) if a.data else default_data_dir()
+    return Store(folder) if (folder / "ui-match.db").is_file() else None
+
+
+def figma_of(store: Store | None, tools):
+    value = token.get(store)
+    if not value and tools["figma"] is figma.FigmaClient:
+        raise UserError(NO_TOKEN)
+    return tools["figma"](value or "")
+
+
 def do_sync(a, store, s, project, tools):
     config = workflow.config_of(project)
     nodes = {x.name: x.figma_node for x in chosen(s, project, a.screen) if x.figma_node and (not config or config.screen(x.name))}
-    client = tools["figma"](token.get() or "")
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(store, tools)
     done = workflow.sync(store, s, project, client, nodes)
     s.commit()
     rows = [{"screen_id": n, "version": d.version} for n, d in zip(nodes, done)]
@@ -138,7 +165,31 @@ def do_changes(a, store, s, project, tools):
     return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã Verify."]
 
 
-def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str]) -> list[str]:
+def own_addresses() -> list[str]:
+    from aioice.ice import get_host_addresses  # the addresses that the live screen uses, too
+    found = [x for x in get_host_addresses(use_ipv4=True, use_ipv6=False) if not x.startswith("169.254.")]  # those lead nowhere
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))  # sends nothing, only asks which address leads out of this computer
+            main = s.getsockname()[0]
+        except OSError:
+            main = None
+    return sorted(found, key=lambda x: x != main)
+
+
+def person_at_keyboard() -> bool:
+    """A coding agent on Windows may start this with NUL as input, which isatty() takes for a console."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    import msvcrt
+    mode = ctypes.c_ulong()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno())), ctypes.byref(mode)))
+
+
+def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str], preferred: str | None = None) -> list[str]:
     for serial in wanted or ():
         if serial not in serials:
             raise UserError(f"Không thấy device {serial}. Đang có: {', '.join(serials) or 'không có device nào'}.")
@@ -146,6 +197,8 @@ def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str])
         return list(dict.fromkeys(wanted))
     if not serials:
         raise UserError("Không có device nào đang kết nối.")
+    if len(serials) > 1 and not everything and preferred in serials:
+        return [preferred]  # chosen on the Device page
     if len(serials) > 1 and not everything:
         raise UserError(f"Có nhiều device, thêm --device hoặc --all-devices: {', '.join(serials)}.")
     return serials
@@ -160,7 +213,7 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    serials = pick_devices(a.device, a.all_devices, tools["serials"]()) if source == "compose" else [None]
+    serials = pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
     s.commit()
@@ -188,10 +241,55 @@ def do_run(a, store, s, project, tools):
 
 
 def do_doctor(a, tools):
-    rows = setup.doctor(Path.cwd(), tools["serials"])
+    rows = setup.doctor(Path.cwd(), tools["serials"], kept(a))
     rows = [{**r, "detail": t(r["detail"])} for r in rows]
     ok = all(r["ok"] for r in rows)
     return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
+
+
+def do_setup(a, tools) -> str:
+    """Everything a new PC or a new repository needs. Safe to run again. Returns the page to open."""
+    root = next((p for p in (a.repo.resolve(), *a.repo.resolve().parents) if any((p / n).is_file() for n in SETTINGS)), None)
+    if not root:
+        raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
+    note(f"Repo: {root}")
+    store = Store(a.data)
+    if not token.get(store) and person_at_keyboard():
+        note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.")
+        value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
+        if value:
+            token.save(store, value)
+    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False) if f.endswith("SKILL.md"))
+    note(f"Skill cho agent: {', '.join(folders)}")
+    for r in setup.doctor(root, tools["serials"], store):
+        if r["check"] != "repo" or find_repo(root):
+            note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
+    if not find_repo(root):
+        note("Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.")
+        return f"/projects/new?repo={quote(str(root))}"
+    with store.session() as s:
+        project = workflow.open_repo(store, s, root)
+        s.commit()
+        return f"/projects/{project.id}/pipeline"
+
+
+def serve(a, first_page: str | None = None) -> int:
+    import uvicorn
+
+    from .main import create_app
+    if a.share:
+        for address in own_addresses():
+            note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
+        if sys.platform == "win32":
+            note("Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.")
+        note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
+    if first_page:
+        url = f"http://127.0.0.1:{a.port}{first_page}"
+        note(f"Web app: {url} (Ctrl+C để dừng)")
+        threading.Timer(1.5, webbrowser.open, [url]).start()
+    uvicorn.run(create_app(Store(a.data), shared=a.share), host="0.0.0.0" if a.share else "127.0.0.1", port=a.port,
+                log_level="warning" if first_page else None)
+    return 0
 
 
 def do_token(a, tools):
@@ -200,26 +298,24 @@ def do_token(a, tools):
         raise UserError("Chưa có token.")
     if a.link:
         tools["figma"](value).frames(figma.parse_link(a.link)[0])
-    if not token.save(value):
-        raise UserError("Máy này không có kho mật khẩu. Đặt biến môi trường FIGMA_TOKEN thay cho lệnh này.")
+    token.save(Store(a.data), value)
     return {}, ["Đã lưu token."], 0
 
 
 def do_frames(a, tools):
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    frames = tools["figma"](token.get() or "").frames(key)
+    frames = client.frames(key)
     return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
             [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
 
 
 def do_cases(a, tools):
-    if not token.get() and tools["figma"] is figma.FigmaClient:
-        raise UserError(NO_TOKEN)
+    client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    client = tools["figma"](token.get() or "")
-    frames, skipped = start.choose(client.frames(key), node, a.frame, a.all)
+    listed = client.frames(key)
+    frames, skipped = start.choose(listed, node, a.frame, a.all)
+    frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
     store = Store(a.data)
     with store.session() as s:
         made = start.from_frames(store, s, Path.cwd(), client, key, frames, a.module)
@@ -254,13 +350,11 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
     a = parser().parse_args(argv)
     tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
     if a.command == "serve":
-        store = Store(a.data)
-        import uvicorn
-
-        from .main import create_app
-        uvicorn.run(create_app(store), host="127.0.0.1", port=a.port)
-        return 0
+        return serve(a)
     try:
+        if a.command == "setup":
+            first_page = do_setup(a, tools)
+            return 0 if a.no_serve else serve(a, first_page)
         if a.command in SETUP:
             data, lines, *code = SETUP[a.command](a, tools)
         else:

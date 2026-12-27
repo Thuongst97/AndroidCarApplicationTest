@@ -12,12 +12,11 @@ from sqlmodel import Session
 
 from ..store import PROJECT_NAME, Store, UserError
 from . import figma, pipeline, workflow
-from .repo import QUALIFIED, RepoConfig, find_repo, load_config, write_if_changed
+from .repo import QUALIFIED, SETTINGS, RepoConfig, find_repo, load_config, write_if_changed
 
 KEYWORDS = set("as break class continue do else false for fun if in interface is null object package return super this throw "
                "true try typealias typeof val var when while".split())
 BUILD = ("build.gradle.kts", "build.gradle")
-SETTINGS = ("settings.gradle.kts", "settings.gradle")
 
 
 # ---- Names -----------------------------------------------------------------------------------------------
@@ -44,11 +43,20 @@ def screen_id(name: str, used: set[str]) -> str:
     return found
 
 
-def composable_name(name: str) -> str:
-    """Frames named `Climate / Default` and `Climate / Off` are two states of ClimateScreen."""
+def composable_name(name: str, component: bool = False) -> str:
+    """Frames named `Climate / Default` and `Climate / Off` are two states of ClimateScreen. A component is only `Climate`."""
     words = slug(_unnumbered(name).split("/")[0]).split("_")
     pascal = "".join(w[:1].upper() + w[1:] for w in words).removesuffix("Screen")
-    return f"{'Figma' if not pascal or pascal[0].isdigit() else ''}{pascal}Screen"
+    return f"{'Figma' if not pascal or pascal[0].isdigit() else ''}{pascal}{'' if component and pascal else 'Screen'}"
+
+
+def is_component(frame: dict, frames: list[dict]) -> bool:
+    """A button or a popup on its own: a Figma component, or a frame clearly smaller than the screens of the file."""
+    screens = [(f["w"], f["h"]) for f in frames if f["type"] == "FRAME"]
+    if frame["type"] == "COMPONENT" or not screens:
+        return frame["type"] == "COMPONENT"
+    w, h = max(screens, key=lambda s: s[0] * s[1])
+    return frame["w"] <= w and frame["h"] <= h and frame["w"] * frame["h"] < 0.6 * w * h
 
 
 # ---- Which frames ----------------------------------------------------------------------------------------
@@ -126,7 +134,8 @@ def with_screens(text: str, rows: list[dict]) -> str:
     def plain(value: str) -> str:  # YAML reads off, on, yes and no as true or false
         return value if isinstance(yaml.safe_load(value), str) else f'"{value}"'
 
-    items = "".join(f'{indent}- id: {plain(r["id"])}\n{indent}  figma_node: "{r["figma_node"]}"\n{indent}  composable: {r["composable"]}\n' for r in rows)
+    items = "".join(f'{indent}- id: {plain(r["id"])}\n{indent}  figma_node: "{r["figma_node"]}"\n{indent}  composable: {r["composable"]}\n'
+                    + (f"{indent}  component: true\n" if r.get("component") else "") for r in rows)
     kept = rest.rstrip("\n")
     comment = f" {found[2]}" if found[2] else ""
     if first:  # new screens go below the ones that are there
@@ -159,7 +168,7 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
         if f["node_id"] not in known:
             known[f["node_id"]] = f.get("screen_id") or screen_id(f["name"], used)
             used.add(known[f["node_id"]])
-            rows.append({"id": known[f["node_id"]], "figma_node": f["node_id"], "composable": f"{main}.ui.{composable_name(f['name'])}"})
+            rows.append({"id": known[f["node_id"]], "figma_node": f["node_id"], "composable": f"{main}.ui.{composable_name(f['name'], bool(f.get('component')))}", "component": bool(f.get("component"))})
     path = root / "ui-match" / "screens.yaml"
     old = path.read_text(encoding="utf-8") if path.is_file() else None
     if rows:

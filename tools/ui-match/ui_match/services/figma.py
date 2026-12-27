@@ -4,12 +4,14 @@ from __future__ import annotations
 import re
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from .elements import Node, flatten
+from . import progress
+from .elements import COMPONENT, Node, flatten
 
 API = "https://api.figma.com/v1"
 MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
@@ -37,7 +39,7 @@ def parse_link(link: str) -> tuple[str, str | None]:
 
 class FigmaClient:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
-        self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=60, transport=transport)
+        self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=180, transport=transport)  # many large frames take Figma a while
         # Image links point to another host, which must not receive the token.
         self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
         self._sleep = sleep
@@ -54,7 +56,9 @@ class FigmaClient:
             if wait > MAX_WAIT_S or attempt == 2:
                 raise FigmaError("Đã hết lượt gọi Figma API.", f"Figma yêu cầu chờ {_duration(wait)}. "
                                  "Tài khoản View hoặc Collab chỉ có khoảng 20 lượt mỗi tháng.")
+            progress.waiting(wait)
             self._sleep(wait)
+            progress.waiting(0)
         if r.is_success:
             return r.json()
         raise _error(r)
@@ -67,15 +71,19 @@ class FigmaClient:
             for child in node.get("children", []):
                 if child["type"] == "SECTION":
                     walk(child)
+                elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
+                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]})
                 elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
                     box = child["absoluteBoundingBox"]
                     found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "w": round(box["width"]), "h": round(box["height"])})
 
-        for page in self._get(f"/files/{file_key}", depth=3)["document"]["children"]:
+        progress.report("read")
+        for page in self._get(f"/files/{file_key}", depth=4)["document"]["children"]:
             walk(page)
         return found
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
+        progress.report("read")
         data = self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids))["nodes"]
         missing = [n for n in node_ids if not data.get(n)]
         if missing:
@@ -84,18 +92,27 @@ class FigmaClient:
 
     def images(self, file_key: str, node_ids: list[str], scale: float) -> dict[str, bytes]:
         scale = min(4.0, max(0.01, scale))
+        progress.report("render")
         links = self._get(f"/images/{file_key}", ids=",".join(node_ids), format="png", scale=f"{scale:g}")["images"]
+        if missing := next((n for n in node_ids if not links.get(n)), None):
+            raise FigmaError(f"Figma không xuất được ảnh của frame {missing}.", "Kiểm tra frame có đang bị ẩn không.")
         images = {}
-        for n in node_ids:
-            if not links.get(n):
-                raise FigmaError(f"Figma không xuất được ảnh của frame {n}.", "Kiểm tra frame có đang bị ẩn không.")
-            try:
-                r = self._files.get(links[n])  # the link expires, so download it now
-                r.raise_for_status()
-            except httpx.HTTPError:
-                raise FigmaError(f"Không tải được ảnh của frame {n}.", "Kiểm tra mạng rồi Sync lại.") from None
-            images[n] = r.content
+        progress.report("download", 0, len(node_ids))
+        with ThreadPoolExecutor(4) as pool:
+            jobs = {pool.submit(self._image, links[n]): n for n in node_ids}  # the links expire, so download them now
+            for job in as_completed(jobs):
+                try:
+                    images[jobs[job]] = job.result()
+                except httpx.HTTPError:
+                    pool.shutdown(cancel_futures=True)
+                    raise FigmaError(f"Không tải được ảnh của frame {jobs[job]}.", "Kiểm tra mạng rồi Sync lại.") from None
+                progress.report("download", len(images), len(node_ids))
         return images
+
+    def _image(self, link: str) -> bytes:
+        r = self._files.get(link)
+        r.raise_for_status()
+        return r.content
 
 
 def _seconds(value: str | None) -> int:
@@ -155,8 +172,24 @@ def _has_hash(layer: dict) -> bool:
     return layer["name"].strip().startswith("#") or any(_has_hash(c) for c in layer.get("children", []))
 
 
+def _radii(layer: dict) -> list[float] | None:
+    """Corner radii of what is drawn: the layer, or a background in it that is as large. None when Figma does not say."""
+    if any(p.get("visible", True) for p in [*layer.get("fills", []), *layer.get("strokes", [])]):
+        if "rectangleCornerRadii" in layer:
+            return layer["rectangleCornerRadii"]
+        if layer["type"] == "ELLIPSE":
+            return [float("inf")] * 4
+        return [layer.get("cornerRadius", 0)] * 4 if layer["type"] in ("FRAME", "RECTANGLE", "COMPONENT", "INSTANCE") else None
+    box = layer.get("absoluteBoundingBox") or {}
+    for child in layer.get("children", []):
+        if child.get("visible", True) and child.get("absoluteBoundingBox") == box and (found := _radii(child)):
+            return found
+    return None
+
+
 def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: float | None,
-            synced_at: str | None = None) -> dict:
+            synced_at: str | None = None, background: str | None = None) -> dict:
+    """`background`: only for a component, the color behind its image. The frame itself is then compared too."""
     if unit == "px" and not density_dpi:
         raise FigmaError("Frame vẽ theo px thì cần density của device.", "Điền density trong Cài đặt rồi Sync lại.")
     divide = density_dpi / 160 if unit == "px" else 1
@@ -175,7 +208,7 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
         x0, y0, x1, y1 = box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"]
         inside = min(x1, clip[2]) - max(x0, clip[0]) > 0 and min(y1, clip[3]) - max(y0, clip[1]) > 0
         node = Node({"x": r(x0 - origin["x"]), "y": r(y0 - origin["y"]), "w": r(box["width"]), "h": r(box["height"])},
-                    tag=None if layer is frame else tag_of(layer, hash_only), visible=inside, extra={"node_id": layer["id"]})
+                    tag=(COMPONENT if background else None) if layer is frame else tag_of(layer, hash_only), visible=inside, extra={"node_id": layer["id"]})
         if layer["type"] == "TEXT":
             style = layer.get("style", {})
             text = layer["characters"]
@@ -184,6 +217,8 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
                                "font_weight": style.get("fontWeight"), "color": _color(layer.get("fills", []), opacity)}
         if layer.get("clipsContent"):
             clip = (max(x0, clip[0]), max(y0, clip[1]), min(x1, clip[2]), min(y1, clip[3]))
+        if node.tag and layer["type"] != "TEXT" and (radii := _radii(layer)):
+            node.extra["radius_dp"] = [r(min(v, box["width"] / 2, box["height"] / 2)) for v in radii]
         node.children = [n for c in layer.get("children", []) if (n := build(c, clip, opacity))]
         return node
 
@@ -202,6 +237,6 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
         "screen_id": screen_id,
         "figma": {"file_key": file_key, "node_id": frame["id"],
                   "synced_at": synced_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-        "frame": {"w": round(origin["width"], 2), "h": round(origin["height"], 2), "unit": unit},
+        "frame": {"w": round(origin["width"], 2), "h": round(origin["height"], 2), "unit": unit, **({"background": background} if background else {})},
         "elements": flatten(root, numbered),
     }

@@ -6,13 +6,14 @@ from typing import Annotated
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Form, Request, Response
+from sqlalchemy import func
 from sqlmodel import select
 
 from ..i18n import LANGUAGES, script
 from ..models import Finding, Project, Run, RunScreen
 from ..sample import load_sample
-from ..services import approvals, figma, pipeline, start, token, workflow
-from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS
+from ..services import approvals, figma, pipeline, progress, runner, start, token, workflow
+from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS, limits
 from ..services.report import not_checked_count, run_screens, when
 from ..store import UserError, create_project, latest_design, screens_of
 from .. import views
@@ -43,8 +44,13 @@ def run_row(s, run: Run) -> dict:
             "error": sum(r.status == "ERROR" for r in rows)}
 
 
+def contents(s, p: Project) -> dict:
+    """What goes away with a project."""
+    return {"screens": len(screens_of(s, p.id)), "runs": s.exec(select(func.count()).select_from(Run).where(Run.project_id == p.id)).one()}
+
+
 @router.get("/")
-def projects(request: Request, s: S, store: St):
+def projects(request: Request, s: S, store: St, deleted: int = 0):
     rows = []
     for p in s.exec(select(Project).order_by(Project.title)):
         last = s.exec(select(Run).where(Run.project_id == p.id).order_by(Run.id.desc())).first()
@@ -53,19 +59,20 @@ def projects(request: Request, s: S, store: St):
         except (UserError, OSError, ValueError):
             waiting = 0
         shown = [d for x in screens_of(s, p.id) if (d := latest_design(s, x.id))]
-        rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, "screens": len(screens_of(s, p.id)), "waiting": waiting,
+        rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, **contents(s, p), "waiting": waiting,
                      "last_run": run_row(s, last) if last else None})
-    return page(request, "projects.html", projects=rows)
+    return page(request, "projects.html", projects=rows, **({"flash": {"kind": "good", "text": "Đã xóa project."}} if deleted else {}))
 
 
 @router.get("/projects/new")
-def new_project(request: Request):
-    return page(request, "project_new.html", has_token=bool(token.get()))
+def new_project(request: Request, store: St, repo: str = ""):
+    return page(request, "project_new.html", has_token=bool(token.get(store)), repo=repo)
 
 
 @router.post("/projects")
 def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
-                 repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = ""):
+                 repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = "",
+                 progress_key: Annotated[str, Form(alias="progress")] = ""):
     then = "pipeline"
     if repo_dir.strip():
         folder = Path(repo_dir.strip()).expanduser()
@@ -77,21 +84,23 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
             if not link.strip():
                 raise UserError("Repo này chưa dùng UI Match. Dán link Figma để tạo test case.")
             value = new_token.strip()
-            if not value and not token.get():
+            if not value and not token.get(store):
                 raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
             key, node = figma.parse_link(link)
             client = request.app.state.figma(value or None)
-            frames, _ = start.choose(client.frames(key), node, [], False)
-            if value:
-                token.save(value)  # only a token that works
-            project = start.from_frames(store, s, folder, client, key, frames)["project"]
+            with progress.track(progress_key):
+                frames, _ = start.choose(client.frames(key), node, [], False)
+                if value:
+                    token.save(store, value)  # only a token that works
+                project = start.from_frames(store, s, folder, client, key, frames)["project"]
             then = "cases"
         if title.strip():
             project.title = title.strip()[:100]
     else:
         project = create_project(s, name.strip(), title.strip()[:100])
     s.commit()
-    return project_info(project) if wants_json(request) else go(f"/projects/{project.id}/{then if project.repo_dir else 'designs'}")
+    url = f"/projects/{project.id}/{then if project.repo_dir else 'designs'}"
+    return {**project_info(project), "url": url} if wants_json(request) else go(url)
 
 
 @router.post("/sample")
@@ -174,8 +183,10 @@ def reports(request: Request, project_id: int, s: S):
 THRESHOLD_TEXT = {
     "position_dp": ("Vị trí x, y lệch tối đa", "dp"), "size_dp": ("Rộng, cao lệch tối đa", "dp"),
     "text_size_dp": ("Rộng, cao của chữ lệch tối đa", "dp"), "delta_e": ("Màu lệch tối đa", "Delta E"),
-    "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
-    "pass_percent": ("Điểm tối thiểu để PASS", "%"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
+    "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "radius_dp": ("Bo góc lệch tối đa", "dp, 0 là không kiểm tra"),
+    "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
+    "pass_percent": ("Màn hình PASS khi điểm từ", "%"),
+    "alike_percent": ("Phần tử PASS khi ảnh giống từ", "%, 0 là không kiểm tra"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
     "cell_delta_e": ("Chỉ có ảnh: màu lệch tối đa của một ô", "Delta E"),
 }
 
@@ -187,8 +198,8 @@ def settings(request: Request, project_id: int, s: S, saved: int = 0):
     for f in s.exec(select(Finding).join(RunScreen, RunScreen.id == Finding.run_screen_id)
                     .where(Finding.project_id == project.id, Finding.status == "false_positive")):
         rejected[CHECK_TEXT[f.check]] = rejected.get(CHECK_TEXT[f.check], 0) + 1
-    return page(request, "settings.html", project=project, page="settings", p=project,
-                thresholds=[(k, *THRESHOLD_TEXT[k], project.thresholds[k]) for k in DEFAULT_THRESHOLDS],
+    return page(request, "settings.html", project=project, page="settings", p=project, holds=contents(s, project),
+                thresholds=[(k, *THRESHOLD_TEXT[k], limits(project.thresholds)[k]) for k in DEFAULT_THRESHOLDS],
                 rejected=sorted(rejected.items(), key=lambda x: -x[1]),
                 **({"flash": {"kind": "good", "text": "Đã lưu."}} if saved else {}))
 
@@ -207,8 +218,8 @@ async def save_settings(request: Request, project_id: int, s: S):
             raise UserError(f"Giá trị của “{THRESHOLD_TEXT.get(key, (key,))[0]}” phải từ {low:g} đến {high:g}.")
         return value
 
-    limits = {"pass_percent": (0, 100), "cell_ssim": (0, 1)}
-    project.thresholds = {k: number(k, *limits.get(k, (0, 1000))) for k in DEFAULT_THRESHOLDS}
+    allowed = {"pass_percent": (0, 100), "alike_percent": (0, 100), "cell_ssim": (0, 1)}
+    project.thresholds = {k: number(k, *allowed.get(k, (0, 1000))) for k in DEFAULT_THRESHOLDS}
     project.insets = {k: v for k in ("top", "bottom", "left", "right") if (v := number(f"inset_{k}", -1000, 1000))}
     project.frame_unit = "px" if form.get("frame_unit") == "px" else "dp"
     project.density_dpi = int(number("density_dpi", 0, 1000)) or None
@@ -218,6 +229,15 @@ async def save_settings(request: Request, project_id: int, s: S):
     workflow.save_approvals(s, project)
     s.commit()
     return go(f"/projects/{project.id}/settings?saved=1")
+
+
+@router.post("/projects/{project_id}/delete")
+def delete_project(project_id: int, s: S, store: St, confirm: Annotated[str, Form()] = ""):
+    project = find(s, Project, project_id)
+    if confirm != project.name:
+        raise UserError("Chưa xác nhận xóa project.")
+    runner.delete_project(store, s, project)
+    return go("/?deleted=1")
 
 
 @router.post("/projects/{project_id}/reload-repo")

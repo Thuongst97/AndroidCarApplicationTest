@@ -1,6 +1,7 @@
 """Everything that talks to a device through adb."""
 from __future__ import annotations
 
+import io
 import os
 import re
 import shutil
@@ -8,6 +9,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from PIL import Image
 
 from .elements import Node, flatten
 from .normalize import px_to_dp
@@ -59,15 +62,31 @@ def list_serials(runner: Runner = run, adb: str | None = None) -> list[str]:
 
 
 def list_devices(runner: Runner = run, adb: str | None = None) -> list[DeviceInfo]:
-    return [Device(s, runner, adb).info() for s in list_serials(runner, adb)]
+    """The devices that answer. One that is still starting must not hide the others."""
+    found = []
+    for serial in list_serials(runner, adb):
+        try:
+            found.append(Device(serial, runner, adb).info())
+        except DeviceError:
+            pass
+    return found
 
 
 class Device:
     def __init__(self, serial: str, runner: Runner = run, adb: str | None = None, tick=None):
         self.serial, self._run, self._adb, self._tick = serial, runner, adb or find_adb(), tick
 
+    def argv(self, *args: str) -> list[str]:
+        return [self._adb, "-s", self.serial, *args]
+
+    def connect(self) -> str:
+        """For a device on the network, whose serial is its address. Returns what adb said."""
+        # After a restart adb still holds the dead connection and would answer "already connected".
+        self._run([self._adb, "disconnect", self.serial], timeout=10)
+        return self._run([self._adb, "connect", self.serial], timeout=15).text.strip()[:200]
+
     def adb(self, *args: str, timeout: float = 60, **kw) -> Done:
-        done = self._run([self._adb, "-s", self.serial, *args], timeout=timeout, tick=self._tick, **kw)
+        done = self._run(self.argv(*args), timeout=timeout, tick=self._tick, **kw)
         if done.timed_out:
             raise DeviceError(f"Device {self.serial} không trả lời sau {timeout:g} giây (adb {args[0]}).")
         return done
@@ -116,13 +135,20 @@ class Device:
         v = re.search(r"versionName=(\S+)", self.shell("dumpsys", "package", m[1]))
         return m[1], v[1] if v else None
 
-    def capture(self, screen_id: str, display: str | None = None, first_display: bool = True) -> tuple[bytes, dict]:
-        """Image first, then the elements: uiautomator only reads the default display."""
+    def capture(self, screen_id: str, display: str | None = None, first_display: bool = True, whole: bool = False) -> tuple[bytes, dict]:
+        """Image first, then the elements: uiautomator only reads the default display. Only the app that is open counts,
+        not the bars and the other apps that a car shows around it, unless `whole` is set."""
         info = self.info()
         png = self.screenshot(display)
         width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
         package, version = self.foreground()
-        elements = parse_ui_dump(self.ui_dump(), info.density_dpi) if first_display else []
+        elements = []
+        if first_display:
+            xml = self.ui_dump()
+            area = None if whole or not package else app_area(xml, package, width, height)
+            if area:
+                png, (width, height) = crop(png, area), (area[2] - area[0], area[3] - area[1])
+            elements = parse_ui_dump(xml, info.density_dpi, package if area else None, area)
         return png, {
             "schema_version": 1, "screen_id": screen_id, "source": "uiautomator",
             "app": {"package": package, "version": version},
@@ -181,21 +207,52 @@ class Device:
 
 # ---- Parsers ---------------------------------------------------------------------------------------------
 
-def parse_ui_dump(xml: str, density_dpi: int) -> list[dict]:
+def _tree(xml: str) -> ET.Element:
+    try:
+        return ET.fromstring(xml)
+    except ET.ParseError:
+        raise DeviceError("uiautomator trả về XML hỏng. Thử chụp lại.") from None
+
+
+def _bounds(e: ET.Element) -> tuple[int, ...]:
+    return tuple(int(v) for v in re.findall(r"-?\d+", e.get("bounds", "[0,0][0,0]")))
+
+
+def app_area(xml: str, package: str, width: int, height: int) -> tuple[int, int, int, int] | None:
+    """Where the content of the app is on the screen, in px. None when that is not known."""
+    nodes = [e for e in _tree(xml).iter("node") if e.get("package") == package]
+    content = next((e for e in nodes if e.get("resource-id") == "android:id/content"), nodes[0] if nodes else None)
+    if content is None:
+        return None
+    x0, y0, x1, y1 = _bounds(content)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, width), min(y1, height)
+    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+
+
+def crop(png: bytes, area: tuple[int, int, int, int]) -> bytes:
+    out = io.BytesIO()
+    with Image.open(io.BytesIO(png)) as im:
+        im.crop(area).save(out, "PNG")
+    return out.getvalue()
+
+
+def parse_ui_dump(xml: str, density_dpi: int, package: str | None = None, area: tuple[int, ...] | None = None) -> list[dict]:
+    """With a package, only the elements of that app, placed inside `area`."""
+    left, top = area[:2] if area else (0, 0)
+
     def build(e: ET.Element) -> Node:
-        x0, y0, x1, y1 = (int(v) for v in re.findall(r"-?\d+", e.get("bounds", "[0,0][0,0]")))
+        x0, y0, x1, y1 = (v - o for v, o in zip(_bounds(e), (left, top, left, top)))
         x, y, w, h = (round(px_to_dp(v, density_dpi), 2) for v in (x0, y0, x1 - x0, y1 - y0))
         rid = e.get("resource-id") or ""
         node = Node({"x": x, "y": y, "w": w, "h": h}, tag=rid.rsplit(":id/", 1)[-1] or None,
                     text=e.get("text") or None, visible=w > 0 and h > 0)
-        node.children = [build(c) for c in e]
+        node.children = [build(c) for c in e if belongs(c)]
         return node
 
-    try:
-        tree = ET.fromstring(xml)
-    except ET.ParseError:
-        raise DeviceError("uiautomator trả về XML hỏng. Thử chụp lại.") from None
-    root = Node({"x": 0, "y": 0, "w": 0, "h": 0}, visible=False, children=[build(c) for c in tree])
+    def belongs(e: ET.Element) -> bool:
+        return package is None or e.get("package") == package
+
+    root = Node({"x": 0, "y": 0, "w": 0, "h": 0}, visible=False, children=[build(c) for c in _tree(xml) if belongs(c)])
     return flatten(root)
 
 

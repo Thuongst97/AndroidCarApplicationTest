@@ -8,9 +8,10 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
-from ..services import cases, start, token, workflow
+from ..services import cases, pipeline, progress, start, token, workflow
+from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
-from ..services.normalize import frame_dp, px_to_dp
+from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
 from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
@@ -37,7 +38,7 @@ def design_row(store, s, project: Project, screen) -> dict | None:
     if d.has_spec:
         spec = read_json(store.design_file(d.id, "json"))
         w, h = frame_dp(spec, project.density_dpi or 160)
-        size, warning = f"{w:g} × {h:g} dp", size_warning(project, w, h, capture)
+        size, warning = f"{w:g} × {h:g} dp", None if background_of(spec) else size_warning(project, w, h, capture)
     else:
         w, h = workflow.image_size(store.design_file(d.id))
         size = f"{w} × {h} px"
@@ -53,7 +54,7 @@ def designs(request: Request, project_id: int, s: S, store: St, tab: str = "figm
     rows = [r for x in screens_of(s, project.id) if (r := design_row(store, s, project, x))]
     link = f"https://www.figma.com/design/{project.figma_file}" if project.figma_file else None
     return page(request, "designs.html", project=project, page="designs", tab="upload" if tab == "upload" else "figma", screens=rows,
-                link=link, token={"saved": bool(token.get()), "where": token.where()})
+                link=link, token={"saved": bool(token.get(request.app.state.store)), "where": token.where()})
 
 
 @router.post("/projects/{project_id}/designs/upload")
@@ -80,29 +81,31 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
     context = {"project": project_info(project), "link": link}
     value = new_token.strip()
     try:
-        if not value and not token.get():
+        if not value and not token.get(request.app.state.store):
             raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
         key, node = parse_link(link)
         frames = request.app.state.figma(value or None).frames(key)
         if value:
-            token.save(value)  # only a token that works
+            token.save(request.app.state.store, value)  # only a token that works
         project.figma_file = key
         s.add(project)
         s.commit()
         known = {x.figma_node: x.name for x in screens_of(s, project.id) if x.figma_node}
         config = workflow.config_of(project)
-        capture = next((c for x in screens_of(s, project.id) if (c := latest_capture(s, x.id))), None)
+        parts = {x.id for x in config.screens if x.component} if config else set()
+        capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
         scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
         suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames)) else set()
         for f in frames:
             f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
             f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested
-            f["warning"] = size_warning(project, f["w"] / scale, f["h"] / scale, capture)
-        context |= {"frames": frames, "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
+            f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
+            f["warning"] = None if f["component"] and config else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
+        context |= {"frames": frames, "known": known, "in_repo": bool(config), "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
                     "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
-    context["token"] = {"saved": bool(token.get()), "where": token.where()}
+    context["token"] = {"saved": bool(token.get(request.app.state.store)), "where": token.where()}
     return page(request, "_figma.html", **context)
 
 
@@ -118,19 +121,27 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
             raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
         chosen[name] = str(node)
     key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
-    if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
-        frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name)} for name, n in chosen.items()]
-        await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
-        done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
-    else:
-        done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
+    with progress.track(str(form.get("progress") or "")):
+        if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
+            frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name), "component": f"part_{n}" in form} for name, n in chosen.items()]
+            await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
+            done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
+        else:
+            done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
     s.commit()
-    return {"designs": [d.id for d in done]} if wants_json(request) else go(f"/projects/{project.id}/cases")
+    url = f"/projects/{project.id}/cases"
+    return {"designs": [d.id for d in done], "url": url} if wants_json(request) else go(url)
+
+
+@router.get("/progress/{key}")
+def progress_of(key: str):
+    """The page asks for this while it waits for a slow form."""
+    return progress.of(key)
 
 
 @router.get("/designs/{design_id}/image")
 def design_image(design_id: int, s: S, store: St):
-    return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png")
+    return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 # ---- Test cases ------------------------------------------------------------------------------------------------
@@ -152,14 +163,16 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         w, h = workflow.image_size(store.design_file(design.id))
         if spec := workflow.screen_design(store, project, design):
             w, h = frame_dp(spec, project.density_dpi or 160)
+            case["width"] = w
             case["size"] = f"{w:g} × {h:g} dp"
-            case["rows"] = [{**e, "box": views.box(e["bounds"], w, h)} for e in cases.expected(spec)]
+            case["rows"] = [{**e, "n": n, "box": views.box(e["bounds"], w, h), "css": views.css(e["color"])} for n, e in enumerate(cases.expected(spec), 1)]
         case["shape"] = views.shape(w, h)
         if marks[current]:  # a screen that the app already has is not reviewed here
             case["behaviour"] = behaviour = cases.behaviour(config, current)
             case["review"] = cases.review_of(project, current, behaviour)
             case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
     left = sum(m == "wait" for m in marks.values())
+    results = {n: (last := pipeline.latest_result(s, x)) and last[1].status for n, (x, _) in found.items()}
     flash = {}
     result, _, name = (sent or "").partition(":")
     if name in found and result in ("ok", "notes"):
@@ -167,7 +180,7 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         if result == "ok" and not left:
             text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, **flash)
+    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, **flash)
 
 
 @router.post("/projects/{project_id}/cases/{screen}")
@@ -195,22 +208,30 @@ def shot(store, s, project: Project, name: str | None) -> dict | None:
             "source": "Compose test" if c.source == "compose_test" else "chụp nhanh", "warning": row and row["warning"], "shape": views.shape(c.width_px, c.height_px)}
 
 
-@router.get("/projects/{project_id}/capture")
-def capture_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None):
+@router.get("/projects/{project_id}/device")
+def device_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None):
     project = find(s, Project, project_id)
     names = [x.name for x in screens_of(s, project.id)]
     current = screen if screen in names else names[0] if names else None
     found, problem = devices(request)
-    return page(request, "capture.html", project=project, page="capture", screens=names, current=current, devices=found, device_error=problem,
+    starting = [x for x in connected(request) if x not in {d["serial"] for d in found}]
+    chosen = project.device or next(iter([*(d["serial"] for d in found), *starting]), None)
+    return page(request, "device.html", project=project, page="device", screens=names, current=current, devices=found, device_error=problem,
+                chosen=chosen, starting=starting, info=next((d for d in found if d["serial"] == chosen), None),
                 shot=shot(store, s, project, current))
+
+
+def connected(request: Request) -> list[str]:
+    try:
+        return request.app.state.list_serials()
+    except DeviceError:
+        return []
 
 
 @router.get("/devices")
 def get_devices(request: Request):
-    found, problem = devices(request)
-    if "hx-request" in request.headers:
-        return page(request, "_devices.html", devices=found, device_error=problem)
-    return {"devices": found, "error": problem}
+    """Only the serials: pages ask often, to notice a device that was just connected."""
+    return {"serials": connected(request)}
 
 
 @router.post("/projects/{project_id}/captures")
@@ -230,7 +251,8 @@ async def capture(request: Request, project_id: int, s: S, store: St):
             device = request.app.state.device_factory(serial)
             info = device.info()
             first = display is None or not info.displays or display == info.displays[0]["id"]
-            return info, device.capture(screen.name, display if len(info.displays) > 1 else None, first)
+            return info, device.capture(screen.name, display if len(info.displays) > 1 else None, first,
+                                        whole=any(project.insets.values()))
         info, (png, data) = await run_in_threadpool(take)
         row = add_capture(store, s, screen, png, data, device=info.model, build=info.build)
         s.commit()
@@ -246,4 +268,4 @@ async def capture(request: Request, project_id: int, s: S, store: St):
 
 @router.get("/captures/{capture_id}/image")
 def capture_image(capture_id: int, s: S, store: St):
-    return FileResponse(store.capture_file(find(s, Capture, capture_id).id), media_type="image/png")
+    return FileResponse(store.capture_file(find(s, Capture, capture_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})

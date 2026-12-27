@@ -2,20 +2,38 @@
 package {{ package }}
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,6 +42,25 @@ import kotlin.math.roundToInt
 
 /** Folder in the app's external files dir that UI Match pulls (tools/ui-match). */
 const val UI_MATCH_DIR = "ui-match"
+
+private const val FRAME = "ui_match_frame"
+private const val COMPONENT = "ui_component"
+
+/**
+ * Shows one component in an area of the size of its Figma frame, on the background that UI Match puts
+ * behind the Figma image. The component may be as wide as the frame. Its height is not limited, so
+ * that a component that is too tall is measured as it is.
+ */
+@Composable
+fun UiMatchComponent(width: Float, height: Float, isPx: Boolean, background: Long, content: @Composable () -> Unit) {
+    val density = LocalDensity.current.density
+    val (w, h) = listOf(width, height).map { if (isPx) (it / density).dp else it.dp }
+    Box(Modifier.fillMaxSize().background(Color(background))) {
+        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(w, h).testTag(FRAME)) {
+            Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).testTag(COMPONENT)) { content() }
+        }
+    }
+}
 
 /**
  * Writes `<screenId>.png` and `<screenId>.json` for UI Match: the composed UI as an image, plus the
@@ -34,14 +71,38 @@ const val UI_MATCH_DIR = "ui-match"
  * A tagged node that holds exactly one text (a button and its label) carries that text itself.
  * The Figma importer names layers by the same rules, so both sides line up.
  *
+ * An open dialog or popup is a window of its own. It is then part of the image and of the elements, at
+ * the place where it is on the screen. For a component that is only a dialog or popup, the image starts at
+ * its top left corner.
+ *
  * Only depends on Compose UI test and AndroidX test.
  */
 fun ComposeContentTestRule.captureForUiMatch(screenId: String) {
     require(SCREEN_ID.matches(screenId)) { "screenId must match $SCREEN_ID, was '$screenId'" }
     waitForIdle()
     // Unmerged, because a clickable otherwise swallows the texts and tags inside it.
-    val root = onRoot(useUnmergedTree = true).fetchSemanticsNode()
-    val bitmap = onRoot().captureToImage().asAndroidBitmap()
+    val roots = onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+    val windows = roots.filter { it.isDialogOrPopup }
+    val root = roots.first { it !in windows }
+    val frame = root.find(FRAME)
+    val component = root.find(COMPONENT)
+    val collector = ElementCollector(root.layoutInfo.density.density)
+    val bitmap: Bitmap
+    if (windows.isEmpty()) {
+        bitmap = (if (frame == null) onRoot() else onNodeWithTag(FRAME, useUnmergedTree = true)).captureToImage().asAndroidBitmap()
+        collector.add(component ?: root, (frame ?: root).positionInRoot)
+    } else {
+        val area = frame ?: root
+        // A component without a size of its own is the dialog or popup that it opens.
+        val opened = windows.last().takeIf { component != null && (component.size.width == 0 || component.size.height == 0) }
+        val start = opened?.onScreen() ?: (area.onScreen() + area.positionInRoot)
+        bitmap = screenshot(start, area.size.width, area.size.height)
+        if (opened == null) collector.add(component ?: root, area.positionInRoot)
+        for (window in windows) {
+            val origin = start - window.onScreen()
+            if (window === opened) collector.add(window, origin, tag = COMPONENT) else collector.add(window, origin)
+        }
+    }
 
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -57,7 +118,7 @@ fun ComposeContentTestRule.captureForUiMatch(screenId: String) {
                 .put("height_px", bitmap.height)
                 .put("density_dpi", (root.layoutInfo.density.density * 160).roundToInt()),
         )
-        .put("elements", JSONArray(ElementCollector(root).collect()))
+        .put("elements", JSONArray(collector.elements))
 
     val dir = File(context.getExternalFilesDir(null), UI_MATCH_DIR).apply { mkdirs() }
     File(dir, "$screenId.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -67,19 +128,58 @@ fun ComposeContentTestRule.captureForUiMatch(screenId: String) {
 
 private val SCREEN_ID = Regex("[A-Za-z0-9_-]{1,80}")
 
-private class ElementCollector(private val root: SemanticsNode) {
-    private val density = root.layoutInfo.density.density
+/** The root of a window has the node of the dialog or popup right below it. */
+private val SemanticsNode.isDialogOrPopup: Boolean
+    get() = (children + this).any { SemanticsProperties.IsDialog in it.config || SemanticsProperties.IsPopup in it.config }
+
+private fun SemanticsNode.find(tag: String): SemanticsNode? =
+    if (config.getOrNull(SemanticsProperties.TestTag) == tag) this else children.firstNotNullOfOrNull { it.find(tag) }
+
+/** Where the window of this node starts on the screen, in px. */
+private fun SemanticsNode.onScreen(): Offset {
+    val at = IntArray(2)
+    (root as ViewRootForTest).view.getLocationOnScreen(at)
+    return Offset(at[0].toFloat(), at[1].toFloat())
+}
+
+/** A part of the whole screen, with every window. Dialogs fade in, so this waits for two equal images. */
+private fun screenshot(start: Offset, width: Int, height: Int): Bitmap {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    fun take(): Bitmap {
+        val screen = checkNotNull(automation.takeScreenshot()) { "The device gave no screenshot" }.copy(Bitmap.Config.ARGB_8888, false)
+        val (x, y) = start.x.roundToInt() to start.y.roundToInt()
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawBitmap(screen, Rect(x, y, x + width, y + height), Rect(0, 0, width, height), null)
+        }
+    }
+    var last = take()
+    repeat(10) {
+        Thread.sleep(200)
+        val next = take()
+        if (next.sameAs(last)) return next
+        last = next
+    }
+    return last
+}
+
+private class ElementCollector(private val density: Float) {
     private val textCount = mutableMapOf<String, Int>()
     private val usedIds = mutableMapOf<String, Int>()
-    private val elements = mutableListOf<JSONObject>()
+    val elements = mutableListOf<JSONObject>()
+    private var origin = Offset.Zero
 
-    fun collect(): List<JSONObject> {
-        visit(root, owner = "root", ownerHasText = false)
-        return elements
+    /** `origin`: the top left of the image, in the window of this node. */
+    fun add(node: SemanticsNode, origin: Offset, tag: String? = node.config.getOrNull(SemanticsProperties.TestTag)) {
+        this.origin = origin
+        visit(node, owner = "root", ownerHasText = false, tag = tag)
     }
 
-    private fun visit(node: SemanticsNode, owner: String, ownerHasText: Boolean) {
-        val tag = node.config.getOrNull(SemanticsProperties.TestTag)
+    private fun visit(
+        node: SemanticsNode,
+        owner: String,
+        ownerHasText: Boolean,
+        tag: String? = node.config.getOrNull(SemanticsProperties.TestTag),
+    ) {
         var nextOwner = owner
         var nextOwnerHasText = ownerHasText
         when {
@@ -121,8 +221,8 @@ private class ElementCollector(private val root: SemanticsNode) {
         .put(
             "bounds_dp", // unclipped, so a partly scrolled-out element keeps its real size
             JSONObject()
-                .put("x", dp(node.positionInRoot.x))
-                .put("y", dp(node.positionInRoot.y))
+                .put("x", dp(node.positionInRoot.x - origin.x))
+                .put("y", dp(node.positionInRoot.y - origin.y))
                 .put("w", dp(node.size.width.toFloat()))
                 .put("h", dp(node.size.height.toFloat())),
         )

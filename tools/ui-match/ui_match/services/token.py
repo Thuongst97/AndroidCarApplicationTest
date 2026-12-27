@@ -1,4 +1,5 @@
-"""The Figma token lives in the operating system's keyring. It is never written anywhere else."""
+"""The Figma token lives in UI Match's database, so that everyone who uses the same server or data folder has it.
+It is never shown again, and never written to a log, a report, a URL or the app's repository."""
 from __future__ import annotations
 
 import os
@@ -6,34 +7,37 @@ import os
 import keyring
 from keyring.errors import KeyringError
 
-SERVICE, USER = "ui-match", "figma"
-_memory: str | None = None  # when this PC has no keyring: until the program stops
+from ..models import Setting
+from ..store import Store
+
+KEY = "figma_token"
 
 
-def get() -> str | None:
-    if os.environ.get("FIGMA_TOKEN"):  # a machine without a keyring
+def get(store: Store | None) -> str | None:
+    """`store`: None when this machine has no database yet."""
+    if os.environ.get("FIGMA_TOKEN"):
         return os.environ["FIGMA_TOKEN"]
+    if store:
+        with store.session() as s:
+            if row := s.get(Setting, KEY):
+                return row.value
+    # Older versions kept it in the keyring of the machine: move it over once.
     try:
-        return keyring.get_password(SERVICE, USER) or _memory
+        old = keyring.get_password("ui-match", "figma")
     except KeyringError:
-        return _memory
+        old = None
+    if old and store:
+        save(store, old)
+    return old
 
 
-def save(token: str) -> bool:
-    """False when it is only kept in memory."""
-    global _memory
-    try:
-        keyring.set_password(SERVICE, USER, token)
-        _memory = None
-        return True
-    except KeyringError:
-        _memory = token
-        return False
+def save(store: Store, value: str) -> None:
+    with store.session() as s:
+        s.merge(Setting(key=KEY, value=value))
+        s.commit()
 
 
 def where() -> str:
     if os.environ.get("FIGMA_TOKEN"):
         return "Đang dùng biến môi trường FIGMA_TOKEN."
-    if _memory:
-        return "Máy này không có kho mật khẩu, nên token chỉ được giữ đến khi tắt UI Match."
-    return "Token được lưu trong kho mật khẩu của máy."
+    return "Token được lưu trong database của UI Match, dùng chung cho mọi người mở web app này."

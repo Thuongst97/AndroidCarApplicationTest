@@ -4,13 +4,14 @@
 {% block main %}
 <div class="head"><div><h1>Tạo project</h1><p>Mỗi app cần kiểm tra là một project.</p></div></div>
 <div class="stack">
-<form class="panel stack" style="gap:16px" method="post" action="/projects" data-busy="Đang đọc Figma…"><div><h2 style="margin:0">App Android và thiết kế Figma</h2><p class="muted">Tạo test case cho từng màn hình, kèm ảnh mẫu. App chưa có UI cũng được.</p></div>
-<label class="field">Thư mục repo<input type="text" name="repo_dir" required placeholder="/home/me/climate hoặc C:\work\climate"></label>
+<form class="panel stack" style="gap:16px" method="post" action="/projects" data-progress="link"><div><h2 style="margin:0">App Android và thiết kế Figma</h2><p class="muted">Tạo test case cho từng màn hình, kèm ảnh mẫu. App chưa có UI cũng được.</p></div>
+<label class="field">Thư mục repo<input type="text" name="repo_dir" value="{{ repo }}" required placeholder="/home/me/climate hoặc C:\work\climate"></label>
 <label class="field">Link Figma<input type="url" name="link" placeholder="https://www.figma.com/design/…"><span class="hint">Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu repo đã có ui-match/screens.yaml.</span></label>
-{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong kho mật khẩu của máy.</span></label>{% endif %}
+{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong database của UI Match.</span></label>{% endif %}
 <div><button class="primary">Tạo project</button></div></form>
 <details class="panel flush fold"><summary><b>Không có repo</b> <span class="small muted">So nhanh bằng ảnh, hoặc chỉ xem test case từ Figma.</span></summary><form class="inside stack" style="gap:16px" method="post" action="/projects">
 <div class="form"><label class="field">Tên project<input type="text" name="name" required pattern="[a-z0-9][a-z0-9_\-]*" placeholder="climate"><span class="hint">Chữ thường không dấu, số, gạch dưới</span></label>
 <label class="field">Tên hiển thị<input type="text" name="title" placeholder="Climate"></label></div><div><button>Tạo project</button></div></form></details>
 </div>
+{% include "_progress.html" %}
 {% endblock %}

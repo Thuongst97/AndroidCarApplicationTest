@@ -8,11 +8,15 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 STATUS_TEXT = {"open": "Chưa duyệt", "bug": "Lỗi thật", "accepted": "Chấp nhận", "false_positive": "Báo nhầm"}
 SETTLED = ("accepted", "false_positive")
 
+DIRECTION = {"x": ("Lệch trái {}", "Lệch phải {}"), "y": ("Lệch lên {}", "Lệch xuống {}"),
+             "w": ("Hẹp hơn {}", "Rộng hơn {}"), "h": ("Thấp hơn {}", "Cao hơn {}"),
+             "radius": ("Bo ít hơn {}", "Bo nhiều hơn {}")}
+
 
 def shape(width: float, height: float) -> str:
     """Displays in cars go from 5:3 to more than 10:1. A wide one needs the full width of the page,
     and a strip is also looked at zone by zone."""
-    ratio = width / height if height else 1
+    ratio = width / height if height and width >= 600 else 1  # a small part, such as a button, is not a display
     return "strip" if ratio >= 3.5 else "wide" if ratio >= 2.2 else ""
 
 
@@ -32,6 +36,37 @@ def box(bounds: dict | None, width: float, height: float) -> dict | None:
     return {"x": round(x0, 3), "y": round(y0, 3), "w": round(x1 - x0, 3), "h": round(y1 - y0, 3)}
 
 
+def good(g: dict, width: float, height: float) -> dict:
+    """An element that passed every check."""
+    v = {**g, "design_box": box(g["design_bounds"], width, height), "device_box": box(g["device_bounds"], width, height)}
+    return {**v, "area": around(v["design_box"], v["device_box"], width, height)}
+
+
+def css(color: str | None) -> str | None:
+    """`#AARRGGBB`, as Android writes it, is another color in a browser."""
+    if not color:
+        return None
+    rgb, alpha = parse_color(color)
+    return "rgb(%d %d %d / %g)" % (*rgb, alpha)
+
+
+def around(a: dict | None, b: dict | None, width: float, height: float) -> dict | None:
+    """The part of the images that shows one finding: the element on both sides and what is around it.
+    Never narrower than 4:3 or wider than 3:1, so that every part is easy to look at."""
+    boxes = [x for x in (a, b) if x]
+    if not boxes:
+        return None
+    # Percent -> dp, because the proportions matter here.
+    x0, y0 = min(x["x"] for x in boxes) * width / 100, min(x["y"] for x in boxes) * height / 100
+    x1, y1 = max(x["x"] + x["w"] for x in boxes) * width / 100, max(x["y"] + x["h"] for x in boxes) * height / 100
+    margin = max(24, 0.15 * max(x1 - x0, y1 - y0))
+    w, h = max(x1 - x0 + 2 * margin, 200), max(y1 - y0 + 2 * margin, 80)
+    w, h = min(max(w, h * 4 / 3), width), min(max(h, w / 3), height)
+    x, y = (min(max((lo + hi - size) / 2, 0), full - size) for lo, hi, size, full in ((x0, x1, w, width), (y0, y1, h, height)))
+    return {"x": round(x / width * 100, 3), "y": round(y / height * 100, 3), "w": round(w / width * 100, 3), "h": round(h / height * 100, 3),
+            "ratio": round(w / h, 4)}
+
+
 def score(kind: str, passed: int, total: int, not_checked: int) -> dict:
     p = percent(passed, total)
     return {"kind": kind, "percent": number(p), "passed": passed, "total": total, "not_checked": not_checked}
@@ -42,12 +77,16 @@ def finding(f: dict, n: int, width: float, height: float) -> dict:
     v = {**f, "number": n, "check_text": t(CHECK_TEXT[f["check"]]), "settled": f["status"] in SETTLED,
          "status_text": t(STATUS_TEXT[f["status"]]), "is_color": f["check"].endswith("_color"),
          "design_box": box(f["design_bounds"], width, height), "device_box": box(f["device_bounds"], width, height),
-         "delta_text": None, "ruler": None}
+         "delta_text": None, "alike": None}
+    v["area"] = around(v["design_box"], v["device_box"], width, height)
     e, a, unit = f["expected"], f["actual"], f["unit"] or ""
     if f["check"] == "region":
         b = f["device_bounds"]
         v["expected_text"], v["actual_text"] = t("Như thiết kế"), t(f"Giống {number(a)}%")
         v["delta_text"] = f"{number(b['w'])} × {number(b['h'])} dp"
+        return v
+    if f["check"] == "image":
+        v["expected_text"], v["actual_text"] = t(f"Giống từ {number(e)}%"), t(f"Giống {number(a)}%")
         return v
     if v["is_color"]:
         (rgb_e, _), (rgb_a, _) = parse_color(e), parse_color(a)
@@ -55,17 +94,8 @@ def finding(f: dict, n: int, width: float, height: float) -> dict:
         v["delta_text"] = f"ΔE {number(round(delta_e(rgb_e, rgb_a), 1))}"
     if isinstance(e, (int, float)) and isinstance(a, (int, float)):
         v["expected_text"], v["actual_text"] = f"{number(e)}{unit}", f"{number(a)}{unit}"
-        v["delta_text"] = f"{'+' if a > e else '−'}{number(abs(a - e))}{unit}"
-        if unit == "dp":
-            v["ruler"] = _ruler(e, a)
+        less, more = DIRECTION.get(f["check"], ("Nhỏ hơn {}", "Lớn hơn {}"))
+        v["delta_text"] = t((more if a > e else less).format(f"{number(abs(a - e))}{unit}"))
     else:
         v["expected_text"], v["actual_text"] = (f"“{x}”" if f["check"] == "text" else t(str(x)) for x in (e, a))
     return v
-
-
-def _ruler(expected: float, actual: float) -> dict:
-    """Both values on one scale. The scale is the same for every finding: 40dp wide, more if needed."""
-    span = max(40.0, abs(actual - expected) * 1.6)
-    start = (expected + actual) / 2 - span / 2
-    e, a = ((v - start) / span * 100 for v in (expected, actual))
-    return {"expected": round(e, 2), "actual": round(a, 2), "left": round(min(e, a), 2), "width": round(abs(e - a), 2)}

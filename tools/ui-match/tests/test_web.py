@@ -6,15 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, make_repo, png, without
 
+from sqlmodel import select
+
 from ui_match.main import create_app
 from ui_match.models import Finding, Run
-from ui_match.services import figma
+from ui_match.services import figma, token
 
 
 class Web(TestClient):
     def __init__(self, store):
         self.figma, self.device, self.calls = FakeFigma(), FakeDevice(), []
-        self.device.capture = lambda screen, display, first: (png(self.device.layers), capture(self.device.layers, screen, "uiautomator"))
+        self.device.capture = lambda screen, display, first, whole=False: (png(self.device.layers), capture(self.device.layers, screen, "uiautomator"))
         from helpers import fake_process
         app = create_app(store, list_devices=lambda: [self.device.info()], device_factory=self.device, figma_client=self.figma.client,
                          jobs_options={"process": fake_process(self.calls)})
@@ -59,7 +61,7 @@ def test_image_flow_finds_a_missing_button(web):
 
 def test_every_page_opens(web):
     p = web.project(name="climate")
-    pages = ["", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "capture", "mapping", "run", "reports", "settings"))]
+    pages = ["", "/projects/new", *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "device", "mapping", "run", "reports", "settings"))]
     for url in pages:
         assert web.get(url or "/").status_code == 200, url
     web.post("/sample", follow_redirects=False)
@@ -82,24 +84,29 @@ def test_other_websites_are_refused(web):
     assert web.post("/projects", data={"name": "x"}, headers={"origin": "http://127.0.0.1:8000"}).status_code == 200
 
 
-def test_token_is_only_in_the_keyring(web, store, no_real_token, caplog):
+def test_token_is_only_in_the_database(web, store, caplog):
     caplog.set_level("DEBUG")
     p = web.project(name="climate")
     r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "figd_verysecret", "link": "https://www.figma.com/design/FILE/x"})
     assert "climate" in r.text.lower() and "figd_verysecret" not in r.text
-    assert no_real_token == {"figma": "figd_verysecret"}
+    assert token.get(store) == "figd_verysecret"
     assert web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate"}).status_code == 200
     for file in store.dir.rglob("*"):
-        assert not file.is_file() or b"figd_verysecret" not in file.read_bytes(), file
+        assert not file.is_file() or file.name.startswith("ui-match.db") or b"figd_verysecret" not in file.read_bytes(), file
     assert "figd_verysecret" not in caplog.text
+    web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    run, _ = web.compare(p)
+    for page in ("/", "/projects/new", f"/projects/{p}/designs?tab=figma", f"/projects/{p}/settings", f"/runs/{run}/export?format=json", f"/runs/{run}/export"):
+        r = web.get(page)
+        assert r.status_code == 200 and "figd_" not in r.text.replace("figd_…", ""), page
 
 
-def test_wrong_token_is_explained_and_not_saved(web, no_real_token):
+def test_wrong_token_is_explained_and_not_saved(web, store):
     import httpx
     p = web.project(name="climate")
     web.figma.failure = httpx.Response(403, json={"err": "Invalid token"})
     r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "bad", "link": "https://www.figma.com/design/FILE/x"})
-    assert "Sai token Figma" in r.text and no_real_token == {}
+    assert "Sai token Figma" in r.text and token.get(store) is None
 
 
 def spec_project(web):
@@ -211,3 +218,85 @@ def test_the_menu_switches_between_projects(store):
     a, b = (web.post("/projects", data={"name": n}).json()["id"] for n in ("aa", "bb"))
     page = web.get(f"/projects/{a}/pipeline").text
     assert f'href="/projects/{b}/pipeline"' in page and 'href="/language/en"' in page
+
+
+def test_a_slow_form_tells_what_it_is_doing(web, monkeypatch):
+    from ui_match.services import figma, progress
+    p, seen = web.project(name="climate"), []
+    write = progress.report
+    monkeypatch.setattr(progress, "report", lambda *a, **k: (write(*a, **k), seen.append(progress.of("page-key-1"))))
+    form = {"file_key": "FILE", "node": "1:1", "screen_1:1": "climate", "progress": "page-key-1"}
+    r = web.post(f"/projects/{p}/designs/figma-sync", data=form)
+    assert r.json()["url"] == f"/projects/{p}/cases"
+    assert [(m["step"], m["done"], m["total"]) for m in seen] == [("read", 0, 0), ("render", 0, 0), ("download", 0, 1), ("download", 1, 1), ("write", 0, 1)]
+    assert web.get("/progress/page-key-1").json() == {}, "nothing is left when the work is done"
+    monkeypatch.setattr(figma.FigmaClient, "nodes", lambda *a: (_ for _ in ()).throw(figma.FigmaError("Sai token Figma.")))
+    r = web.post(f"/projects/{p}/designs/figma-sync", data=form)
+    assert r.status_code == 400 and "token" in r.json()["detail"] and progress.of("page-key-1") == {}
+    page = web.get(f"/projects/{p}/designs").text
+    assert all(f'data-step="{x}"' in page for x in progress.STEPS)
+
+
+def test_a_run_without_captures_says_so_before_it_starts(web):
+    p = web.project(name="climate")
+    web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate"})
+    page = web.get(f"/projects/{p}/run").text
+    assert "Chưa chạy được" in page and f"/projects/{p}/device" in page and '<button class="primary large" disabled>' in page
+    r = web.post(f"/projects/{p}/runs", data={"source": "existing"})
+    assert r.status_code == 400 and "climate" in r.json()["detail"]
+
+
+def test_report_shows_the_details_of_each_difference(web):
+    web.post("/sample", follow_redirects=False)
+    web.jobs.wait()
+    page = web.get("/runs/1/screens/1").text
+    assert page.count("data-closer aria-expanded") == page.count("data-area=") > 2
+    assert 'class="box good' in page and 'data-tone="good"' in page and "<rect " in page
+    # Runs of older versions did not keep this, so the page makes it again.
+    file = web.store.dir / "runs/1/1-look.json"
+    before = file.read_text()
+    file.unlink()
+    assert web.get("/runs/1/screens/1").text == page and file.read_text() == before
+
+
+def test_match_page_has_numbers_and_the_last_result(web):
+    web.post("/sample", follow_redirects=False)
+    web.jobs.wait()
+    page = web.get("/projects/1/mapping?screen=ambient_default").text
+    assert page.count("data-row=") > 5 and 'data-filter="result" data-value="FAIL"' in page and 'data-filter="match" data-value="sure"' in page
+    assert page.count('class="badge ') == page.count("data-row=")
+    assert "Có thể app chưa gắn testTag" in page
+
+
+def test_deleting_says_that_the_repository_stays(web, tmp_path):
+    p = web.project(repo_dir=str(make_repo(tmp_path)))
+    for page in ("/", f"/projects/{p}/settings"):
+        assert "Repo của app, file Figma" in web.get(page).text
+
+
+def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
+    keep, gone = web.project(name="keep"), web.project(name="gone")
+    for p in (keep, gone):
+        web.upload(p)
+        web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    kept_run, _ = web.compare(keep)
+    run, _ = web.compare(gone)
+    assert f'action="/projects/{gone}/delete"' in web.get("/").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
+    files = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
+
+    assert web.post(f"/projects/{gone}/delete").status_code == 400  # not confirmed
+    with web.store.session() as s:
+        s.add(waiting := Run(project_id=gone))
+        s.commit()
+        assert web.post(f"/projects/{gone}/delete", data={"confirm": "gone"}).status_code == 400  # a run is waiting
+        s.delete(waiting)
+        s.commit()
+
+    assert web.post(f"/projects/{gone}/delete", data={"confirm": "gone"}).status_code == 200
+    assert web.get(f"/projects/{gone}/pipeline").status_code == 404 and web.get(f"/runs/{run}").status_code == 404
+    left = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
+    assert len(left) == len(files) / 2 and not (web.store.dir / "runs" / str(run)).exists()
+    assert web.get(f"/runs/{kept_run}/export?format=json").status_code == 200
+    with web.store.session() as s:
+        assert {f.project_id for f in s.exec(select(Finding))} <= {keep}
+    assert web.project(name="gone")  # the name is free again

@@ -16,8 +16,6 @@ def no_real_token(monkeypatch):
     saved = {}
     monkeypatch.delenv("FIGMA_TOKEN", raising=False)
     monkeypatch.setattr(token.keyring, "get_password", lambda service, user: saved.get(user))
-    monkeypatch.setattr(token.keyring, "set_password", lambda service, user, value: saved.__setitem__(user, value))
-    monkeypatch.setattr(token, "_memory", None)
     return saved
 
 

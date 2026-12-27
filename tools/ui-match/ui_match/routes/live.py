@@ -1,0 +1,282 @@
+"""The live screen of a device in the web app, and the note on every page that a test runs."""
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import logging
+import re
+import time
+
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
+from PIL import Image
+from sqlmodel import select
+
+from ..i18n import LANGUAGES, current, environment, language, t
+from ..models import Project, Run, RunScreen, now
+from ..services import live, rtc
+from ..services.device import DeviceError
+from ..services.runner import STALE_S
+from ..store import Store, UserError
+from .common import S, find, go, wants_json
+
+router = APIRouter()
+log = logging.getLogger("uvicorn.error")
+CHECK_S = 3
+PATIENCE = 3  # unanswered checks in a row, of up to 20 s each, until the connection counts as lost
+RECENT_S = 60  # a finished run stays on every page this long
+
+
+def running(s, serial: str | None = None) -> list[Run]:
+    where = [Run.status == "RUNNING", Run.heartbeat > time.time() - STALE_S]
+    return list(s.exec(select(Run).where(*where, *([Run.serial == serial] if serial else [])).order_by(Run.id)))
+
+
+@router.get("/running")
+def running_note(request: Request, s: S, skip: int = 0):
+    """Part of every page. Runs of the CLI are here too, because both use one database."""
+    jobs, rows = request.app.state.jobs, []
+    recent = [r for r in s.exec(select(Run).where(Run.finished.is_not(None)).order_by(Run.id.desc()).limit(5))
+              if (now() - (r.finished if r.finished.tzinfo else r.finished.replace(tzinfo=now().tzinfo))).total_seconds() < RECENT_S]
+    for run in [*running(s), *recent]:
+        if run.id == skip:
+            continue
+        screens = s.exec(select(RunScreen).where(RunScreen.run_id == run.id).order_by(RunScreen.id)).all()
+        rows.append({"id": run.id, "status": run.status, "device": run.device or run.serial, "agent": run.id not in jobs.ids,
+                     "project": s.get(Project, run.project_id).title, "total": len(screens),
+                     "done": sum(x.status not in ("QUEUED", "RUNNING") for x in screens),
+                     "screen": next((x.name for x in screens if x.status == "RUNNING"), None)})
+    return HTMLResponse(environment(language()).get_template("_running.html").render(runs=rows))
+
+
+@router.post("/projects/{project_id}/device")
+async def choose(request: Request, project_id: int, s: S):
+    """The device that runs use when nobody names one, also those of the agent."""
+    project = find(s, Project, project_id)
+    project.device = str((await request.form()).get("serial") or "") or None
+    s.add(project)
+    s.commit()
+    return {"device": project.device} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
+@router.post("/projects/{project_id}/device/connect")
+async def connect(request: Request, project_id: int, s: S):
+    """`adb connect` for a device on the network."""
+    project = find(s, Project, project_id)
+    address = str((await request.form()).get("address") or "").strip()
+    if address and ":" not in address:
+        address += ":5555"
+    if not live.NETWORK.fullmatch(address):
+        raise UserError("Địa chỉ phải có dạng 192.168.1.50:5555.")
+    said = await asyncio.to_thread(lambda: request.app.state.device_factory(address).connect())
+    if address not in await asyncio.to_thread(request.app.state.list_serials):
+        raise UserError(f"Không nối được {address}: {said or 'device không trả lời'}")
+    project.device = address
+    s.add(project)
+    s.commit()
+    return {"device": address} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
+@router.websocket("/live")
+async def live_screen(socket: WebSocket, serial: str, display: int = 0):
+    if not socket.app.state.allowed(socket):
+        await socket.close(1008)
+        return
+    await socket.accept()
+    if not re.fullmatch(r"[\w.\-:]{1,100}", serial) or serial.startswith("-") or not 0 <= display < 1000:
+        await socket.close(1008)
+        return
+    chosen = socket.cookies.get("language")
+    current.set(chosen if chosen in LANGUAGES else None)
+    await Viewer(socket, serial, display).run()
+
+
+class Viewer:
+    """One open page. It outlives the connection to the device, so a restart of the device needs no click."""
+
+    def __init__(self, socket: WebSocket, serial: str, display: int):
+        self.socket, self.serial, self.display = socket, serial, display
+        self.app = socket.app.state
+        self.store: Store = self.app.store
+        self.screen: live.Screen | None = None
+        self.peer = self.pictures = None
+        self.lock: dict | None = None
+        self.foreign_test, self.last_reset = False, 0.0
+        self.worked = False  # whether this connection to the device has shown a picture
+        self.video = rtc.Video(self.new_key_frame)
+        self.sending = asyncio.Lock()
+        self.background: set[asyncio.Task] = set()
+
+    async def tell(self, **data) -> None:
+        async with self.sending:
+            await self.socket.send_json(data)
+
+    def later(self, work) -> None:
+        task = asyncio.create_task(work)
+        self.background.add(task)
+        task.add_done_callback(self.background.discard)
+
+    async def run(self) -> None:
+        jobs = [asyncio.create_task(self.listen()), asyncio.create_task(self.watch())]
+        try:
+            await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for x in (*jobs, *self.background, self.pictures):
+                if x:
+                    x.cancel()
+            done = await asyncio.gather(*jobs, *self.background, return_exceptions=True)
+            self.video.stop()
+            if self.peer:
+                await self.peer.close()
+        for e in done:
+            if isinstance(e, Exception) and not isinstance(e, (WebSocketDisconnect, RuntimeError, OSError)):
+                raise e
+
+    # The device ---------------------------------------------------------------------------------------
+
+    async def watch(self) -> None:
+        shown = None
+        while True:
+            try:
+                device = await asyncio.to_thread(live.ready, self.serial, self.app.list_serials, self.app.device_factory)
+                await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
+                encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0) % len(live.ENCODERS)]
+                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
+                    self.screen, self.worked = screen, False
+                    checks = asyncio.create_task(self.check(device))
+                    try:
+                        await self.show(screen, checks)
+                    finally:
+                        self.screen = None
+                        checks.cancel()
+            except live.NotReady as e:
+                state = {"state": str(e)}
+            except live.EncoderFailed as e:
+                if self.worked:  # the encoder is fine: something else, such as a new size of the display, ended it
+                    log.warning("%s: %s. Same encoder again", self.serial, e)
+                    await asyncio.sleep(1)
+                    continue
+                tried = self.app.encoders[self.serial] = (self.app.encoders.get(self.serial, 0) + 1) % len(live.ENCODERS)
+                self.store.encoders_file.write_text(json.dumps(self.app.encoders), encoding="utf-8")
+                log.warning("%s: %s. Next encoder: %s", self.serial, e, live.ENCODERS[tried] or "default")
+                if tried:
+                    continue
+                state = {"state": "error", "message": t(str(e))}
+            except DeviceError as e:
+                state = {"state": "error", "message": t(str(e))}
+            else:
+                state = {"state": "offline"}
+            if state != shown or state["state"] == "error":
+                await self.tell(**state)
+            shown = state
+            await asyncio.sleep(2)
+
+    async def show(self, screen: live.Screen, checks: asyncio.Task) -> None:
+        packets, size = screen.packets().__aiter__(), None
+        while True:
+            step = asyncio.ensure_future(packets.__anext__())
+            try:
+                await asyncio.wait({step, checks}, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                if not step.done():
+                    step.cancel()
+            if not step.done():
+                return checks.result()  # only ends with an error: the device does not answer any more
+            kind, data = step.result()
+            if kind == "size":
+                size = data
+                continue
+            self.video.feed(kind, data)
+            if size and kind == "key":  # an encoder that fails does so before its first picture
+                await self.tell(state="live", w=int.from_bytes(size[:4]), h=int.from_bytes(size[4:]), locked=self.lock)
+                size, self.worked = None, True
+
+    async def check(self, device) -> None:
+        """Notices tests that UI Match did not start, and a device on the network that went away silently."""
+        failed = 0
+        while True:
+            begun = time.monotonic()
+            if self.lock and self.lock["run"]:  # known already, and the test needs the device and its network more
+                self.foreign_test, failed = False, 0
+            else:
+                try:
+                    self.foreign_test, failed = await asyncio.to_thread(live.testing, device), 0
+                except DeviceError:  # it may only be busy, for example with an app that is being installed
+                    failed += 1
+                    if failed == PATIENCE:
+                        raise
+            await asyncio.sleep(max(CHECK_S, 5 * (time.monotonic() - begun)))  # a slow device keeps its time for the test
+
+    # Who may touch it -----------------------------------------------------------------------------------
+
+    def locked_by_run(self) -> int | None:
+        with self.store.session() as s:
+            return next((r.id for r in running(s, self.serial)), None)
+
+    async def update_lock(self) -> None:
+        run = await asyncio.to_thread(self.locked_by_run)
+        lock = {"run": run} if run or self.foreign_test else None
+        if lock != self.lock:
+            self.lock = lock
+            if lock and self.screen:
+                await self.screen.release()
+            await self.tell(locked=lock)
+
+    async def locks(self) -> None:
+        while True:
+            await self.update_lock()
+            await asyncio.sleep(0.5)
+
+    # The browser ----------------------------------------------------------------------------------------
+
+    async def listen(self) -> None:
+        self.later(self.locks())
+        while True:
+            m = await self.socket.receive_json()
+            if not isinstance(m, dict):
+                continue
+            if m.get("t") == "offer":
+                self.peer, sdp = await rtc.answer(str(m.get("sdp")), self.socket.client.host, self.video, self.new_key_frame)
+                await self.tell(answer=sdp)
+            elif m.get("t") == "pictures" and not self.pictures:
+                self.pictures = asyncio.create_task(self.send_pictures())
+            else:
+                await self.touch(m)
+
+    async def touch(self, m: dict) -> None:
+        if m.get("t") != "touch" or m.get("a") == live.DOWN:
+            await self.update_lock()  # a run may have started a moment ago
+        if self.lock or not self.screen:
+            return
+        try:
+            await self.screen.send(m)
+        except (ValueError, OSError):
+            pass  # not something the page sends, or the device just left
+
+    def new_key_frame(self) -> None:
+        if self.video.repeat():
+            return
+        if self.screen and time.monotonic() - self.last_reset > 1:
+            self.last_reset = time.monotonic()
+            self.later(self.screen.reset())
+
+    async def send_pictures(self) -> None:
+        """For a network that lets no video through: slower, but it needs only the connection of the page."""
+        def take() -> bytes:
+            device = self.app.device_factory(self.serial)
+            ids = [x["id"] for x in device.info().displays] if self.display else []
+            image = Image.open(io.BytesIO(device.screenshot(ids[self.display] if self.display < len(ids) else None)))
+            image.thumbnail((live.MAX_SIZE, live.MAX_SIZE))
+            out = io.BytesIO()
+            image.convert("RGB").save(out, "JPEG", quality=80)
+            return out.getvalue()
+        while True:
+            try:
+                data = await asyncio.to_thread(take)
+            except (DeviceError, OSError):
+                await asyncio.sleep(2)
+                continue
+            async with self.sending:
+                await self.socket.send_bytes(data)
+            await asyncio.sleep(0.3)

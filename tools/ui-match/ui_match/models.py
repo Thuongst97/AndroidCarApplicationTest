@@ -16,6 +16,12 @@ def json_field(default=dict) -> Any:
     return Field(default_factory=default, sa_column=Column(JSON, nullable=False))
 
 
+class Setting(SQLModel, table=True):
+    """Of UI Match itself, for all projects."""
+    key: str = Field(primary_key=True)
+    value: str = Field(repr=False)
+
+
 class Project(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(unique=True)
@@ -28,6 +34,7 @@ class Project(SQLModel, table=True):
     figma_file: str | None = None
     # A repository with ui-match/screens.yaml: turns on gen, status, verify and Compose test runs.
     repo_dir: str | None = None
+    device: str | None = None  # serial of the device that runs use when nobody names one
     lock_hash: str | None = None
     # Hash of each part of the configuration, as a person last confirmed it.
     approved: dict = json_field()

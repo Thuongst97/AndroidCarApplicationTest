@@ -5,7 +5,7 @@ import os
 import shutil
 from pathlib import Path
 
-from ..store import UserError
+from ..store import Store, UserError
 from . import device, token
 from .repo import find_repo, load_config
 
@@ -17,7 +17,7 @@ AGENTS = {"agents": ".agents/skills", "claude": ".claude/skills", "codex": ".age
 MARK = "<!-- ui-match skill -->"
 
 
-def doctor(start: Path, serials) -> list[dict]:
+def doctor(start: Path, serials, store: Store | None) -> list[dict]:
     rows = []
 
     def add(name: str, ok: bool, text: str) -> None:
@@ -28,7 +28,7 @@ def doctor(start: Path, serials) -> list[dict]:
         add("device", bool(found), ", ".join(found) or "Chưa có device. Cắm cáp hoặc mở emulator, rồi kiểm tra bằng adb devices.")
     except device.DeviceError as e:
         add("device", False, str(e))
-    add("figma_token", bool(token.get()), token.where() if token.get() else "Chưa có token. Chạy ui-match token.")
+    add("figma_token", bool(value := token.get(store)), token.where() if value else "Chưa có token. Chạy ui-match token.")
     java = bool(os.environ.get("JAVA_HOME") or shutil.which("java"))
     add("java", java, "Có Java để build." if java else "Không thấy Java. Cài JDK, hoặc đặt JAVA_HOME.")
     root = find_repo(start)
@@ -48,6 +48,13 @@ def doctor(start: Path, serials) -> list[dict]:
     else:
         add("repo", True, str(root))
     return rows
+
+
+def agents_in(root: Path) -> list[str]:
+    """The agents that this repository is already set up for. `.agents/skills` is there for all the others."""
+    signs = {"claude": (".claude", "CLAUDE.md"), "copilot": (".github/copilot-instructions.md", ".github/instructions", ".github/skills"),
+             "cursor": (".cursor", ".cursorrules"), "gemini": (".gemini", "GEMINI.md")}
+    return ["agents", *(agent for agent, names in signs.items() if any((root / n).exists() for n in names))]
 
 
 def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md: bool) -> list[str]:

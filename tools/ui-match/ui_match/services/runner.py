@@ -1,14 +1,17 @@
 """Executes a run: get the UI, compare, store. Used by the web job queue and by the CLI."""
 from __future__ import annotations
 
+import json
 import logging
 import os
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from PIL import Image
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
@@ -209,7 +212,7 @@ class Execution:
 
     def _gradle(self, config: RepoConfig, *tasks: str) -> None:
         self.say(f"Gradle: {' '.join(tasks)}")
-        wrapper = ["cmd", "/c", "gradlew.bat"] if os.name == "nt" else ["sh", "gradlew"]
+        wrapper = ["cmd", "/c", ".\\gradlew.bat"] if os.name == "nt" else ["sh", "gradlew"]
         done = self._process([*wrapper, *tasks, "--console=plain"], timeout=3600, cwd=config.root, tick=self.tick)
         if done.code:
             lines = done.text.splitlines()
@@ -331,12 +334,14 @@ class Execution:
 
 # ---- Comparing one screen -----------------------------------------------------------------------------------------
 
-def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: RunScreen, screen: Screen, design: Design, capture: Capture) -> None:
+def measure(store: Store, project: Project, screen: Screen, design: Design, capture: Capture, **changed):
+    """Both sides at the same scale, what their images say, and the result that counts."""
+    thresholds = {**compare_spec.limits(project.thresholds), **changed}
     spec = screen_design(store, project, design)
     data = read_json(store.capture_file(capture.id, "json"))
     d, c = normalize.prepare(normalize.load_rgb(store.design_file(design.id)), spec, normalize.load_rgb(store.capture_file(capture.id)),
-                             data, normalize.Insets.of(project.insets))
-    image = compare_image.compare(d, c, project.thresholds, screen.masks)
+                             data, normalize.insets_of(project.insets, spec))
+    image = compare_image.compare(d, c, thresholds, screen.masks)
     if spec:
         config = config_of(project)
         lock = config.read_lock()["screens"].get(screen.name, {}).get("elements", {}) if config else {}
@@ -347,10 +352,49 @@ def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: Run
             x, y = b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
             return any(m["x"] <= x <= m["x"] + m["w"] and m["y"] <= y <= m["y"] + m["h"] for m in screen.masks)
 
-        result = compare_spec.compare(pairs, project.thresholds, flags,
-                                      lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked)
+        def alike(pair: matching.Pair, inside: list[matching.Pair]) -> float | None:
+            skip = [(p.design["bounds_dp"], p.capture and p.capture["bounds_dp"]) for p in inside] + [(m, m) for m in screen.masks]
+            return compare_image.alike(d, c, pair.design["bounds_dp"], pair.capture["bounds_dp"], skip, thresholds["text_size_dp"])
+
+        result = compare_spec.compare(pairs, thresholds, flags,
+                                      lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked, alike,
+                                      lambda side, b: normalize.corner_radii(d if side == "design" else c, b))
     else:
         result = image.result
+    return d, c, image, result
+
+
+def look_file(store: Store, rs: RunScreen) -> Path:
+    return store.run_file(rs.run_id, rs.id, "look").with_suffix(".json")
+
+
+def look_of(design, device, width: float, project: Project, screen: Screen, result: compare_spec.Result | None) -> str:
+    return json.dumps({**compare_image.likeness(design, device, width, compare_spec.limits(project.thresholds), screen.masks),
+                       "good": result.good if result else [], "elements": result.alike if result else {}})
+
+
+def look(store: Store, s: Session, project: Project, rs: RunScreen) -> dict:
+    """What the report draws besides the findings: where the images differ, and the elements that passed.
+    Older runs do not have it. It is made from what they kept, and only used if it leads to the result they had."""
+    file = look_file(store, rs)
+    if not file.exists() or "elements" not in read_json(file):
+        screen = s.get(Screen, rs.screen_id)
+        images = [normalize.load_rgb(store.run_file(rs.run_id, rs.id, side)) for side in ("design", "device")]
+        found = None
+        try:
+            for changed in ({}, {"alike_percent": 0, "radius_dp": 0}):  # older runs did not have these checks
+                *_, result = measure(store, project, screen, s.get(Design, rs.design_id), s.get(Capture, rs.capture_id), **changed)
+                if (result.kind, result.passed, result.total) == (rs.kind, rs.passed, rs.total):
+                    found = result
+                    break
+        except (UserError, OSError, AttributeError):
+            pass  # the design or the capture is gone
+        file.write_text(look_of(*images, rs.width, project, screen, found), encoding="utf-8")
+    return read_json(file)
+
+
+def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: RunScreen, screen: Screen, design: Design, capture: Capture) -> None:
+    d, c, image, result = measure(store, project, screen, design, capture)
     if not result.total:
         raise UserError("Không có gì để so: ảnh trống, hoặc chưa ghép được thành phần nào.")
 
@@ -358,6 +402,7 @@ def compare_screen(store: Store, s: Session, project: Project, run: Run, rs: Run
         Image.fromarray(picture).save(store.run_file(run.id, rs.id, what))
     rs.kind, rs.passed, rs.total, rs.not_checked = result.kind, result.passed, result.total, result.not_checked
     rs.width, rs.height, rs.pass_percent = d.width, d.height, project.thresholds["pass_percent"]
+    look_file(store, rs).write_text(look_of(d.image, c.image, rs.width, project, screen, result), encoding="utf-8")
 
     texts = {e["id"]: e["text"] for e in d.elements}
     before = previous_findings(s, run, rs)
@@ -435,7 +480,7 @@ def carry_review(s: Session, f: Finding) -> None:
     if not old or old.status == "open":
         return
     seen = old.reviewed_values
-    same = _close(f.expected, seen["expected"], 0.5) and _close(f.actual, seen["actual"], 3 if f.check == "region" else 0.5)
+    same = _close(f.expected, seen["expected"], 0.5) and _close(f.actual, seen["actual"], 3 if f.check in ("region", "image") else 0.5)
     if f.check == "region":
         same = same and _overlap(f.device_bounds, seen["bounds"]) >= 0.8
     if old.status == "bug" or same:
@@ -463,6 +508,34 @@ def review(s: Session, f: Finding, status: str, by: str, reason: str) -> None:
     s.add(rs)
     s.flush()
     finish(s, s.get(Run, rs.run_id))
+
+
+def delete_project(store: Store, s: Session, project: Project) -> None:
+    """Everything that UI Match keeps about a project. The app's repository and Figma are left as they are."""
+    # Takes the lock for writing, so that no run can start between the check and the end.
+    s.execute(text("UPDATE project SET title = title WHERE id = :id"), {"id": project.id})
+    runs = s.exec(select(Run).where(Run.project_id == project.id)).all()
+    if any(r.status == "QUEUED" or r.status == "RUNNING" and r.heartbeat > time.time() - STALE_S for r in runs):
+        raise UserError("Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.")
+    screen_ids = [x.id for x in s.exec(select(Screen).where(Screen.project_id == project.id))]
+    run_ids = [r.id for r in runs]
+    designs, captures = ([x.id for x in s.exec(select(table).where(table.screen_id.in_(screen_ids)))] for table in (Design, Capture))
+    s.execute(delete(Finding).where(Finding.project_id == project.id))
+    for table, column, ids in ((RunEvent, RunEvent.run_id, run_ids), (RunScreen, RunScreen.run_id, run_ids), (Run, Run.id, run_ids),
+                               (Design, Design.id, designs), (Capture, Capture.id, captures), (Screen, Screen.id, screen_ids)):
+        s.execute(delete(table).where(column.in_(ids)))
+    s.execute(delete(Project).where(Project.id == project.id))
+    s.commit()
+    # SQLite gives the numbers out again, so nothing may be left of the old ones.
+    for key in [k for k in _builds if k[1] in run_ids]:
+        _builds.pop(key, None)
+    for file in [f(i, ext) for f, ids in ((store.design_file, designs), (store.capture_file, captures)) for i in ids for ext in ("png", "json")]:
+        try:
+            file.unlink(missing_ok=True)
+        except OSError:  # open in another program: it is overwritten when the number is used again
+            log.warning("Could not delete %s", file)
+    for run_id in run_ids:
+        shutil.rmtree(store.dir / "runs" / str(run_id), ignore_errors=True)
 
 
 def release_stale(store: Store) -> None:
