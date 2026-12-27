@@ -37,7 +37,6 @@ def remember(store: Store, found: list[dict]) -> None:
 def remove(store: Store, serial: str) -> None:
     """adb finds a device on USB, and one that is paired over Wi-Fi, again by itself. So its name is kept as removed."""
     book = _read(store)
-    book["known"].pop(serial, None)
     _write(store, {**book, "removed": sorted({*book["removed"], serial})})
 
 
@@ -55,7 +54,8 @@ def link(serial: str) -> str:
 
 def listed(store: Store, found: list[dict], starting: list[str], chosen: str | None) -> list[dict]:
     """Every device for the Device page: the connected ones first."""
-    known = _read(store)["known"]
+    book = _read(store)
+    known = {k: v for k, v in book["known"].items() if k not in book["removed"]}
     here = {d["serial"] for d in found} | set(starting)
     off = [x for x in dict.fromkeys([*([chosen] if chosen else []), *known]) if x not in here]
     return [{**d, "state": "on", "link": link(d["serial"])} for d in found] \

@@ -107,6 +107,13 @@ async def remove(request: Request, project_id: int, s: S):
 async def restore(request: Request, project_id: int, s: S):
     find(s, Project, project_id)
     serial = str((await request.form()).get("serial") or "")
+    if serial not in book.removed(request.app.state.store):
+        raise UserError("Chưa chọn device.")
+    if book.link(serial) == "Mạng":  # removing it ended the connection
+        try:
+            await asyncio.to_thread(lambda: request.app.state.device_factory(serial).connect())
+        except DeviceError as e:  # it is listed as away, and can be connected later
+            log.warning("%s: %s", serial, e)
     book.restore(request.app.state.store, serial)
     return {"restored": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
 

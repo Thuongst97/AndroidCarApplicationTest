@@ -253,3 +253,14 @@ def test_a_removed_device_stays_away_until_it_is_added_again(web):
     web.post(f"{at}/restore", data={"serial": "fake"})
     assert "Fake head unit" in web.get(at).text
     assert web.phone.connected == 0, "nothing to disconnect on USB"
+
+
+def test_adding_a_network_device_again_connects_it(web):
+    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    paired = "adb-1000-xGQ._adb-tls-connect._tcp"
+    before = web.phone.connected
+    web.post(f"/projects/{p}/device/remove", data={"serial": paired})
+    assert web.phone.connected == before - 1
+    assert web.post(f"/projects/{p}/device/restore", data={"serial": paired}).json() == {"restored": paired}
+    assert web.phone.connected == before
+    assert web.post(f"/projects/{p}/device/restore", data={"serial": "10.0.0.9:5555"}).status_code == 400
