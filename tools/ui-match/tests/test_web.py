@@ -228,3 +228,12 @@ def test_a_slow_form_tells_what_it_is_doing(web, monkeypatch):
     assert r.status_code == 400 and "token" in r.json()["detail"] and progress.of("page-key-1") == {}
     page = web.get(f"/projects/{p}/designs").text
     assert all(f'data-step="{x}"' in page for x in progress.STEPS)
+
+
+def test_a_run_without_captures_says_so_before_it_starts(web):
+    p = web.project(name="climate")
+    web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate"})
+    page = web.get(f"/projects/{p}/run").text
+    assert "Chưa chạy được" in page and f"/projects/{p}/device" in page and '<button class="primary large" disabled>' in page
+    r = web.post(f"/projects/{p}/runs", data={"source": "existing"})
+    assert r.status_code == 400 and "climate" in r.json()["detail"]

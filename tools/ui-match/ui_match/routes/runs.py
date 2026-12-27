@@ -14,7 +14,7 @@ from ..i18n import environment, language, t
 from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
 from ..services import report, runner, workflow
 from ..services.compare_spec import percent
-from ..store import UserError, iso, screens_of
+from ..store import UserError, iso, latest_capture, screens_of
 from .common import S, St, devices, find, go, page, wants_json
 
 router = APIRouter()
@@ -30,7 +30,7 @@ def run_page(request: Request, project_id: int, s: S):
     found, problem = devices(request)
     return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem,
                 chosen=project.device if any(d["serial"] == project.device for d in found) else found[0]["serial"] if found else None,
-                screens=[x.name for x in screens_of(s, project.id)])
+                screens=[(x.name, bool(latest_capture(s, x.id))) for x in screens_of(s, project.id)])
 
 
 @router.post("/projects/{project_id}/runs")
@@ -47,6 +47,8 @@ async def start(request: Request, project_id: int, s: S, store: St):
     if source == "compose" or kind == "verify":
         source = "compose"
         screens = [x for x in screens if config and config.screen(x.name)]
+    elif missing := [x.name for x in screens if not latest_capture(s, x.id)]:
+        raise UserError(f"Chưa có ảnh từ device cho: {', '.join(missing)}. Vào trang Device, chụp các screen này rồi chạy lại.")
     serials = form.getlist("serial") if source == "compose" else [None]
     if not serials:
         raise UserError("Chưa chọn device để chạy Compose test.")

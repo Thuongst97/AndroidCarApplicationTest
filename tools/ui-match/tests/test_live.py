@@ -5,7 +5,7 @@ import struct
 import time
 
 import pytest
-from helpers import FakeDevice
+from helpers import FakeDevice, make_repo
 
 from ui_match.main import create_app
 from ui_match.models import Run
@@ -160,9 +160,9 @@ def test_only_this_computer_unless_shared(store):
             socket.receive_json()
 
 
-def test_the_chosen_device_is_used_when_several_are_connected(web):
+def test_the_chosen_device_is_used_when_several_are_connected(web, tmp_path):
     from ui_match.cli import pick_devices
-    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    p = web.post("/projects", data={"repo_dir": str(make_repo(tmp_path / "repo"))}).json()["id"]
     assert web.post(f"/projects/{p}/device", data={"serial": "fake"}).json() == {"device": "fake"}
     assert 'value="fake" checked' in web.get(f"/projects/{p}/run").text
     assert pick_devices(None, False, ["a", "fake"], "fake") == ["fake"]

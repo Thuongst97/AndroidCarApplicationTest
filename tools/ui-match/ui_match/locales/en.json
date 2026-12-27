@@ -178,7 +178,6 @@
   "Lấy UI từ đâu": "Where to get the UI from",
   "Compose test trong repo": "Compose tests in the repository",
   "Chạy test của từng screen trên device rồi lấy ảnh và số đo.": "Runs the test of each screen on the device, then collects the image and measurements.",
-  "Cần khai báo repo và ui-match/screens.yaml trong Cài đặt.": "Needs a project opened from a repository with ui-match/screens.yaml.",
   "Ảnh đã chụp": "Existing captures",
   "Dùng ảnh chụp gần nhất của mỗi screen, không cần device.": "Uses the latest capture of each screen. No device needed.",
   "Build lại APK trước khi chạy": "Rebuild the APK first",
@@ -313,7 +312,15 @@
   "Figma đang giới hạn lượt gọi, UI Match tự thử lại sau": "Figma limits the number of requests. UI Match tries again in",
   "Đóng và sửa lại": "Close and change it",
   "UI Match gặp lỗi. Xem cửa sổ đang chạy UI Match để biết lý do.": "Something went wrong in UI Match. The window that runs UI Match shows the reason.",
-  "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không.": "The connection to UI Match is gone. Check that UI Match still runs."
+  "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không.": "The connection to UI Match is gone. Check that UI Match still runs.",
+  "Chưa chạy được: chưa có ảnh UI từ device.": "This cannot run yet: there are no captures from a device.",
+  "Project này không gắn repo app, nên UI Match không tự chạy Compose test được. Chọn một trong hai cách:": "This project is not linked to the app's repository, so UI Match cannot run Compose tests by itself. Choose one of these:",
+  "Tạo project gắn với repo app": "Create a project with the app's repository",
+  "để UI Match tự chạy test và chụp từng màn hình.": "so that UI Match runs the tests and captures each screen.",
+  "Hoặc mở màn hình cần kiểm tra trên device rồi": "Or open the screen on the device and",
+  "chụp ở trang Device": "capture it on the Device page",
+  "Cần project gắn với repo app.": "Needs a project with the app's repository.",
+  "Chưa có ảnh": "No capture yet"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -638,6 +645,8 @@
   "Skill cho agent: {}": "Skill for the agent: {}",
   "Web app: {} (Ctrl+C để dừng)": "Web app: {} (Ctrl+C stops it)",
   "Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.": "The repository has no screens yet: paste a Figma link in the web app to create the test cases.",
-  "Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.": "If other computers cannot open it, allow Python in Windows Firewall, also for public networks."
+  "Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.": "If other computers cannot open it, allow Python in Windows Firewall, also for public networks.",
+  "{}: ERROR. {}": "{}: ERROR. {}",
+  "Chưa có ảnh từ device cho: {}. Vào trang Device, chụp các screen này rồi chạy lại.": "No capture from a device yet for: {}. Capture these screens on the Device page, then run again."
  }
 }
