@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import socket
 import sys
 import threading
 import webbrowser
@@ -152,7 +153,26 @@ def do_changes(a, store, s, project, tools):
 
 def own_addresses() -> list[str]:
     from aioice.ice import get_host_addresses  # the addresses that the live screen uses, too
-    return get_host_addresses(use_ipv4=True, use_ipv6=False)
+    found = [x for x in get_host_addresses(use_ipv4=True, use_ipv6=False) if not x.startswith("169.254.")]  # those lead nowhere
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))  # sends nothing, only asks which address leads out of this computer
+            main = s.getsockname()[0]
+        except OSError:
+            main = None
+    return sorted(found, key=lambda x: x != main)
+
+
+def person_at_keyboard() -> bool:
+    """A coding agent on Windows may start this with NUL as input, which isatty() takes for a console."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    import msvcrt
+    mode = ctypes.c_ulong()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno())), ctypes.byref(mode)))
 
 
 def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str], preferred: str | None = None) -> list[str]:
@@ -219,7 +239,7 @@ def do_setup(a, tools) -> str:
     if not root:
         raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
     note(f"Repo: {root}")
-    if not token.get() and sys.stdin.isatty():
+    if not token.get() and person_at_keyboard():
         note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.")
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
         if value and not token.save(value):
@@ -230,7 +250,7 @@ def do_setup(a, tools) -> str:
         if r["check"] != "repo" or find_repo(root):
             note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
     if not find_repo(root):
-        note("Repo chưa có màn hình nào: dán link Figma vào trang vừa mở để tạo test case.")
+        note("Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.")
         return f"/projects/new?repo={quote(str(root))}"
     store = Store(a.data)
     with store.session() as s:
@@ -246,6 +266,8 @@ def serve(a, first_page: str | None = None) -> int:
     if a.share:
         for address in own_addresses():
             note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
+        if sys.platform == "win32":
+            note("Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.")
         note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
     if first_page:
         url = f"http://127.0.0.1:{a.port}{first_page}"

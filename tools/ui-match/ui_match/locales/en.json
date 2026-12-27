@@ -624,7 +624,8 @@
   "Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.": "Figma token: in Figma open Settings, Security, Personal access tokens, and select only file_content:read.",
   "Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ": "Paste the token and press Enter, or only Enter to do it later (it is not shown): ",
   "Skill cho agent: {}": "Skill for the agent: {}",
-  "Repo chưa có màn hình nào: dán link Figma vào trang vừa mở để tạo test case.": "The repository has no screens yet: paste a Figma link in the page that opens to create test cases.",
-  "Web app: {} (Ctrl+C để dừng)": "Web app: {} (Ctrl+C stops it)"
+  "Web app: {} (Ctrl+C để dừng)": "Web app: {} (Ctrl+C stops it)",
+  "Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.": "The repository has no screens yet: paste a Figma link in the web app to create the test cases.",
+  "Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.": "If other computers cannot open it, allow Python in Windows Firewall, also for public networks."
  }
 }

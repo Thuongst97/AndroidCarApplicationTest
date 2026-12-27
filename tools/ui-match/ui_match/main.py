@@ -40,7 +40,7 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
     app.state.store = store or Store()
     app.state.jobs = Jobs(app.state.store, device_factory=device_factory, **(jobs_options or {}))
     app.state.list_devices, app.state.list_serials, app.state.device_factory = list_devices, list_serials, device_factory
-    app.state.live_screen, app.state.encoders = live_screen, {}  # serial -> which of live.ENCODERS works
+    app.state.live_screen, app.state.encoders = live_screen, app.state.store.encoders()  # serial -> which of live.ENCODERS works
     app.state.figma = lambda value=None: figma_client(value or token.get() or "")
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     release_stale(app.state.store)

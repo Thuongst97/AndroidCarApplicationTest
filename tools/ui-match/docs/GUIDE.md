@@ -145,7 +145,8 @@ UI Match and the devices are at one PC, and everyone else opens the web app in a
    `adb connect`.
 3. Open the address of step 1 on any other computer in the same network.
 
-When Windows asks whether Python may use the network, allow it. Without that permission other computers cannot open the page, or they see the
+When Windows asks whether Python may use the network, allow it, also for public networks. If it no longer asks: **Windows Security**, **Firewall &
+network protection**, **Allow an app through firewall**, and tick both columns for Python. Without that permission other computers cannot open the page, or they see the
 screen as slow pictures instead of a video.
 
 There is no password. Everyone on the network can control the device, start runs and approve.

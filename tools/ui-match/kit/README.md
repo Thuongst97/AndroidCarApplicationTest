@@ -25,3 +25,4 @@ Commit this folder and the skill folder. Your colleagues then only run the setup
 **Update:** replace the `.whl` file in this folder, delete the old one, and run the setup again.
 
 **No access to PyPI:** use a kit that was made with `--offline`. It has a `wheels` folder, and the setup then needs no internet.
+This kit is about 180 MB, so share it as a file and leave `wheels` out of Git.

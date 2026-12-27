@@ -25,3 +25,4 @@ Commit thư mục này và thư mục skill. Đồng nghiệp chỉ cần chạy
 **Cập nhật:** thay file `.whl` trong thư mục này, xóa file cũ, rồi chạy lại setup.
 
 **Máy không vào được PyPI:** dùng bộ cài được tạo với `--offline`. Bộ đó có thêm thư mục `wheels`, nên setup không cần mạng.
+Bộ này nặng khoảng 180 MB, nên gửi dạng file và đừng commit thư mục `wheels`.

@@ -1,4 +1,6 @@
 import asyncio
+import concurrent.futures
+import contextlib
 import struct
 import time
 
@@ -52,6 +54,9 @@ class FakeScreen:
     async def packets(self):
         yield "size", struct.pack(">ii", 1920, 720)
         end = FakeScreen.script.pop(0) if FakeScreen.script else None
+        if isinstance(end, live.EncoderFailed):
+            raise end
+        yield "key", b"picture"
         if end:
             raise end
         await asyncio.sleep(60)
@@ -73,6 +78,14 @@ def web(store):
     return client
 
 
+@contextlib.contextmanager
+def page(web):
+    """The test client cancels the server when it leaves, sometimes before the server has cleaned up by itself."""
+    with contextlib.suppress(concurrent.futures.CancelledError):
+        with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+            yield socket
+
+
 def until(socket, wanted):
     seen = []
     for _ in range(20):
@@ -84,16 +97,17 @@ def until(socket, wanted):
 
 def test_live_screen_connects_again_and_changes_the_encoder(web):
     FakeScreen.script = [live.EncoderFailed("codec"), live.NotReady("offline")]
-    with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+    with page(web) as socket:
         seen = until(socket, lambda m: m.get("state") == "offline")
-        assert [m["state"] for m in seen if "state" in m] == ["starting", "live", "starting", "live", "offline"]
+        assert [m["state"] for m in seen if "state" in m] == ["starting", "starting", "live", "offline"]
         until(socket, lambda m: m.get("state") == "live")
         assert FakeScreen.used == [None, "c2.android.avc.encoder", "c2.android.avc.encoder"]
+    assert web.store.encoders() == {"fake": 1}, "the next start of UI Match knows it"
 
 
 def test_nobody_touches_the_device_while_a_test_runs(web):
     p = web.post("/projects", data={"name": "avn"}).json()["id"]
-    with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+    with page(web) as socket:
         until(socket, lambda m: m.get("state") == "live")
         socket.send_json(TOUCH)
         with web.store.session() as s:
@@ -118,13 +132,13 @@ def test_nobody_touches_the_device_while_a_test_runs(web):
 
 def test_a_test_that_ui_match_did_not_start_locks_too(web):
     web.phone.tests = "  ActiveInstrumentation{1 com.example.test}"
-    with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+    with page(web) as socket:
         assert until(socket, lambda m: m.get("locked"))[-1]["locked"] == {"run": None}
 
 
 def test_a_device_that_starts_is_not_ready(web):
     web.phone.boot = ""
-    with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+    with page(web) as socket:
         assert socket.receive_json() == {"state": "booting"}
     serials = []
     phone = Phone()

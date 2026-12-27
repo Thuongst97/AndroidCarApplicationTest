@@ -141,7 +141,8 @@ UI Match và device ở một PC, những người khác mở web app bằng tr�
 2. Ở trang **Device**, mở **Nối device qua mạng** và nhập địa chỉ của device, ví dụ `192.168.1.50:5555`. Việc này giống `adb connect`.
 3. Trên máy khác trong cùng mạng, mở địa chỉ ở bước 1.
 
-Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
+Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép, cả với mạng Public. Nếu Windows không hỏi nữa: mở **Windows Security**,
+**Firewall & network protection**, **Allow an app through firewall**, rồi đánh dấu cả hai cột ở dòng Python. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
 
 Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả.
 

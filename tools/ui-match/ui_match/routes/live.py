@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import re
 import time
@@ -138,7 +139,7 @@ class Viewer:
             try:
                 device = await asyncio.to_thread(live.ready, self.serial, self.app.list_serials, self.app.device_factory)
                 await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
-                encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0)]
+                encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0) % len(live.ENCODERS)]
                 async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
                     self.screen = screen
                     checks = asyncio.create_task(self.check(device))
@@ -151,6 +152,7 @@ class Viewer:
                 state = {"state": str(e)}
             except live.EncoderFailed as e:
                 tried = self.app.encoders[self.serial] = (self.app.encoders.get(self.serial, 0) + 1) % len(live.ENCODERS)
+                self.store.encoders_file.write_text(json.dumps(self.app.encoders), encoding="utf-8")
                 log.warning("%s: %s. Next encoder: %s", self.serial, e, live.ENCODERS[tried] or "default")
                 if tried:
                     continue
@@ -165,7 +167,7 @@ class Viewer:
             await asyncio.sleep(2)
 
     async def show(self, screen: live.Screen, checks: asyncio.Task) -> None:
-        packets = screen.packets().__aiter__()
+        packets, size = screen.packets().__aiter__(), None
         while True:
             step = asyncio.ensure_future(packets.__anext__())
             try:
@@ -177,9 +179,12 @@ class Viewer:
                 return checks.result()  # only ends with an error: the device does not answer any more
             kind, data = step.result()
             if kind == "size":
-                await self.tell(state="live", w=int.from_bytes(data[:4]), h=int.from_bytes(data[4:]), locked=self.lock)
-            else:
-                self.video.feed(kind, data)
+                size = data
+                continue
+            self.video.feed(kind, data)
+            if size and kind == "key":  # an encoder that fails does so before its first picture
+                await self.tell(state="live", w=int.from_bytes(size[:4]), h=int.from_bytes(size[4:]), locked=self.lock)
+                size = None
 
     async def check(self, device) -> None:
         """Notices tests that UI Match did not start, and a device on the network that went away silently."""
