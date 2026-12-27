@@ -67,19 +67,19 @@ class FigmaClient:
         """Top-level frames, also inside sections. One call, which also proves the token works."""
         found = []
 
-        def walk(node: dict) -> None:
+        def walk(node: dict, page: str) -> None:
             for child in node.get("children", []):
                 if child["type"] == "SECTION":
-                    walk(child)
+                    walk(child, page)
                 elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
-                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]})
+                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page)
                 elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
                     box = child["absoluteBoundingBox"]
-                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "w": round(box["width"]), "h": round(box["height"])})
+                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, "w": round(box["width"]), "h": round(box["height"])})
 
         progress.report("read")
         for page in self._get(f"/files/{file_key}", depth=4)["document"]["children"]:
-            walk(page)
+            walk(page, page["id"])
         return found
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:

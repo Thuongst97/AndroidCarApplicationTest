@@ -32,7 +32,7 @@ Mỗi màn hình có hai loại case:
 Case nào agent tự đoán thì có nhãn **Agent tự đoán** và nằm trên cùng. Sai thì ghi góp ý, đúng thì để trống, rồi bấm nút
 **Duyệt màn hình này** ở cuối. Trang tự chuyển sang màn hình tiếp theo.
 
-Không có repo thì tạo project ở mục **Không có repo**, rồi sync frame ở trang **Thiết kế**. Bạn xem được ảnh mẫu và case giao diện.
+Không có repo thì chọn **Chỉ xem thiết kế, so ảnh** khi tạo project, rồi điền tên và link Figma. Bạn xem được ảnh mẫu và case giao diện.
 
 Làm bằng terminal thì đứng trong repo và chạy:
 

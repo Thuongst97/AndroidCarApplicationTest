@@ -369,7 +369,17 @@
   "Cỡ chữ": "Font size",
   "Độ đậm": "Weight",
   "Màu chữ": "Text color",
-  "lỗi mới xuất hiện": "new findings"
+  "lỗi mới xuất hiện": "new findings",
+  "Bạn muốn làm gì với thiết kế Figma?": "What do you want to do with the Figma design?",
+  "Loại project": "Kind of project",
+  "Kiểm tra app Android": "Check an Android app",
+  "Cần repo": "Needs the repository",
+  "Chạy test trên device, so UI thật với Figma, báo PASS hoặc FAIL. Màn hình chưa code cũng được: Figma là mẫu để viết UI theo.": "Runs tests on the device, compares the real UI with Figma and says PASS or FAIL. Screens without code are fine: Figma is the reference to build them from.",
+  "Chỉ xem thiết kế, so ảnh": "Look at a design, compare pictures",
+  "Không cần repo": "No repository",
+  "Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.": "Shows the sizes, fonts and colors of every screen and compares them with pictures from a device. Cannot run the app's tests.",
+  "Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.": "The app's source folder on the computer that runs UI Match, where settings.gradle is. UI Match adds the test cases and test files there.",
+  "Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.": "The link of a file takes every screen, the link of a frame takes only that one. Leave empty if you upload pictures of the design."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -638,7 +648,6 @@
   "Không thấy build.gradle của module {}.": "There is no build.gradle in module {}.",
   "Không đọc được applicationId của module {}. Tạo ui-match/screens.yaml bằng tay.": "Could not read the applicationId of module {}. Create ui-match/screens.yaml by hand.",
   "Không thêm được screen vào screens.yaml. Viết danh sách screens mỗi dòng một mục, rồi chạy lại.": "Could not add screens to screens.yaml. Write the screens list with one item per line, then run again.",
-  "screens.yaml đang dùng file Figma khác ({}).": "screens.yaml uses another Figma file ({}).",
   "Không thêm được screen “{}” vào screens.yaml.": "Could not add screen “{}” to screens.yaml.",
   "Module {} chưa có thư viện Compose test: thêm ui-test-junit4 và ui-test-manifest vào build.gradle.": "Module {} has no Compose test library: add ui-test-junit4 and ui-test-manifest to its build.gradle.",
   "Bản debug có applicationIdSuffix: thêm phần đuôi đó vào android.package trong screens.yaml.": "The debug build has an applicationIdSuffix: add that suffix to android.package in screens.yaml.",
@@ -720,6 +729,8 @@
   "Chưa xác nhận xóa project.": "Deleting the project was not confirmed.",
   "Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.": "A run of this project has not finished. Wait for it or stop it, then delete.",
   "Token được lưu trong database của UI Match, dùng chung cho mọi người mở web app này.": "The token is kept in the database of UI Match, for everyone who opens this web app.",
-  "lưu token Figma vào database của UI Match": "save the Figma token in the database of UI Match"
+  "lưu token Figma vào database của UI Match": "save the Figma token in the database of UI Match",
+  "Repo này đã gắn với file Figma khác ({}). Mỗi repo dùng một file Figma. Muốn xem file này thì tạo project không cần repo.": "This repository already uses another Figma file ({}). Each repository has one Figma file. To look at this file, create a project without a repository.",
+  "Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.": "This Figma link does not point to a screen. Select the whole frame of the screen in Figma and copy its link, or remove everything from “?node-id” in the link to take every screen."
  }
 }

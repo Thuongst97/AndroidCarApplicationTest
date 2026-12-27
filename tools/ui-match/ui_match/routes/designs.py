@@ -95,7 +95,7 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         parts = {x.id for x in config.screens if x.component} if config else set()
         capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
         scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
-        suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames)) else set()
+        suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames), *(f["page"] for f in frames)) else set()
         for f in frames:
             f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
             f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested

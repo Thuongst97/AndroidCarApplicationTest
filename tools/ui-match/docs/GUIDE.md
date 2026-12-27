@@ -33,7 +33,7 @@ Each screen has two kinds of cases:
 Cases the agent guessed are marked **Guessed by the agent** and come first. Leave a note where a case is wrong, leave the rest empty, and
 press **Approve this screen** at the end. The page moves on to the next screen.
 
-Without a repository, create the project under **Without a repository** and sync the frames on the **Designs** page. You see the reference
+Without a repository, choose **Look at a design, compare pictures** when you create the project, and give a name and the Figma link. You see the reference
 pictures and the appearance cases.
 
 In a terminal, run this inside the repository:

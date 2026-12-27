@@ -64,10 +64,15 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
 def choose(frames: list[dict], linked: str | None, wanted: list[str], everything: bool) -> tuple[list[dict], list[dict]]:
     """The frames to use and the ones left out. Without a choice: every frame that has the size of a screen,
     which is the size most frames have. Icons and notes on the same page have another one."""
+    if linked in {f["page"] for f in frames}:  # Figma puts the page into the link when nothing is selected
+        frames, linked = [f for f in frames if f["page"] == linked] if not wanted and not everything else frames, None
     by_node = {f["node_id"]: f for f in frames}
     nodes = [w.replace("-", ":") for w in wanted] or ([linked] if linked and not everything else [])
     if nodes:
-        if missing := [n for n in nodes if n not in by_node]:
+        if (missing := [n for n in nodes if n not in by_node]) and not wanted:
+            raise UserError("Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, "
+                            "hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.")
+        if missing:
             raise UserError(f"“{missing[0]}” không phải frame màn hình trong file này. Dùng --all để lấy mọi màn hình, "
                             "hoặc chọn bằng --frame. Xem danh sách bằng ui-match frames.")
         return [by_node[n] for n in dict.fromkeys(nodes)], []
@@ -152,7 +157,8 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
     if root:
         config = load_config(root)
         if config.figma_file != file_key:
-            raise UserError(f"screens.yaml đang dùng file Figma khác ({config.figma_file}).")
+            raise UserError(f"Repo này đã gắn với file Figma khác ({config.figma_file}). Mỗi repo dùng một file Figma. "
+                            "Muốn xem file này thì tạo project không cần repo.")
         text = (config.dir / "screens.yaml").read_text(encoding="utf-8")
         known, used = {x.figma_node: x.id for x in config.screens}, {x.id for x in config.screens}
         main = config.package

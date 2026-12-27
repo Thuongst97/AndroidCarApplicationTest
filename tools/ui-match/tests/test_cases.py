@@ -87,7 +87,7 @@ def test_one_frame_then_another(ui):
     assert ui("cases", FILE, "--frame", "2-1")[0] == 0
     assert [x.id for x in load_config(ui.root).screens] == ["home", "dieu_hoa_tat"]
     before = (ui.root / "ui-match/screens.yaml").read_bytes()
-    assert ui("cases", f"{FILE}?node-id=77-1")[0] == 2 and "--all" in ui.err
+    assert ui("cases", f"{FILE}?node-id=77-1")[0] == 2 and "?node-id" in ui.err
     assert ui("cases", "https://www.figma.com/design/OTHER/x")[0] == 2
     assert (ui.root / "ui-match/screens.yaml").read_bytes() == before
 
@@ -338,3 +338,32 @@ def test_figma_leaves_the_background_out():
     out = io.BytesIO()
     Image.new("RGBA", (4, 4), (0, 0, 0, 0)).save(out, "PNG")
     assert Image.open(io.BytesIO(workflow.on_background(out.getvalue(), "#101216"))).getpixel((1, 1)) == (16, 18, 22)
+
+
+def test_a_design_without_a_repository(ui, store):
+    from test_web import Web
+    from ui_match.services import figma as figma_service
+    web = Web(store)
+    web.app.state.figma = lambda value=None: ui.figma.client(value or "saved")
+    data = {"title": "Xe mới", "link": FILE}
+    assert "token" in web.post("/projects", data=data).json()["detail"]
+    works = web.app.state.figma
+    broken = works()
+    broken.images = lambda *a: (_ for _ in ()).throw(figma_service.FigmaError("Lỗi", "Thử lại."))
+    web.app.state.figma = lambda value=None: broken
+    assert web.post("/projects", data=data | {"token": "figd_x"}).status_code == 400
+    web.app.state.figma = works
+    r = web.post("/projects", data=data | {"token": "figd_x"})  # the failed tries left no project with this name
+    assert r.status_code == 200 and r.json()["name"] == "xe_moi" and r.json()["url"].endswith("/cases"), r.text
+    text = web.get(r.json()["url"]).text
+    assert "dieu_hoa_mac_dinh" in text and "home" in text and "btn_temp_up" in text
+    assert web.post("/projects", data={"title": "Chỉ ảnh"}).json()["url"].endswith("/designs")
+
+
+def test_the_link_of_a_page_takes_its_screens(ui, store):
+    listed = ui.figma.client().frames("FILE")
+    other = [listed[0] | {"node_id": "7:1", "page": "0:7"}]
+    assert start.choose(listed + other, "0:7", [], False)[0] == other
+    assert [f["node_id"] for f in start.choose(listed + other, "0:1", [], False)[0]] == ["1:1", "2:1", "3:1"]
+    with pytest.raises(UserError, match="không trỏ tới một màn hình"):
+        start.choose(listed, "1:2", [], False)
