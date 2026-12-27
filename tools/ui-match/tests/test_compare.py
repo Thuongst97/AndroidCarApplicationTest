@@ -52,7 +52,7 @@ def test_insets_cut_only_the_side_that_has_the_bar():
 
 
 def test_other_size_is_an_error_not_a_fail():
-    with pytest.raises(normalize.SizeMismatch):
+    with pytest.raises(normalize.SizeMismatch, match="wm size 800x480"):
         normalize.prepare(rgb(png()), spec_of(), rgb(png(size=(1280, 720))),
                           {**capture(), "display": {"width_px": 1280, "height_px": 720, "density_dpi": 160}}, normalize.Insets())
 
@@ -218,6 +218,10 @@ def test_an_element_passes_only_when_its_picture_is_alike():
     # A place that is a little off is a check of its own.
     moved_side = rounded(12, at=(101, 100))
     assert compare_image.alike(a, moved_side, box, box) > 98
+    # 2 dp less is a quarter of a small dot, and only what the caller allows for the font of a text.
+    dot, smaller = {"x": 150, "y": 120, "w": 8, "h": 8}, {"x": 151, "y": 121, "w": 6, "h": 6}
+    assert compare_image.alike(a, a, dot, smaller, slack_dp=1) < 60
+    assert compare_image.alike(a, a, dot, smaller, slack_dp=4) == 100
 
 
 def test_corner_radius_comes_from_figma_when_it_says_so():

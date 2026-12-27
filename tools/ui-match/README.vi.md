@@ -96,8 +96,9 @@ Skill cho coding agent nằm ở [`ui_match/skill`](ui_match/skill/SKILL.md). C�
 
 | Agent | Lệnh |
 |---|---|
-| Đọc `.agents/skills` | `ui-match install-skill` |
-| Claude Code, Codex, Copilot, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `copilot`, `cursor`, `gemini`) |
+| GitHub Copilot (`.github/skills`) | `ui-match install-skill` |
+| Claude Code, Codex, Cursor, Gemini | `ui-match install-skill --agent claude` (`codex`, `cursor`, `gemini`) |
+| Agent khác đọc `.agents/skills` | `ui-match install-skill --agent agents` |
 | Có thư mục skill riêng | `ui-match install-skill --dir <thư mục>` |
 | Không có skill, chỉ đọc file hướng dẫn | `ui-match install-skill --agents-md` |
 

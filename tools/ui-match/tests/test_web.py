@@ -10,7 +10,7 @@ from sqlmodel import select
 
 from ui_match.main import create_app
 from ui_match.models import Finding, Run
-from ui_match.services import figma, token
+from ui_match.services import compare_spec, figma, token
 
 
 class Web(TestClient):
@@ -246,7 +246,8 @@ def test_a_run_without_captures_says_so_before_it_starts(web):
     assert r.status_code == 400 and "climate" in r.json()["detail"]
 
 
-def test_report_shows_the_details_of_each_difference(web):
+def test_report_shows_the_details_of_each_difference(web, monkeypatch):
+    monkeypatch.setitem(compare_spec.DEFAULT_THRESHOLDS, "alike_percent", 50)  # so that the sample has an element that passes
     web.post("/sample", follow_redirects=False)
     web.jobs.wait()
     page = web.get("/runs/1/screens/1").text

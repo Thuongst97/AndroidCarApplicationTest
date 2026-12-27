@@ -15,6 +15,7 @@ from sqlmodel import select
 
 from ..i18n import LANGUAGES, current, environment, language, t
 from ..models import Project, Run, RunScreen, now
+from ..services import devices as book
 from ..services import live, rtc
 from ..services.device import DeviceError
 from ..services.runner import STALE_S
@@ -46,6 +47,7 @@ def running_note(request: Request, s: S, skip: int = 0):
         rows.append({"id": run.id, "status": run.status, "device": run.device or run.serial, "agent": run.id not in jobs.ids,
                      "project": s.get(Project, run.project_id).title, "total": len(screens),
                      "done": sum(x.status not in ("QUEUED", "RUNNING") for x in screens),
+                     "tests": f"{run.tests_done}/{run.tests_total}" if run.tests_total else None,
                      "screen": next((x.name for x in screens if x.status == "RUNNING"), None)})
     return HTMLResponse(environment(language()).get_template("_running.html").render(runs=rows))
 
@@ -72,14 +74,52 @@ async def connect(request: Request, project_id: int, s: S):
     said = await asyncio.to_thread(lambda: request.app.state.device_factory(address).connect())
     if address not in await asyncio.to_thread(request.app.state.list_serials):
         raise UserError(f"Không nối được {address}: {said or 'device không trả lời'}")
+    book.restore(request.app.state.store, address)
     project.device = address
     s.add(project)
     s.commit()
     return {"device": address} if wants_json(request) else go(f"/projects/{project_id}/device")
 
 
+@router.post("/projects/{project_id}/device/remove")
+async def remove(request: Request, project_id: int, s: S):
+    """Takes a device out of the list. Runs, captures and reports made with it stay."""
+    find(s, Project, project_id)
+    serial = str((await request.form()).get("serial") or "")
+    if not re.fullmatch(r"[\w.\-:]{1,100}", serial) or serial.startswith("-"):
+        raise UserError("Chưa chọn device.")
+    if busy := next(iter(running(s, serial)), None):
+        raise UserError(f"Device đang chạy run {busy.id}. Dừng run trước khi xóa device.")
+    if book.link(serial) == "Mạng":
+        try:
+            await asyncio.to_thread(lambda: request.app.state.device_factory(serial).disconnect())
+        except DeviceError as e:  # it may be gone already
+            log.warning("%s: %s", serial, e)
+    for project in s.exec(select(Project).where(Project.device == serial)):
+        project.device = None
+        s.add(project)
+    s.commit()
+    book.remove(request.app.state.store, serial)
+    return {"removed": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
+@router.post("/projects/{project_id}/device/restore")
+async def restore(request: Request, project_id: int, s: S):
+    find(s, Project, project_id)
+    serial = str((await request.form()).get("serial") or "")
+    if serial not in book.removed(request.app.state.store):
+        raise UserError("Chưa chọn device.")
+    if book.link(serial) == "Mạng":  # removing it ended the connection
+        try:
+            await asyncio.to_thread(lambda: request.app.state.device_factory(serial).connect())
+        except DeviceError as e:  # it is listed as away, and can be connected later
+            log.warning("%s: %s", serial, e)
+    book.restore(request.app.state.store, serial)
+    return {"restored": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
 @router.websocket("/live")
-async def live_screen(socket: WebSocket, serial: str, display: int = 0):
+async def live_screen(socket: WebSocket, serial: str, display: int = 0, quality: str = ""):
     if not socket.app.state.allowed(socket):
         await socket.close(1008)
         return
@@ -89,14 +129,14 @@ async def live_screen(socket: WebSocket, serial: str, display: int = 0):
         return
     chosen = socket.cookies.get("language")
     current.set(chosen if chosen in LANGUAGES else None)
-    await Viewer(socket, serial, display).run()
+    await Viewer(socket, serial, display, quality).run()
 
 
 class Viewer:
     """One open page. It outlives the connection to the device, so a restart of the device needs no click."""
 
-    def __init__(self, socket: WebSocket, serial: str, display: int):
-        self.socket, self.serial, self.display = socket, serial, display
+    def __init__(self, socket: WebSocket, serial: str, display: int, quality: str = ""):
+        self.socket, self.serial, self.display, self.wanted = socket, serial, display, quality
         self.app = socket.app.state
         self.store: Store = self.app.store
         self.screen: live.Screen | None = None
@@ -142,7 +182,10 @@ class Viewer:
                 device = await asyncio.to_thread(live.ready, self.serial, self.app.list_serials, self.app.device_factory)
                 await self.tell(state="starting", displays=await asyncio.to_thread(live.displays, device))
                 encoder = live.ENCODERS[self.app.encoders.get(self.serial, 0) % len(live.ENCODERS)]
-                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder) as screen:
+                # Without a choice: small only where the encoder is a program and not a chip.
+                quality = self.wanted if self.wanted in live.QUALITY else "smooth" if encoder else "sharp"
+                await self.tell(quality=quality)
+                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder, size=live.QUALITY[quality]) as screen:
                     self.screen, self.worked = screen, False
                     checks = asyncio.create_task(self.check(device))
                     try:

@@ -1,0 +1,141 @@
+---
+name: figma-to-compose
+description: Build or check an Android Jetpack Compose screen from a Figma design, end to end. Reads the Figma frame, generates and writes the Compose tests, implements the UI, runs the tests on a connected device, compares the result with Figma and gives a report. Use when the user gives a Figma link and wants the screen built, tested or checked, or asks to run UI Match.
+argument-hint: "[Figma link] [how the screen should behave]"
+---
+
+# UI Match full workflow: Figma → tests → implementation → test run → report
+
+Do the whole flow yourself with the `ui-match` command. It reads Figma, generates the tags and the
+capture tests, runs them on the device and scores the result. You write the behaviour tests and the UI
+code. It is the only source of design data and scores: do not read the frame another way, and do not
+judge by eye whether a screen matches.
+
+Run commands from the root of the app's repository, with the environment variable `UI_MATCH_LANG=en` so that
+every message is in English. Add `--json` and read stdout; progress and hints go
+to stderr. If `ui-match` is not found, use `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh` in the
+repository, then `python -m ui_match`. If nothing works, stop and ask the person to run the setup in the `ui-match` folder.
+
+**You stop for the person once, in step 4.** Everything else runs without asking.
+
+## 1. Check the machine
+
+`ui-match doctor --json`. Repair what you can. The person has to do these: connect a device, and save the
+Figma token with `ui-match token` in their own terminal. Never ask for the token in chat, print it or
+write it to a file. `repo: false` is normal before step 2.
+
+## 2. Test cases from Figma
+
+`ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
+without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. For each frame it
+
+- declares the screen in `ui-match/screens.yaml`, which it creates when there is none;
+- saves the reference picture and the spec, and writes the test case `ui-match/cases/<id>.md`;
+- generates the tags and the capture test, and adds an empty composable when the app has none.
+
+Then:
+
+1. Do everything in `todo`.
+2. Check each new `composable` in `screens.yaml`. When the app already has the screen under another name, put that
+   name there, delete the empty composable it added and run `ui-match gen --json`.
+3. Fill in `theme`, and `fixture` or `render` for a composable with parameters:
+   [references/screens-yaml.md](references/screens-yaml.md). Frames named `Climate / Default` and `Climate / Off` become two states of
+   one screen, so they need different fixtures. Run `ui-match gen --json` again.
+
+When the user only wants test cases, stop here: give the list with the path of each case and picture, and say
+that the **Test case** page of `ui-match serve` shows them too.
+
+
+One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
+and work from `ui-match/specs/<id>.json` and the PNG next to it. `ui-match sync` reads it again after the designer
+changed something; run `ui-match gen` after it.
+
+## 3. Write the behaviour cases
+
+The tool wrote the cases for how a screen looks. You write the cases for what it does (taps, toggles, disabled and
+error states) in `ui-match/behaviour/<id>.yaml`: [references/behaviour-tests.md](references/behaviour-tests.md). Mark
+every case you guessed as `assumed`. Write no test code yet: the person may change the cases.
+
+Skip this step for a screen the app already has, when the user only wants it checked.
+
+## 4. Stop once for the person
+
+`ui-match status --json`. When a screen says `review_cases` (a new screen) or `confirm_mapping` (a screen the app
+already has), send one message with:
+
+- the request to run `ui-match serve`, open http://127.0.0.1:8000 and open the project (the language is
+  at the top right). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
+  case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
+- how many behaviour cases there are and which ones you assumed, one line each.
+
+Wait for the answer. Never approve the cases or confirm the mapping yourself. When no screen says one of these, do not
+stop: go on.
+
+`edit_cases` means the person left notes: read `cases.notes` in the status (the key is the case, an empty key is about the
+whole screen), change the cases, and ask for a new review.
+
+After the review, write one test for each approved case and put its name in `test`:
+[references/behaviour-tests.md](references/behaviour-tests.md). Give the empty composable its final signature and keep
+its body empty, so that the tests compile and fail.
+
+## 5. Implement
+
+Act on `state` and `next_step` of `ui-match status --json`:
+
+| state | Do |
+|---|---|
+| `NEW` | Run `ui-match run --screen <id> --build --json` once on the empty composable: it must give **FAIL** with `presence` findings, and your behaviour tests must fail on an assertion. ERROR or PASS is wrong: fix that first. Then implement from the spec and the PNG. |
+| `PARTIAL` | For each of the `missing_tags`, look for the component first. If the screen already has it, only add the tag. Write it only when it is not there. |
+| `CHANGED` | `ui-match changes --screen <id> --json` lists what the designer changed. Edit only those parts. |
+| `IMPLEMENTED` | Do not touch UI code. Run, then report. Fix findings only after the person agrees. |
+
+| next_step | Do |
+|---|---|
+| `edit_cases` | The notes of the person, step 4. |
+| `implement` | The table above. |
+| `run` | Step 6. |
+| `review` | Give the person `report_url`. Continue with other screens. |
+| `done` | Nothing. |
+
+Code rules:
+
+- Use the generated constants (`ClimateTags.BTN_TEMP_UP`), never the string.
+- Use the components, theme and dimensions the project already has. If a value from the spec is not in
+  the theme, say so instead of adding a one-off colour.
+- No absolute offsets only to make the numbers match.
+
+## 6. Run and fix
+
+`ui-match run --screen <id> --build --json`, and run your behaviour tests. With several devices connected,
+the one chosen on the **Device** page is used; `--device <serial>` or `--all-devices` overrides it.
+
+| Exit code | Meaning | Do |
+|---|---|---|
+| 0 | PASS | Next screen. |
+| 1 | FAIL: the UI differs | Fix the code, highest severity first. Run again with `--fix-round <1..3>`. |
+| 2 | ERROR: could not compare | Not a fix round. Repair the build, the device or the settings. |
+
+At most **3 fix rounds** per screen. Stop early when a round does not reduce the number of findings, or
+when another screen gets worse. Then keep the report and list what is left.
+
+## 7. Verify and hand over
+
+When every screen in scope passes: `ui-match verify --json --out ui-match-report`. It builds clean, runs
+everything again, checks that nothing generated or confirmed was changed, and runs the tests of the
+repository. Every approved case needs a `test` that passes. Do not commit `ui-match-report`.
+
+End with one message: the result of each screen with its score, the behaviour tests that pass, what is
+left, your assumptions, and the path of `ui-match-report/report.html`. The person looks at the report and
+presses **Verify** in the web app. Only a person sets VERIFIED.
+
+## Never
+
+- Edit the generated test file, tag file, `ui-match/cases/`, `ui-match/specs/`, `ui-match.lock.json` or `approvals.json`.
+- Loosen a threshold, add a mask, or mark something as ignored.
+- Set a finding to Accepted or False positive.
+- Change an approved behaviour case to fit the code. If it is wrong, change it, say so and ask for a new review.
+- Weaken, delete or disable a test to get a pass.
+- Open or change the UI Match database, or call its web endpoints, to do any of the above.
+
+`ui-match verify` compares hashes and fails when one of these happened. If a finding looks wrong, say
+why and let the person decide.

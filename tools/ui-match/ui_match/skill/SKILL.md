@@ -1,6 +1,7 @@
 ---
-name: ui-match
+name: figma-to-compose
 description: Build or check an Android Jetpack Compose screen from a Figma design, end to end. Reads the Figma frame, generates and writes the Compose tests, implements the UI, runs the tests on a connected device, compares the result with Figma and gives a report. Use when the user gives a Figma link and wants the screen built, tested or checked, or asks to run UI Match.
+argument-hint: "[Figma link] [how the screen should behave]"
 ---
 
 # UI Match full workflow: Figma → tests → implementation → test run → report

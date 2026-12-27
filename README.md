@@ -35,11 +35,10 @@ Open http://127.0.0.1:8000 (`ui-match serve --share` also opens it to other comp
 
 One folder and one setup, also for your colleagues:
 
-1. `python tools/ui-match/kit/make_kit.py kit` makes `kit/ui-match-kit.zip`.
-2. Unzip it into the root of your app's repository. This adds the folder `ui-match`.
-3. Run the setup: double-click `ui-match\setup.bat` on Windows, or `sh ui-match/setup.sh` on macOS and Linux.
+1. Copy the folder [`release/ui-match`](release) into the root of your app's repository.
+2. Run the setup: double-click `ui-match\setup.bat` on Windows, or `sh ui-match/setup.sh` on macOS and Linux.
 
-The setup installs UI Match, asks for the Figma token, checks the PC, adds the skill for the coding agent and opens the web app.
+The setup installs UI Match, asks for the Figma token, checks the PC, adds the skill for GitHub Copilot (`.github/skills/figma-to-compose`) and opens the web app.
 
 ### By hand
 

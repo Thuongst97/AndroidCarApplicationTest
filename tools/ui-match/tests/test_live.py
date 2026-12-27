@@ -37,13 +37,17 @@ class Phone(FakeDevice):
         self.connected += 1
         return "connected"
 
+    def disconnect(self):
+        self.connected -= 1
+
 
 class FakeScreen:
     """Plays one connection per entry of `script`: packets, then the way it ends."""
-    script, used, sent, released, after_picture = [], [], [], 0, None
+    script, used, sizes, sent, released, after_picture = [], [], [], [], 0, None
 
-    def __init__(self, device, display, wake, encoder):
+    def __init__(self, device, display, wake, encoder, size):
         FakeScreen.used.append(encoder)
+        FakeScreen.sizes.append(size)
 
     async def __aenter__(self):
         return self
@@ -72,7 +76,7 @@ class FakeScreen:
 @pytest.fixture
 def web(store):
     phone = Phone()
-    FakeScreen.script, FakeScreen.used, FakeScreen.sent, FakeScreen.released = [], [], [], 0
+    FakeScreen.script, FakeScreen.used, FakeScreen.sizes, FakeScreen.sent, FakeScreen.released = [], [], [], [], 0
     app = create_app(store, list_devices=lambda: [phone.info()], list_serials=lambda: ["fake"], device_factory=phone, live_screen=FakeScreen)
     client = TestClient(app, base_url="http://127.0.0.1:8000", headers={"accept": "application/json"})
     client.phone, client.store = phone, store
@@ -80,10 +84,10 @@ def web(store):
 
 
 @contextlib.contextmanager
-def page(web):
+def page(web, quality=""):
     """The test client cancels the server when it leaves, sometimes before the server has cleaned up by itself."""
     with contextlib.suppress(concurrent.futures.CancelledError):
-        with web.websocket_connect("/live?serial=fake", headers=HOST) as socket:
+        with web.websocket_connect(f"/live?serial=fake&quality={quality}", headers=HOST) as socket:
             yield socket
 
 
@@ -104,6 +108,18 @@ def test_live_screen_connects_again_and_changes_the_encoder(web):
         until(socket, lambda m: m.get("state") == "live")
         assert FakeScreen.used == [None, "c2.android.avc.encoder", "c2.android.avc.encoder"]
     assert web.store.encoders() == {"fake": 1}, "the next start of UI Match knows it"
+
+
+def test_a_device_that_encodes_with_its_cpu_sends_a_smaller_picture(web):
+    live_now = lambda m: m.get("state") == "live"
+    with page(web) as socket:
+        assert {"quality": "sharp"} in until(socket, live_now)
+    web.app.state.encoders["fake"] = 1
+    with page(web) as socket:
+        assert {"quality": "smooth"} in until(socket, live_now)
+    with page(web, "sharp") as socket:  # the person decides
+        until(socket, live_now)
+    assert FakeScreen.sizes == [1920, 960, 1920]
 
 
 def test_nobody_touches_the_device_while_a_test_runs(web):
@@ -213,3 +229,38 @@ def test_the_chosen_device_is_used_when_several_are_connected(web, tmp_path):
     assert pick_devices(["a"], False, ["a", "fake"], "fake") == ["a"]
     assert pick_devices(None, True, ["a", "fake"], "fake") == ["a", "fake"]
     assert web.post(f"/projects/{p}/device/connect", data={"address": "-x"}).status_code == 400
+
+
+def test_a_removed_device_stays_away_until_it_is_added_again(web):
+    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    at = f"/projects/{p}/device"
+    web.post(at, data={"serial": "fake"})
+    assert 'value="fake" aria-current="true"' in web.get(at).text and "Fake head unit" in web.get(at).text
+    web.app.state.list_devices, web.app.state.list_serials, back = lambda: [], lambda: [], (web.app.state.list_devices, web.app.state.list_serials)
+    assert "Fake head unit" in web.get(at).text and "Mất kết nối" in web.get(at).text, "a device that is off is still listed"
+    web.app.state.list_devices, web.app.state.list_serials = back
+    with web.store.session() as s:
+        run = Run(project_id=p, serial="fake", source="compose", status="RUNNING", heartbeat=time.time())
+        s.add(run)
+        s.commit()
+        assert web.post(f"{at}/remove", data={"serial": "fake"}).status_code == 400
+        run.status = "PASS"
+        s.add(run)
+        s.commit()
+    assert web.post(f"{at}/remove", data={"serial": "fake"}).json() == {"removed": "fake"}
+    assert web.get("/devices").json() == {"serials": []} and "Fake head unit" not in web.get(at).text
+    assert "Fake head unit" not in web.get(f"/projects/{p}/run").text
+    web.post(f"{at}/restore", data={"serial": "fake"})
+    assert "Fake head unit" in web.get(at).text
+    assert web.phone.connected == 0, "nothing to disconnect on USB"
+
+
+def test_adding_a_network_device_again_connects_it(web):
+    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    paired = "adb-1000-xGQ._adb-tls-connect._tcp"
+    before = web.phone.connected
+    web.post(f"/projects/{p}/device/remove", data={"serial": paired})
+    assert web.phone.connected == before - 1
+    assert web.post(f"/projects/{p}/device/restore", data={"serial": paired}).json() == {"restored": paired}
+    assert web.phone.connected == before
+    assert web.post(f"/projects/{p}/device/restore", data={"serial": "10.0.0.9:5555"}).status_code == 400

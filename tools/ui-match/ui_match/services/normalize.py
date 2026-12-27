@@ -106,6 +106,13 @@ def prepare(design_image: np.ndarray, spec: dict | None, capture_image: np.ndarr
                 "hoặc khai báo phần bù trong Cài đặt.")
     design = cut(design_image, dw, dh, spec["elements"] if spec else [], out)
     if abs(design.width - device.width) > 1 or abs(design.height - device.height) > 1:
+        if not background_of(spec):  # the whole display: a test device can be set to the size of the design
+            off = insets.capture_cut()
+            w, h = design.width + off["left"] + off["right"], design.height + off["top"] + off["bottom"]
+            raise SizeMismatch(
+                f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, device {device.width:g}×{device.height:g} dp "
+                f"({display['width_px']}×{display['height_px']} px, density {dpi}). Nếu là máy thử, chạy: adb shell wm size {w:.0f}x{h:.0f}, "
+                "rồi adb shell wm density 160. Nếu là màn hình thật, kiểm tra đơn vị của frame và phần bù trong Cài đặt.")
         raise SizeMismatch(
             f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, device {device.width:g}×{device.height:g} dp. "
             "Kiểm tra đơn vị của frame và phần bù trong Cài đặt.")

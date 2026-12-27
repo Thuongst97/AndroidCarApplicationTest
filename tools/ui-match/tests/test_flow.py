@@ -3,7 +3,9 @@ import json
 
 import pytest
 from helpers import LAYERS, figma_frame, make_repo, moved, png, without
+from sqlmodel import select
 
+from ui_match.models import RunEvent
 from ui_match.services import approvals, codegen, pipeline, report, runner, workflow
 from ui_match.services.repo import load_config
 from ui_match.store import Store, UserError, latest_design
@@ -250,14 +252,21 @@ def test_an_interrupted_test_runs_once_more(flow):
     assert run.status == "ERROR" and "Process crashed." in flow.result(run)[0].error
 
 
-def test_an_apk_older_than_the_code_is_an_error(flow):
+def test_an_apk_older_than_the_code_is_built_again(flow):
     import os
     apk = flow.root / "app/build/outputs/apk/debug/app.apk"
     flow.ready()
+
+    def log(run):
+        return "\n".join(e.message for e in flow.s.exec(select(RunEvent).where(RunEvent.run_id == run.id)))
+
+    assert flow.run(build=False).status == "PASS"
     os.utime(apk, (1, 1))
     run = flow.run(build=False)
-    rs, _ = flow.result(run)
-    assert run.status == "ERROR" and "cũ hơn code" in rs.error
+    assert run.status == "PASS" and "cũ hơn code" in log(run) and "assembleDebugAndroidTest" in log(run)
+    apk.unlink()  # and a build that makes no APK is an error
+    run = flow.run(build=False)
+    assert run.status == "ERROR" and "không có APK" in flow.result(run)[0].error
 
 
 def test_review_and_carry_over(flow):
@@ -318,3 +327,22 @@ def test_approvals_file(flow):
     data = json.loads((flow.root / "ui-match/approvals.json").read_text(encoding="utf-8"))
     assert set(data) == {"schema_version", "settings", "screens", "approved", "verified"}
     assert approvals.unapproved(flow.project, [flow.screen]) == []
+
+
+def test_a_verify_says_how_far_the_existing_tests_are(flow):
+    from ui_match.routes.runs import progress_of
+    run = flow.ready().run("verify")
+    flow.s.refresh(run)
+    assert run.status == "PASS" and run.tests_total == 1 and run.test_now is not None
+    assert progress_of(run, [{"result": "PASS"}], 1)["percent"] == 100
+    run.finished = run.tests_done = run.tests_total = None
+    assert progress_of(run, [{"result": "PASS"}], 100) == {"percent": 1, "text": "Bước 1/2: đã so 1/1 screen", "now": ""}
+    run.tests_done, run.tests_total, run.test_now = 34, 103, "HomeTest.opens"
+    assert progress_of(run, [{"result": "PASS"}], 0) == {"percent": 34, "text": "Bước 2/2: đang chạy test có sẵn của app, xong 34/103", "now": "HomeTest.opens"}
+
+
+def test_a_verify_stops_early_after_an_error(flow):
+    flow.ready()
+    flow.device.broken = {"climate_default"}
+    run = flow.run("verify")
+    assert run.status == "ERROR" and run.tests_done is None

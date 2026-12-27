@@ -80,6 +80,7 @@ class Execution:
     def __init__(self, store: Store, run_id: int, device_factory=Device, process=run_process, echo=None):
         self.store, self.run_id = store, run_id
         self._device_factory, self._process, self._echo = device_factory, process, echo
+        self._tests: tuple[int, int, str] | None = None  # finished, all, the one that runs
         self._beat = 0.0
 
     # Bookkeeping ------------------------------------------------------------------------------------
@@ -99,6 +100,8 @@ class Execution:
         with self.store.session() as s:
             run = s.get(Run, self.run_id)
             run.heartbeat = self._beat
+            if self._tests:
+                run.tests_done, run.tests_total, run.test_now = self._tests
             s.add(run)
             s.commit()
             if run.cancel:
@@ -186,10 +189,12 @@ class Execution:
             while not lock.acquire(timeout=0.5):
                 self.tick()
             try:
-                built = run.build or run.kind == "verify"
-                if built:
+                why = None if run.build or run.kind == "verify" else self._outdated(config)
+                if why:
+                    self.say(why)
+                if why or run.build or run.kind == "verify":
                     self._build_once(run, config)
-                self._install(config, device, built)
+                self._install(config, device)
             finally:
                 lock.release()
 
@@ -198,7 +203,12 @@ class Execution:
             self._screen(rs_id, project, config, code, device, user)
 
         if run.kind == "verify":
-            self._existing_tests(project, config, device, user, names)
+            with self.store.session() as s:
+                broken = s.exec(select(RunScreen).where(RunScreen.run_id == self.run_id, RunScreen.status == "ERROR")).first()
+            if broken:  # the result is certain, and these tests can take many minutes
+                self.say("Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.")
+            else:
+                self._existing_tests(project, config, device, user, names)
             with self.store.session() as s:  # again: a verify takes minutes, and files can change meanwhile
                 if violations := pipeline.integrity(self.store, s, s.get(Project, project.id), config):
                     self._violation(s, s.get(Run, self.run_id), violations)
@@ -241,16 +251,26 @@ class Execution:
         m = config.module
         self._gradle(config, *([f"{m}:clean"] if clean else []), f"{m}:assembleDebug", f"{m}:assembleDebugAndroidTest")
 
-    def _install(self, config: RepoConfig, device: Device, built: bool) -> None:
+    @staticmethod
+    def _apks(config: RepoConfig) -> list[tuple[Path, str]]:
         out = config.module_dir / "build" / "outputs" / "apk"
-        for folder, source in ((out / "debug", config.main_source), (out / "androidTest" / "debug", config.test_source)):
+        return [(out / "debug", config.main_source), (out / "androidTest" / "debug", config.test_source)]
+
+    def _outdated(self, config: RepoConfig) -> str | None:
+        """Why the APKs cannot be used. A result of an older build would be recorded as a result of the current code."""
+        for folder, source in self._apks(config):
             apks = sorted(folder.glob("*.apk"))
             if not apks:
-                raise UserError(f"Chưa có APK trong {folder.relative_to(config.root)}. Chọn “Build lại APK”, hoặc thêm --build.")
-            # A result of an older build would be recorded as a result of the current code.
-            newest = max((p.stat().st_mtime for p in (config.root / source).rglob("*.kt")), default=0)
-            if not built and apks[0].stat().st_mtime < newest:
-                raise UserError(f"{apks[0].name} cũ hơn code trong {source}. Chọn “Build lại APK”, hoặc thêm --build.")
+                return f"Chưa có APK trong {folder.relative_to(config.root).as_posix()}. UI Match build lại."
+            if apks[0].stat().st_mtime < max((p.stat().st_mtime for p in (config.root / source).rglob("*.kt")), default=0):
+                return f"{apks[0].name} cũ hơn code trong {source}. UI Match build lại."
+        return None
+
+    def _install(self, config: RepoConfig, device: Device) -> None:
+        for folder, _ in self._apks(config):
+            apks = sorted(folder.glob("*.apk"))
+            if not apks:
+                raise UserError(f"Build xong nhưng không có APK trong {folder.relative_to(config.root).as_posix()}.")
             self.say(f"Cài {apks[0].name}")
             device.install(apks[0])
 
@@ -313,7 +333,12 @@ class Execution:
             self._gradle(config, task)
         self.say("Chạy các test có sẵn của repo")
         generated = sorted({config.test_class(x) for x in config.screens})
-        result = device.instrument(f"{config.package}.test", user, timeout=3600, notClass=",".join(generated))
+        self._tests, self._beat = (0, len(project.known_tests), ""), 0
+        self.tick()
+        result = device.instrument(f"{config.package}.test", user, timeout=3600, notClass=",".join(generated),
+                                   on_test=lambda *now: setattr(self, "_tests", now))
+        self._tests, self._beat = (len(result.results), len(result.results), ""), 0
+        self.tick()
         with self.store.session() as s:
             row = s.get(Project, project.id)
             passed = sorted(t for t, (status, _) in result.results.items() if status == "PASS")
@@ -354,7 +379,10 @@ def measure(store: Store, project: Project, screen: Screen, design: Design, capt
 
         def alike(pair: matching.Pair, inside: list[matching.Pair]) -> float | None:
             skip = [(p.design["bounds_dp"], p.capture and p.capture["bounds_dp"]) for p in inside] + [(m, m) for m in screen.masks]
-            return compare_image.alike(d, c, pair.design["bounds_dp"], pair.capture["bounds_dp"], skip, thresholds["text_size_dp"])
+            # The box of a text depends on the font. Of anything else, only the rounding of its bounds is allowed: 2 dp is
+            # nothing on a card, but a quarter of a small dot.
+            slack = thresholds["text_size_dp"] if compare_spec.is_bare_text(pair.design) else 1
+            return compare_image.alike(d, c, pair.design["bounds_dp"], pair.capture["bounds_dp"], skip, slack)
 
         result = compare_spec.compare(pairs, thresholds, flags,
                                       lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked, alike,

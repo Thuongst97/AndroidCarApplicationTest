@@ -1,11 +1,15 @@
 """Builds ui-match-kit.zip: one folder `ui-match` that goes into the root of an app's repository.
 
     python kit/make_kit.py [output folder] [--offline]
+    python kit/make_kit.py ../../release --folder
+
+--folder writes the release folder instead of the zip: the folder `ui-match`, and the skill next to it for reading.
 
 --offline also packs every library, for PCs that cannot reach PyPI. They then need the same operating system
 and the same Python version as the PC that runs this."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +22,7 @@ PARTS = ("setup.bat", "setup.sh", "ui-match.bat", "ui-match.sh", "README.md", "R
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if a != "--offline"]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     out = Path(args[0]) if args else Path.cwd()
     pip = [sys.executable, "-m", "pip", "--disable-pip-version-check"]
     with tempfile.TemporaryDirectory() as folder:
@@ -35,7 +39,8 @@ def main() -> None:
         if "--offline" in sys.argv:
             subprocess.run([*pip, "download", "--quiet", "--only-binary", ":all:", "--dest", str(libraries), str(wheel)], check=True)
         out.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(out / "ui-match-kit.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        kit = Path(folder) / "ui-match-kit.zip" if "--folder" in sys.argv else out / "ui-match-kit.zip"
+        with zipfile.ZipFile(kit, "w", zipfile.ZIP_DEFLATED) as z:
             for name in PARTS:
                 text = (HERE / name).read_bytes().replace(b"\r\n", b"\n")
                 z.writestr(f"ui-match/{name}", text.replace(b"\n", b"\r\n") if name.endswith(".bat") else text)
@@ -43,7 +48,13 @@ def main() -> None:
             for path in sorted(libraries.glob("*.whl")):
                 if path.name != wheel.name:
                     z.write(path, f"ui-match/wheels/{path.name}")
-    print(out / "ui-match-kit.zip")
+        if "--folder" in sys.argv:
+            for part in ("ui-match", "skills"):  # so that no wheel of an older version stays
+                shutil.rmtree(out / part, ignore_errors=True)
+            with zipfile.ZipFile(kit) as z:
+                z.extractall(out)
+            shutil.copytree(TOOL / "ui_match" / "skill", out / "skills" / "figma-to-compose")
+    print(out if "--folder" in sys.argv else kit)
 
 
 if __name__ == "__main__":

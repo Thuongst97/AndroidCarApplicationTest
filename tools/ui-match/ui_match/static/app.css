@@ -132,6 +132,12 @@ tbody tr:last-child td { border-bottom: 0; }
 .verdict.RUNNING, .verdict.QUEUED, .verdict.CANCELLED { color: var(--ink-2); background: var(--sunken); }
 .verdict.big { font-size: 15px; padding: 4px 14px 4px 11px; border-radius: 16px; }
 .verdict.big svg { width: 16px; height: 16px; }
+/* Create a project: first what it is for, then only the fields that this needs */
+.starts .choices { gap: 16px; }
+.starts .choice { gap: 12px; padding: 16px 18px; background: var(--surface); border-radius: var(--radius); }
+.starts .choice:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.starts .choice input { flex: none; accent-color: var(--accent); } .choice .what { display: block; margin-top: 4px; color: var(--ink-2); }
+.starts:has([value=repo]:checked) .for-figma, .starts:has([value=figma]:checked) .for-repo { display: none; }
 /* Results of a run as cards. A zero stays grey, so that the eye goes to what happened. */
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tile { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -321,7 +327,7 @@ summary { cursor: pointer; }
 .log { background: var(--mat); color: #d4dde2; border-radius: var(--radius); padding: 14px 16px; font: 13px/1.6 var(--mono); height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .log .error { color: #ffb4ab; } .log time { color: #93a3ac; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.bar > div { height: 100%; background: var(--ink); transition: width .3s; }
+.bar > div { height: 100%; background: #1e40af; transition: width .3s; }
 
 /* Mapping */
 .mapbox { position: absolute; border: calc(2px / var(--z, 1)) solid; padding: 0; background: none; border-radius: 2px; }
@@ -385,15 +391,25 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .run-note:not(.RUNNING) { background: var(--sunken); }
 @keyframes pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .run-note > i, .live-state i { animation: none !important; } }
-.device-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.device-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .device-bar .sheet { width: 320px; }
+.device-menu .sheet { width: 380px; }
+.device-menu summary > span { display: flex; align-items: center; gap: 6px; min-width: 0; } .device-menu summary .cut { max-width: 24ch; }
+#picker button { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: stretch; gap: 2px; width: 100%; height: auto; padding: 9px 12px; border: 0; background: none; text-align: left; font-weight: 400; }
+#picker button:hover { background: var(--sunken); } #picker button[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+#picker .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; white-space: nowrap; } #picker > .hint { padding: 8px 10px; }
+.device-state { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.device-state i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); } .device-state.on i { background: #1b7f48; } .device-state.booting i { background: #e0a100; }
+.manage { width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow: auto; } .manage h2 { margin: 0; } .manage > .stack { margin-top: 16px; }
+.about { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 20px; margin-bottom: 16px; } .about dt { color: var(--ink-2); } .about dd { overflow-wrap: anywhere; }
+.sure > summary { width: max-content; list-style: none; } .sure > summary::-webkit-details-marker { display: none; } .sure form { display: grid; gap: 10px; justify-items: start; margin-top: 12px; }
 .live-state, .live-lock { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
 .live-state i { background: #e0a100; } .live[data-state=live] .live-state i { background: #38c172; } .live[data-state=error] .live-state i { background: #ff8a80; }
 .live-lock { padding: 5px 12px; border-radius: 16px; background: #453300; color: #ffe2a0; } .live-lock a { color: inherit; }
 .live .toolbar .zooms { margin-left: auto; }
 .live .toolbar select { background: #26282d; border-color: #3d4048; color: #e6e8ec; }
 .live .toolbar button:disabled { opacity: .45; }
-.live-stage { --ratio: 2.667; position: relative; aspect-ratio: var(--ratio); width: min(100%, calc((100vh - 370px) * var(--ratio))); min-width: min(100%, 320px); margin: 0 auto; background: #000; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; cursor: pointer; }
+.live-stage { --ratio: 2.667; position: relative; aspect-ratio: var(--ratio); width: min(100%, calc((100vh - var(--above, 370px)) * var(--ratio))); min-width: min(100%, 320px); margin: 0 auto; background: #000; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; cursor: pointer; }
 .live-stage video, .live-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .live-stage p { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: rgb(0 0 0 / .72); color: #e6e8ec; font-size: 15px; }
 .live[data-state=live] .live-stage p { display: none; }

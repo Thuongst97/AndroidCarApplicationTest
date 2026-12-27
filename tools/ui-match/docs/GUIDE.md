@@ -5,7 +5,7 @@ There are two ways to work. Choose by who writes the UI code.
 | You want to | Use | Who changes the code |
 |---|---|---|
 | Check a screen that already exists, and verify it | [The web app](#1-check-and-verify-with-the-web-app) | Nobody |
-| Build a screen from Figma | [A coding agent with the `ui-match` skill](#2-build-a-screen-with-an-agent-full-workflow) | The agent |
+| Build a screen from Figma | [A coding agent with the `figma-to-compose` skill](#2-build-a-screen-with-an-agent-full-workflow) | The agent |
 
 Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.vi.md](GUIDE.vi.md).
 
@@ -33,7 +33,7 @@ Each screen has two kinds of cases:
 Cases the agent guessed are marked **Guessed by the agent** and come first. Leave a note where a case is wrong, leave the rest empty, and
 press **Approve this screen** at the end. The page moves on to the next screen.
 
-Without a repository, create the project under **Without a repository** and sync the frames on the **Designs** page. You see the reference
+Without a repository, choose **Look at a design, compare pictures** when you create the project, and give a name and the Figma link. You see the reference
 pictures and the appearance cases.
 
 In a terminal, run this inside the repository:
@@ -83,7 +83,9 @@ Home and Recent apps.
 
 ![The page Device](images/device.png)
 
-- **Choose the device** at the top when several are connected. The coding agent uses the same one for its tests.
+- **Choose the device** in the list at the top to see its screen. The coding agent uses the same one for its tests.
+- **Device management** shows the details of every device and deletes one from the list. A deleted device stays away until you press **Add again**.
+- **Smooth / Sharp**: Smooth sends a smaller and faster video, for slow devices. Sharp shows more detail.
 - **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
 - **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
 - **After a restart of the device**, the page connects again by itself.
@@ -99,7 +101,7 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
    ![Match elements](images/mapping.png)
 
-4. **Run comparison**: choose *Compose tests in the repository*, tick *Rebuild the APK first*, choose the device and the screens, and run.
+4. **Run comparison**: choose *Compose tests in the repository*, choose the device and the screens, and run. UI Match builds the APK again when the code has changed.
 5. Open the report. Click a number in the image to see that difference.
 
    ![Report with the details of one difference](images/report.png)
@@ -171,14 +173,14 @@ There is no password. Everyone on the network can control the device, start runs
 
 ## 2. Build a screen with an agent (full workflow)
 
-The `ui-match` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
+The `figma-to-compose` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
 tests on the device, and fixes what differs, for at most 3 rounds.
 
 ![Workflow](images/workflow.svg)
 
 Once for each repository: `ui-match install-skill` ([options for each agent](../README.md#install-the-skill)). Then connect the device and ask:
 
-> Use the ui-match skill. Build this screen from Figma: LINK_OF_THE_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
+> Use the figma-to-compose skill. Build this screen from Figma: LINK_OF_THE_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
 Say what the buttons do. Figma does not show that.
 
@@ -189,7 +191,7 @@ You have two things to do:
 
 To check an existing screen without code changes:
 
-> Use the ui-match skill to check the screen climate_default against Figma. Do not change code.
+> Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
 
 ## When something goes wrong
 
@@ -198,7 +200,6 @@ To check an existing screen without code changes:
 | Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
 | The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
-| ERROR: the APK is older than the code | Tick *Rebuild the APK first*, or add `--build` |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |
 | Verify fails because of changed files | Restore the files from Git. If the change is right, confirm it on **Pipeline** or **Match elements** |
 | Verify fails because an existing test fails | Fix the app or the test, then run Verify again |

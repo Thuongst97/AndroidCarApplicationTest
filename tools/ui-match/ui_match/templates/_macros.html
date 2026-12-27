@@ -8,7 +8,7 @@
 {%- endmacro %}
 
 {% set signs = {
-  "down": '<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>', "check": '<path d="m3.5 8.5 3 3 6-7"/>', "plus": '<path d="M8 3v10M3 8h10"/>', "minus": '<path d="M3 8h10"/>',
+  "down": '<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>', "check": '<path d="m3.5 8.5 3 3 6-7"/>', "close": '<path d="m4 4 8 8M12 4l-8 8"/>', "plus": '<path d="M8 3v10M3 8h10"/>', "minus": '<path d="M3 8h10"/>',
   "grid": '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
   "globe": '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c4 4 4 8 0 12M8 2C4 6 4 10 8 14"/>',
   "expand": '<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>',
@@ -37,6 +37,7 @@
     <span class="live-state" role="status"><i></i><span data-live-text>Đang kết nối</span></span>
     <span class="live-lock" data-live-lock hidden>{{ sign("lock") }}Đang chạy test nên khóa điều khiển <a data-live-run hidden>Xem run</a></span>
     <div class="zooms"><select data-live-display aria-label="Màn hình" hidden></select>
+    <div class="segments" role="group" aria-label="Chất lượng hình"><button type="button" data-live-quality="smooth" aria-pressed="false" title="Hình nhỏ hơn, nhiều hình mỗi giây hơn">Mượt</button><button type="button" data-live-quality="sharp" aria-pressed="false" title="Hình đủ nét, chậm hơn nếu device yếu">Nét</button></div>
     <div class="segments" role="group" aria-label="Phím của device">{% for key, label in [("back", "Quay lại"), ("home", "Màn hình chính"), ("recents", "App gần đây")] %}<button type="button" data-live-key="{{ key }}" aria-label="{{ label }}" title="{{ label }}" disabled>{{ sign(key) }}</button>{% endfor %}</div>
     <button type="button" class="square" data-live-full aria-label="Toàn màn hình" title="Toàn màn hình">{{ sign("expand") }}</button></div>
   </div>

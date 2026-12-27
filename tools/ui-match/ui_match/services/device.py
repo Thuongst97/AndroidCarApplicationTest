@@ -44,6 +44,7 @@ class DeviceInfo:
     density_dpi: int
     build: str
     displays: list[dict]
+    android: str = ""
 
     def as_dict(self) -> dict:
         return {**asdict(self), "width_dp": round(px_to_dp(self.width_px, self.density_dpi)),
@@ -79,6 +80,10 @@ class Device:
     def argv(self, *args: str) -> list[str]:
         return [self._adb, "-s", self.serial, *args]
 
+    def disconnect(self) -> None:
+        """For a device on the network. One on USB has no connection that adb could end."""
+        self._run([self._adb, "disconnect", self.serial], timeout=10)
+
     def connect(self) -> str:
         """For a device on the network, whose serial is its address. Returns what adb said."""
         # After a restart adb still holds the dead connection and would answer "already connected".
@@ -105,7 +110,8 @@ class Device:
         ids = re.findall(r"^Display (\d+) .*?(?:displayName=\"([^\"]*)\")?\s*$", self.shell("dumpsys", "SurfaceFlinger", "--display-id"), re.M)
         return DeviceInfo(self.serial, self.shell("getprop", "ro.product.model") or self.serial, width, height, int(densities[-1]),
                           self.shell("getprop", "ro.build.display.id"),
-                          [{"id": i, "name": n or f"Màn hình {k + 1}"} for k, (i, n) in enumerate(ids)])
+                          [{"id": i, "name": n or f"Màn hình {k + 1}"} for k, (i, n) in enumerate(ids)],
+                          self.shell("getprop", "ro.build.version.release"))
 
     # Quick capture ------------------------------------------------------------------------------------
 
@@ -170,10 +176,11 @@ class Device:
             raise DeviceError(f"Không đọc được user hiện tại của device: {user[:200]}")
         return user
 
-    def instrument(self, test_package: str, user: str, timeout: float = 300, **args: str) -> "TestRun":
+    def instrument(self, test_package: str, user: str, timeout: float = 300, on_test=None, **args: str) -> "TestRun":
+        """`on_test(finished, total, name)` is called when a test starts."""
         extra = [x for k, v in args.items() for x in ("-e", k, v)]
         done = self.adb("shell", "am", "instrument", "-w", "-r", "--user", user, *extra,
-                        f"{test_package}/androidx.test.runner.AndroidJUnitRunner", timeout=timeout)
+                        f"{test_package}/androidx.test.runner.AndroidJUnitRunner", timeout=timeout, **({"on_line": started_tests(on_test)} if on_test else {}))
         return parse_instrumentation(done.text)
 
     def _capture_dirs(self, package: str, user: str) -> list[str]:
@@ -264,6 +271,21 @@ class TestRun:
     @property
     def problems(self) -> list[str]:
         return [f"{t}: {why}" for t, (status, why) in self.results.items() if status == "FAIL"]
+
+
+def started_tests(on_test):
+    """Follows the lines of `am instrument -r`."""
+    values = {}
+
+    def line(text: str) -> None:
+        if text.startswith("INSTRUMENTATION_STATUS: "):
+            key, _, value = text[24:].partition("=")
+            values[key] = value
+        elif text.startswith("INSTRUMENTATION_STATUS_CODE: "):
+            if text[29:].strip() == "1" and values.get("current", "").isdigit() and values.get("numtests", "").isdigit():
+                on_test(int(values["current"]) - 1, int(values["numtests"]), f"{values.get('class', '').rpartition('.')[2]}.{values.get('test', '')}")
+            values.clear()
+    return line
 
 
 def parse_instrumentation(text: str) -> TestRun:

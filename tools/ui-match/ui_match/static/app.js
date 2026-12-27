@@ -289,7 +289,7 @@
     if (now) names.scrollTop = now.offsetTop - names.clientHeight / 2;
   }
 
-  for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
+  document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
 
   // ---- Report: groups that open and close ------------------------------------------------------
   const folds = $$("details[data-fold]");
@@ -484,9 +484,10 @@
       if (follow) log.scrollTop = log.scrollHeight;
     });
     events.addEventListener("progress", (e) => {
-      const { done, total, rows } = JSON.parse(e.data);
-      $("[data-progress]").style.width = `${total ? (100 * done) / total : 0}%`;
-      $("[data-progress-text]").textContent = `Xong ${done}/${total} screen`;
+      const { percent, text, now, rows } = JSON.parse(e.data);
+      $("[data-progress]").style.width = `${percent}%`;
+      $("[data-progress-text]").textContent = text;
+      $("[data-progress-now]").textContent = now;
       $("[data-screens]").innerHTML = rows; // rendered and escaped by the server
     });
     events.addEventListener("end", () => { events.close(); location.reload(); });
@@ -508,14 +509,15 @@
   });
 
   // ---- Device page: a device that was just connected appears by itself ------------------------------
-  for (const form of $$("[data-autosubmit]")) document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
   if ($("#picker")) {
     repeat(4000, async () => {
       const { serials } = await (await fetch("/devices")).json();
       const picker = $("#picker");
       if (serials.sort().join(" ") === picker.dataset.serials) return;
       if (!$("[data-live]")) return location.reload();
-      await htmx.ajax("GET", location.pathname, { target: "#picker", select: "#picker", swap: "outerHTML" });
+      if ($("#manage").open || $(".device-menu").open) return; // someone reads it
+      const fresh = new DOMParser().parseFromString(await (await fetch(location.pathname)).text(), "text/html");
+      for (const id of ["#picker-now", "#picker", "#manage-list"]) $(id).replaceWith($(id, fresh));
     });
   }
 
@@ -525,7 +527,9 @@
   const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
-    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false;
+    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, quality = "";
+    const qualityKey = `ui-match.live-quality.${box.dataset.live}`;
+    try { quality = localStorage.getItem(qualityKey) || ""; } catch { /* storage is blocked */ }
     const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
     const say = (state, text) => {
       box.dataset.state = state;
@@ -563,7 +567,7 @@
       p?.close();
     };
     const connect = () => {
-      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}`);
+      const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}&quality=${quality}`);
       mine.binaryType = "blob";
       mine.addEventListener("open", () => call().catch(pictures));
       mine.addEventListener("message", async (e) => {
@@ -576,6 +580,7 @@
         }
         const m = JSON.parse(e.data);
         if (m.answer) return peer?.setRemoteDescription({ type: "answer", sdp: m.answer });
+        if (m.quality) for (const b of $$("[data-live-quality]", box)) b.setAttribute("aria-pressed", b.dataset.liveQuality === m.quality);
         if ("locked" in m) {
           locked = m.locked;
           const run = $("[data-live-run]", box);
@@ -603,7 +608,14 @@
       });
     };
     connect();
-    pick.addEventListener("change", () => { hang(); say("starting", WAITING.starting); connect(); });
+    const again = () => { hang(); say("starting", WAITING.starting); connect(); };
+    pick.addEventListener("change", again);
+    for (const b of $$("[data-live-quality]", box)) b.addEventListener("click", () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      quality = b.dataset.liveQuality;
+      try { localStorage.setItem(qualityKey, quality); } catch { /* storage is blocked */ }
+      again();
+    });
     document.addEventListener("visibilitychange", () => { // a hidden page must not keep the device busy
       clearTimeout(away);
       if (document.hidden) away = setTimeout(hang, 20000);

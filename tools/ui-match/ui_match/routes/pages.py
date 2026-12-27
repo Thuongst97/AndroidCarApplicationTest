@@ -74,6 +74,18 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
                  repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = "",
                  progress_key: Annotated[str, Form(alias="progress")] = ""):
     then = "pipeline"
+
+    def from_figma() -> tuple[figma.FigmaClient, str, list[dict]]:
+        value = new_token.strip()
+        if not value and not token.get(store):
+            raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
+        key, node = figma.parse_link(link)
+        client = request.app.state.figma(value or None)
+        frames, _ = start.choose(client.frames(key), node, [], False)
+        if value:
+            token.save(store, value)  # only a token that works
+        return client, key, frames
+
     if repo_dir.strip():
         folder = Path(repo_dir.strip()).expanduser()
         if (folder / "ui-match" / "screens.yaml").is_file() and not link.strip():
@@ -83,23 +95,34 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
                 raise UserError(f"Không có thư mục {folder}.")
             if not link.strip():
                 raise UserError("Repo này chưa dùng UI Match. Dán link Figma để tạo test case.")
-            value = new_token.strip()
-            if not value and not token.get(store):
-                raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
-            key, node = figma.parse_link(link)
-            client = request.app.state.figma(value or None)
             with progress.track(progress_key):
-                frames, _ = start.choose(client.frames(key), node, [], False)
-                if value:
-                    token.save(store, value)  # only a token that works
+                client, key, frames = from_figma()
                 project = start.from_frames(store, s, folder, client, key, frames)["project"]
             then = "cases"
         if title.strip():
             project.title = title.strip()[:100]
     else:
-        project = create_project(s, name.strip(), title.strip()[:100])
+        wanted = name.strip() or start.slug(title), title.strip()[:100]
+        if link.strip():
+            with progress.track(progress_key):
+                client, key, frames = from_figma()
+                chosen: dict[str, str] = {}
+                for f in frames:
+                    chosen[start.screen_id(f["name"], set(chosen))] = f["node_id"]
+                project = create_project(s, *wanted)
+                s.commit()  # Figma is slow, and an open change would lock the database for that long
+                try:
+                    workflow.sync(store, s, project, client, chosen, key)
+                except Exception:
+                    s.rollback()
+                    s.delete(project)
+                    s.commit()
+                    raise
+            then = "cases"
+        else:
+            project, then = create_project(s, *wanted), "designs"
     s.commit()
-    url = f"/projects/{project.id}/{then if project.repo_dir else 'designs'}"
+    url = f"/projects/{project.id}/{then}"
     return {**project_info(project), "url": url} if wants_json(request) else go(url)
 
 

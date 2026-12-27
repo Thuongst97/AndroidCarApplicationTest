@@ -10,7 +10,9 @@ from . import device, token
 from .repo import find_repo, load_config
 
 SKILL = Path(__file__).resolve().parent.parent / "skill"
-NAME = "ui-match"
+NAME = "figma-to-compose"
+OLD_NAME = "ui-match"  # until 0.5.2
+OURS = "# UI Match"  # the title of the skill in every version
 # Where each agent looks for skills in a repository. `agents` is the folder that several of them share.
 AGENTS = {"agents": ".agents/skills", "claude": ".claude/skills", "codex": ".agents/skills", "copilot": ".github/skills",
           "cursor": ".cursor/skills", "gemini": ".gemini/skills"}
@@ -51,28 +53,52 @@ def doctor(start: Path, serials, store: Store | None) -> list[dict]:
 
 
 def agents_in(root: Path) -> list[str]:
-    """The agents that this repository is already set up for. `.agents/skills` is there for all the others."""
-    signs = {"claude": (".claude", "CLAUDE.md"), "copilot": (".github/copilot-instructions.md", ".github/instructions", ".github/skills"),
+    """GitHub Copilot always, and the other agents that this repository is already set up for."""
+    signs = {"agents": (".agents",), "claude": (".claude", "CLAUDE.md"),
              "cursor": (".cursor", ".cursorrules"), "gemini": (".gemini", "GEMINI.md")}
-    return ["agents", *(agent for agent, names in signs.items() if any((root / n).exists() for n in names))]
+    return ["copilot", *(agent for agent, names in signs.items() if any((root / n).exists() for n in names))]
 
 
-def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md: bool) -> list[str]:
+def is_ours(skill: Path) -> bool:
+    file = skill / "SKILL.md"
+    return file.is_file() and any(line.startswith(OURS) for line in file.read_text(encoding="utf-8", errors="replace").splitlines())
+
+
+def remove_old(folder: Path) -> None:
+    """The skill under its old name, or the agent would see it twice. Files that UI Match did not write stay."""
+    old = folder / OLD_NAME
+    if not is_ours(old):
+        return
+    for source in SKILL.rglob("*.md"):
+        (old / source.relative_to(SKILL)).unlink(missing_ok=True)
+    for empty in (old / "references", old):
+        if empty.is_dir() and not any(empty.iterdir()):
+            empty.rmdir()
+
+
+def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md: bool, say=lambda text: None) -> list[str]:
     """Copies the skill. Run it again after an update: it replaces the files it wrote."""
-    targets = dict.fromkeys([*(root / AGENTS[a] for a in agents), *(root / f for f in folders)] or [root / AGENTS["agents"]])
+    targets = dict.fromkeys([*(root / AGENTS[a] for a in agents), *(root / f for f in folders)] or [root / AGENTS["copilot"]])
     written = []
-    for folder in targets:
+    for folder in list(targets):
+        if (folder / NAME / "SKILL.md").exists() and not is_ours(folder / NAME):
+            say(f"Giữ nguyên skill {NAME} có sẵn trong {folder}, vì UI Match không tạo ra nó.")
+            del targets[folder]
+            continue
+        remove_old(folder)
         for source in sorted(p for p in SKILL.rglob("*") if p.is_file()):
             path = folder / NAME / source.relative_to(SKILL)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
             written.append(str(path))
-    if agents_md:
+    if agents_md and targets:
         # For an agent that has no skills, but reads the instructions file of the repository.
         path = root / "AGENTS.md"
         old = path.read_text(encoding="utf-8") if path.is_file() else ""
-        if MARK not in old:
-            skill = Path(os.path.relpath(next(iter(targets)) / NAME / "SKILL.md", root)).as_posix()
+        skill = Path(os.path.relpath(next(iter(targets)) / NAME / "SKILL.md", root)).as_posix()
+        if MARK in old:
+            path.write_text(old.replace(skill.replace(f"/{NAME}/", f"/{OLD_NAME}/"), skill), encoding="utf-8", newline="\n")
+        else:
             text = (f"{MARK}\n## Figma screens\n\nWhen the user gives a Figma link, or wants a screen built, tested or checked "
                     f"against Figma, read `{skill}` first and follow it.\n")
             path.write_text(f"{old.rstrip()}\n\n{text}" if old.strip() else text, encoding="utf-8", newline="\n")

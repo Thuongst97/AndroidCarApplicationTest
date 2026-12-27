@@ -65,7 +65,7 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
     c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
-    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là agents (.agents/skills)"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là copilot (.github/skills)"))
     c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
     c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill"))
 
@@ -259,7 +259,7 @@ def do_setup(a, tools) -> str:
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
         if value:
             token.save(store, value)
-    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False) if f.endswith("SKILL.md"))
+    folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False, note) if f.endswith("SKILL.md"))
     note(f"Skill cho agent: {', '.join(folders)}")
     for r in setup.doctor(root, tools["serials"], store):
         if r["check"] != "repo" or find_repo(root):
@@ -335,7 +335,7 @@ def do_cases(a, tools):
 
 
 def do_install_skill(a, tools):
-    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md), 0
+    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md, note), 0
 
 
 # These work without a project.

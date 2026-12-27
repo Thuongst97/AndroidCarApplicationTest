@@ -5,7 +5,7 @@ Có hai cách dùng, tùy việc ai viết code UI.
 | Bạn muốn | Dùng | Ai sửa code |
 |---|---|---|
 | Kiểm tra màn hình đã có, rồi Verify | [Web app](#1-kiểm-tra-và-verify-bằng-web-app) | Không ai |
-| Làm màn hình mới từ Figma | [Agent với skill `ui-match`](#2-dùng-agent-để-implement-full-workflow) | Agent |
+| Làm màn hình mới từ Figma | [Agent với skill `figma-to-compose`](#2-dùng-agent-để-implement-full-workflow) | Agent |
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
@@ -32,7 +32,7 @@ Mỗi màn hình có hai loại case:
 Case nào agent tự đoán thì có nhãn **Agent tự đoán** và nằm trên cùng. Sai thì ghi góp ý, đúng thì để trống, rồi bấm nút
 **Duyệt màn hình này** ở cuối. Trang tự chuyển sang màn hình tiếp theo.
 
-Không có repo thì tạo project ở mục **Không có repo**, rồi sync frame ở trang **Thiết kế**. Bạn xem được ảnh mẫu và case giao diện.
+Không có repo thì chọn **Chỉ xem thiết kế, so ảnh** khi tạo project, rồi điền tên và link Figma. Bạn xem được ảnh mẫu và case giao diện.
 
 Làm bằng terminal thì đứng trong repo và chạy:
 
@@ -80,7 +80,9 @@ Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạ
 
 ![Trang Device](images/device.vi.png)
 
-- **Chọn device** ở phía trên khi có nhiều device. Coding agent cũng chạy test trên device đó.
+- **Chọn device** trong ô chọn ở phía trên để hiện màn hình của nó. Coding agent cũng chạy test trên device đó.
+- **Quản lý device** cho xem thông tin từng device và xóa device khỏi danh sách. Device đã xóa không tự hiện lại, bấm **Thêm lại** khi cần.
+- **Mượt / Nét**: Mượt cho video nhỏ và nhanh, hợp với device yếu. Nét cho hình rõ hơn.
 - **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
 - **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
 - **Device reboot xong** thì trang tự nối lại.
@@ -96,7 +98,7 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
    ![Ghép thành phần](images/mapping.vi.png)
 
-4. **Chạy so sánh**: chọn *Compose test trong repo*, đánh dấu *Build lại APK trước khi chạy*, chọn device và screen, rồi chạy.
+4. **Chạy so sánh**: chọn *Compose test trong repo*, chọn device và screen, rồi chạy. UI Match tự build lại APK khi code đã đổi.
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
    ![Report đang mở chi tiết một lỗi](images/report.vi.png)
@@ -166,14 +168,14 @@ Web app không có mật khẩu. Ai trong mạng cũng điều khiển được 
 
 ## 2. Dùng agent để implement (full workflow)
 
-Skill `ui-match` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
+Skill `figma-to-compose` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
 rồi sửa chỗ lệch, tối đa 3 vòng.
 
 ![Workflow](images/workflow.vi.svg)
 
 Cài một lần cho mỗi repo: `ui-match install-skill` ([lệnh cho từng agent](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)). Sau đó cắm device và nhắn agent:
 
-> Use the ui-match skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
+> Use the figma-to-compose skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
 Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều đó. Bạn có thể nhắn bằng tiếng Việt.
 
@@ -184,7 +186,7 @@ Bạn làm hai việc:
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
-> Use the ui-match skill to check the screen climate_default against Figma. Do not change code.
+> Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
 
 ## Khi gặp lỗi
 
@@ -193,7 +195,6 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 | Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
 | Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
-| ERROR APK cũ hơn code | Đánh dấu *Build lại APK trước khi chạy*, hoặc thêm `--build` |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |
 | Verify FAIL vì case chưa duyệt hoặc chưa có test | Duyệt ở trang **Test case**, hoặc nhắn agent viết test cho case đó |
 | Verify FAIL vì test có sẵn bị lỗi | Sửa app hoặc test, rồi chạy Verify lại |
