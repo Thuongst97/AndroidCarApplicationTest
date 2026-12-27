@@ -59,6 +59,8 @@ def displays(device: Device) -> list[dict]:
     """Displays as apps know them (0 is the main one), unlike the hardware ids that screencap needs."""
     found = {}
     for name, number in re.findall(r'mBaseDisplayInfo=DisplayInfo\{"([^"]*)"(?:, displayId (\d+))?', device.shell("dumpsys", "display", timeout=20)):
+        if name.startswith("scrcpy"):  # made by another open live screen
+            continue
         found.setdefault(number or "0", re.sub(r", displayId \d+$", "", name))
     return [{"id": int(k), "name": v} for k, v in sorted(found.items(), key=lambda x: int(x[0]))]
 

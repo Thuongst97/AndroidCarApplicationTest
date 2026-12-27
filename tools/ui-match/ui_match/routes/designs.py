@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
 from ..services import cases, pipeline, progress, start, token, workflow
+from ..services import devices as book
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
 from ..services.normalize import background_of, frame_dp, px_to_dp
@@ -216,14 +217,16 @@ def device_page(request: Request, project_id: int, s: S, store: St, screen: str 
     found, problem = devices(request)
     starting = [x for x in connected(request) if x not in {d["serial"] for d in found}]
     chosen = project.device or next(iter([*(d["serial"] for d in found), *starting]), None)
-    return page(request, "device.html", project=project, page="device", screens=names, current=current, devices=found, device_error=problem,
-                chosen=chosen, starting=starting, info=next((d for d in found if d["serial"] == chosen), None),
+    return page(request, "device.html", project=project, page="device", screens=names, current=current, device_error=problem,
+                devices=book.listed(store, found, starting, chosen), removed=book.removed(store), chosen=chosen,
+                connected=sorted([*(d["serial"] for d in found), *starting]), info=next((d for d in found if d["serial"] == chosen), None),
                 shot=shot(store, s, project, current))
 
 
 def connected(request: Request) -> list[str]:
     try:
-        return request.app.state.list_serials()
+        away = book.removed(request.app.state.store)
+        return [x for x in request.app.state.list_serials() if x not in away]
     except DeviceError:
         return []
 

@@ -83,7 +83,9 @@ Home and Recent apps.
 
 ![The page Device](images/device.png)
 
-- **Choose the device** at the top when several are connected. The coding agent uses the same one for its tests.
+- **Choose the device** in the list at the top to see its screen. The coding agent uses the same one for its tests.
+- **Device management** shows the details of every device and deletes one from the list. A deleted device stays away until you press **Add again**.
+- **Smooth / Sharp**: Smooth sends a smaller and faster video, for slow devices. Sharp shows more detail.
 - **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
 - **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
 - **After a restart of the device**, the page connects again by itself.

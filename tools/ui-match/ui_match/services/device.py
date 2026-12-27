@@ -44,6 +44,7 @@ class DeviceInfo:
     density_dpi: int
     build: str
     displays: list[dict]
+    android: str = ""
 
     def as_dict(self) -> dict:
         return {**asdict(self), "width_dp": round(px_to_dp(self.width_px, self.density_dpi)),
@@ -79,6 +80,10 @@ class Device:
     def argv(self, *args: str) -> list[str]:
         return [self._adb, "-s", self.serial, *args]
 
+    def disconnect(self) -> None:
+        """For a device on the network. One on USB has no connection that adb could end."""
+        self._run([self._adb, "disconnect", self.serial], timeout=10)
+
     def connect(self) -> str:
         """For a device on the network, whose serial is its address. Returns what adb said."""
         # After a restart adb still holds the dead connection and would answer "already connected".
@@ -105,7 +110,8 @@ class Device:
         ids = re.findall(r"^Display (\d+) .*?(?:displayName=\"([^\"]*)\")?\s*$", self.shell("dumpsys", "SurfaceFlinger", "--display-id"), re.M)
         return DeviceInfo(self.serial, self.shell("getprop", "ro.product.model") or self.serial, width, height, int(densities[-1]),
                           self.shell("getprop", "ro.build.display.id"),
-                          [{"id": i, "name": n or f"Màn hình {k + 1}"} for k, (i, n) in enumerate(ids)])
+                          [{"id": i, "name": n or f"Màn hình {k + 1}"} for k, (i, n) in enumerate(ids)],
+                          self.shell("getprop", "ro.build.version.release"))
 
     # Quick capture ------------------------------------------------------------------------------------
 

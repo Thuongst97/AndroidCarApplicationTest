@@ -289,7 +289,7 @@
     if (now) names.scrollTop = now.offsetTop - names.clientHeight / 2;
   }
 
-  for (const el of $$("[data-autosubmit]")) el.addEventListener("change", () => el.form.submit());
+  document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
 
   // ---- Report: groups that open and close ------------------------------------------------------
   const folds = $$("details[data-fold]");
@@ -509,14 +509,15 @@
   });
 
   // ---- Device page: a device that was just connected appears by itself ------------------------------
-  for (const form of $$("[data-autosubmit]")) document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
   if ($("#picker")) {
     repeat(4000, async () => {
       const { serials } = await (await fetch("/devices")).json();
       const picker = $("#picker");
       if (serials.sort().join(" ") === picker.dataset.serials) return;
       if (!$("[data-live]")) return location.reload();
-      await htmx.ajax("GET", location.pathname, { target: "#picker", select: "#picker", swap: "outerHTML" });
+      if ($("#manage").open) return; // someone reads it
+      const fresh = new DOMParser().parseFromString(await (await fetch(location.pathname)).text(), "text/html");
+      for (const id of ["#picker", "#manage-list"]) $(id).replaceWith($(id, fresh));
     });
   }
 

@@ -383,7 +383,23 @@
   "Mượt": "Smooth",
   "Nét": "Sharp",
   "Hình nhỏ hơn, nhiều hình mỗi giây hơn": "A smaller picture, more of them per second",
-  "Hình đủ nét, chậm hơn nếu device yếu": "The full picture, slower on a weak device"
+  "Hình đủ nét, chậm hơn nếu device yếu": "The full picture, slower on a weak device",
+  "Quản lý device": "Device management",
+  "Chưa có device nào. Cắm cáp USB hoặc nối qua mạng.": "No device yet. Plug in a USB cable or connect over the network.",
+  "Xóa device": "Delete device",
+  "Device biến khỏi danh sách": "The device leaves the list",
+  "và bị ngắt kết nối": "and is disconnected",
+  "Report và ảnh đã chụp vẫn còn.": "Reports and captures stay.",
+  "Xóa khỏi danh sách": "Delete from the list",
+  "Chưa có device nào.": "No device yet.",
+  "Thêm lại": "Add again",
+  "Đã kết nối": "Connected",
+  "Mất kết nối": "Not connected",
+  "Địa chỉ": "Address",
+  "Số màn hình": "Number of displays",
+  "Mạng": "Network",
+  "Đã xóa": "Deleted",
+  "Kiểu nối": "Connection"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -742,6 +758,8 @@
   "Bước 1/2: đã so {}/{} screen": "Step 1 of 2: compared {} of {} screens",
   "Bước 2/2: đang chạy test có sẵn của app, xong {}/{}": "Step 2 of 2: running the app's existing tests, {} of {} done",
   "Bước 2/2: đang chạy test có sẵn của app": "Step 2 of 2: running the app's existing tests",
-  "Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.": "Skipped the existing tests, because a screen ended with an error. Fix it, then verify again."
+  "Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.": "Skipped the existing tests, because a screen ended with an error. Fix it, then verify again.",
+  "Device đang chạy run {}. Dừng run trước khi xóa device.": "The device is busy with run {}. Stop the run before you delete the device.",
+  "Mạng": "Network"
  }
 }

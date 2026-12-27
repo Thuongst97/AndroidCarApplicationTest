@@ -80,7 +80,9 @@ Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạ
 
 ![Trang Device](images/device.vi.png)
 
-- **Chọn device** ở phía trên khi có nhiều device. Coding agent cũng chạy test trên device đó.
+- **Chọn device** trong danh sách ở phía trên để hiện màn hình của nó. Coding agent cũng chạy test trên device đó.
+- **Quản lý device** cho xem thông tin từng device và xóa device khỏi danh sách. Device đã xóa không tự hiện lại, bấm **Thêm lại** khi cần.
+- **Mượt / Nét**: Mượt cho video nhỏ và nhanh, hợp với device yếu. Nét cho hình rõ hơn.
 - **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
 - **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
 - **Device reboot xong** thì trang tự nối lại.

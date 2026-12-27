@@ -15,6 +15,7 @@ from sqlmodel import select
 
 from ..i18n import LANGUAGES, current, environment, language, t
 from ..models import Project, Run, RunScreen, now
+from ..services import devices as book
 from ..services import live, rtc
 from ..services.device import DeviceError
 from ..services.runner import STALE_S
@@ -73,10 +74,41 @@ async def connect(request: Request, project_id: int, s: S):
     said = await asyncio.to_thread(lambda: request.app.state.device_factory(address).connect())
     if address not in await asyncio.to_thread(request.app.state.list_serials):
         raise UserError(f"Không nối được {address}: {said or 'device không trả lời'}")
+    book.restore(request.app.state.store, address)
     project.device = address
     s.add(project)
     s.commit()
     return {"device": address} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
+@router.post("/projects/{project_id}/device/remove")
+async def remove(request: Request, project_id: int, s: S):
+    """Takes a device out of the list. Runs, captures and reports made with it stay."""
+    find(s, Project, project_id)
+    serial = str((await request.form()).get("serial") or "")
+    if not re.fullmatch(r"[\w.\-:]{1,100}", serial) or serial.startswith("-"):
+        raise UserError("Chưa chọn device.")
+    if busy := next(iter(running(s, serial)), None):
+        raise UserError(f"Device đang chạy run {busy.id}. Dừng run trước khi xóa device.")
+    if book.link(serial) == "Mạng":
+        try:
+            await asyncio.to_thread(lambda: request.app.state.device_factory(serial).disconnect())
+        except DeviceError as e:  # it may be gone already
+            log.warning("%s: %s", serial, e)
+    for project in s.exec(select(Project).where(Project.device == serial)):
+        project.device = None
+        s.add(project)
+    s.commit()
+    book.remove(request.app.state.store, serial)
+    return {"removed": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
+
+
+@router.post("/projects/{project_id}/device/restore")
+async def restore(request: Request, project_id: int, s: S):
+    find(s, Project, project_id)
+    serial = str((await request.form()).get("serial") or "")
+    book.restore(request.app.state.store, serial)
+    return {"restored": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
 
 
 @router.websocket("/live")

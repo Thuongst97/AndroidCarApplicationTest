@@ -37,6 +37,9 @@ class Phone(FakeDevice):
         self.connected += 1
         return "connected"
 
+    def disconnect(self):
+        self.connected -= 1
+
 
 class FakeScreen:
     """Plays one connection per entry of `script`: packets, then the way it ends."""
@@ -226,3 +229,27 @@ def test_the_chosen_device_is_used_when_several_are_connected(web, tmp_path):
     assert pick_devices(["a"], False, ["a", "fake"], "fake") == ["a"]
     assert pick_devices(None, True, ["a", "fake"], "fake") == ["a", "fake"]
     assert web.post(f"/projects/{p}/device/connect", data={"address": "-x"}).status_code == 400
+
+
+def test_a_removed_device_stays_away_until_it_is_added_again(web):
+    p = web.post("/projects", data={"name": "avn"}).json()["id"]
+    at = f"/projects/{p}/device"
+    web.post(at, data={"serial": "fake"})
+    assert 'value="fake" checked' in web.get(at).text and "Fake head unit" in web.get(at).text
+    web.app.state.list_devices, web.app.state.list_serials, back = lambda: [], lambda: [], (web.app.state.list_devices, web.app.state.list_serials)
+    assert "Fake head unit" in web.get(at).text and "Mất kết nối" in web.get(at).text, "a device that is off is still listed"
+    web.app.state.list_devices, web.app.state.list_serials = back
+    with web.store.session() as s:
+        run = Run(project_id=p, serial="fake", source="compose", status="RUNNING", heartbeat=time.time())
+        s.add(run)
+        s.commit()
+        assert web.post(f"{at}/remove", data={"serial": "fake"}).status_code == 400
+        run.status = "PASS"
+        s.add(run)
+        s.commit()
+    assert web.post(f"{at}/remove", data={"serial": "fake"}).json() == {"removed": "fake"}
+    assert web.get("/devices").json() == {"serials": []} and "Fake head unit" not in web.get(at).text
+    assert "Fake head unit" not in web.get(f"/projects/{p}/run").text
+    web.post(f"{at}/restore", data={"serial": "fake"})
+    assert "Fake head unit" in web.get(at).text
+    assert web.phone.connected == 0, "nothing to disconnect on USB"

@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 
 from ..i18n import environment, language, t
 from ..models import Project
+from ..services import devices as book
 from ..services import pipeline
 from ..services.workflow import config_of
 from ..store import Store, UserError
@@ -71,7 +72,11 @@ def wants_json(request: Request) -> bool:
 
 
 def devices(request: Request) -> tuple[list[dict], str | None]:
+    store = request.app.state.store
     try:
-        return [d.as_dict() for d in request.app.state.list_devices()], None
+        away = book.removed(store)
+        found = [d.as_dict() for d in request.app.state.list_devices() if d.serial not in away]
+        book.remember(store, found)
+        return found, None
     except Exception as e:  # a missing adb must not break the page
         return [], str(e)
