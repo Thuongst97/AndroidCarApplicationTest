@@ -52,7 +52,7 @@ Run it in the root of the app's repository:
 |---|---|
 | `setup` | Prepares a repository: token, checks, skill, web app |
 | `serve` | Opens the web app, also for other computers on the network. `--local` keeps it to this computer |
-| `cases <link>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
+| `cases <link>...` or `cases <file>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
 | `sync` | Downloads the designs and writes the specs to the repository |
 | `gen` | Generates the tag files and the capture tests |
 | `status` | State and next step of each screen |

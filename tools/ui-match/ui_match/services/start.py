@@ -62,6 +62,11 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
     return frame["w"] <= w and frame["h"] <= h and frame["w"] * frame["h"] < 0.6 * w * h
 
 
+def exact(frames: list[dict]) -> list[dict]:
+    """A person named each of these: all of them are taken, nothing is guessed but which ones are small parts."""
+    return [{**f, "component": (f["w"], f["h"]) not in DISPLAYS and is_component(f, frames)} for f in frames]
+
+
 # ---- Which frames ----------------------------------------------------------------------------------------
 
 DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440),

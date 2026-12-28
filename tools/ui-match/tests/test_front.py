@@ -1003,3 +1003,83 @@ def test_a_box_is_drawn_around_a_screen(site, tab):
         expect(tab.locator(".mark.drawn.on")).to_have_count(1)  # it is still there the next time
     finally:
         site.figma.frames, site.figma.images = before, images
+
+
+# ---- The Figma plugin -------------------------------------------------------------------------------------
+
+FIGMA = """
+const layers = LAYERS, all = {}, stored = {};
+for (const x of layers) {
+  const box = x.absoluteBoundingBox;
+  all[x.id] = { id: x.id, name: x.name, type: x.type, width: box.width, height: box.height, absoluteBoundingBox: box, children: [],
+    exportAsync: async (o) => o.format === "JSON_REST_V1" ? { document: x } : (window.scales = [...(window.scales || []), o.constraint.value], Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))) };
+}
+const heard = {};
+const figma = window.figma = {
+  fileKey: KEY, root: { name: "AVN / R2.4" }, currentPage: { selection: [] }, viewport: { scrollAndZoomIntoView: (n) => { window.seen = n[0].id; } },
+  clientStorage: { getAsync: async (k) => stored[k], setAsync: async (k, v) => { stored[k] = v; } },
+  getNodeByIdAsync: async (id) => all[id] || null, on: (what, f) => { heard[what] = f; }, showUI() {},
+  ui: { postMessage: (m) => document.querySelector("iframe").contentWindow.postMessage({ pluginMessage: m }, "*") },
+};
+window.select = (...ids) => { figma.currentPage.selection = ids.map((i) => all[i]); heard.selectionchange(); };
+window.addEventListener("message", (e) => figma.ui.onmessage(e.data.pluginMessage));
+"""
+
+
+@pytest.mark.parametrize("key", ["FILE", None])
+def test_the_plugin_makes_a_file_that_the_app_takes(site, chromium, tmp_path, key):
+    from ui_match.services import exported
+    second = {**figma_frame(node_id="7:2"), "name": "Seats"}
+    for x in [second, *second["children"]]:
+        x["absoluteBoundingBox"] = {**x["absoluteBoundingBox"], "y": x["absoluteBoundingBox"]["y"] + 900}
+    fake = FIGMA.replace("LAYERS", json.dumps([figma_frame(node_id="7:1"), second, words("7:3", "Title", 0, 0)])).replace("PNG", json.dumps(base64.b64encode(png(scale=2)).decode()))
+    page = chromium.new_page(accept_downloads=True, locale="en-US")
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.goto("about:blank")
+    page.evaluate("(html) => { const f = document.createElement('iframe'); f.style = 'width:380px;height:560px'; f.srcdoc = html; document.body.append(f); return new Promise((r) => { f.onload = r; }); }",
+                  "<p>")
+    page.add_script_tag(content=fake.replace("KEY", json.dumps(key) if key else "undefined") + "\nconst __html__ = '';\n" + (exported.PLUGIN / "code.js").read_text(encoding="utf-8"))
+    page.evaluate("(html) => { document.querySelector('iframe').srcdoc = html; }", (exported.PLUGIN / "ui.html").read_text(encoding="utf-8"))
+    ui = page.frame_locator("iframe")
+    expect(ui.locator("#add")).to_be_disabled()
+    expect(ui.locator("#save")).to_be_disabled()
+    page.evaluate("select('7:3')")
+    expect(ui.locator("#add")).to_be_disabled()  # a text is no screen
+    page.evaluate("select('7:2', '7:1')")
+    ui.locator("#add").click()
+    names = ui.locator("li input")
+    expect(names).to_have_count(2)
+    expect(names.first).to_have_value("Climate")  # from the top of the design, not in the order of the clicks
+    ui.locator("#add").click()
+    expect(names).to_have_count(2)
+    names.nth(1).fill("Seats / Heating")
+    names.nth(1).blur()
+    ui.locator("li button").nth(2).click()
+    page.wait_for_function("window.seen === '7:2'")
+    ui.locator("#size").select_option("1280x720")
+    if not key:  # Figma gives the key only to a private plugin
+        ui.locator("#save").click()
+        expect(ui.locator("#note")).to_have_class("bad")
+        ui.locator("#link").fill("https://www.figma.com/design/FILE/avn?node-id=1-2")
+    else:
+        expect(ui.locator("#link-row")).to_be_hidden()
+    with page.expect_download() as got:
+        ui.locator("#save").click()
+    assert got.value.suggested_filename == "AVN_R2_4.uimatch.json"
+    file = tmp_path / "avn.uimatch.json"
+    got.value.save_as(file)
+    made = exported.Exported(file.read_bytes())
+    assert made.key == "FILE" and [(f["node_id"], f["name"]) for f in made.frames] == [("7:1", "Climate"), ("7:2", "Seats / Heating")]
+    assert page.evaluate("scales") == [2, 2] and not problems
+    page.screenshot(path=str(tmp_path / "plugin.png"))
+    # And into the app.
+    page.goto(f"{site.url}/projects/new")
+    page.locator("input[value=figma]").check()
+    form = page.locator("form.for-figma")
+    form.locator("[name=title]").fill(f"From the plugin {key}")
+    form.locator("[name=design]").set_input_files(file)
+    form.locator("button").click()
+    page.wait_for_url("**/cases")
+    expect(page.locator("main")).to_contain_text("seats_heating")
+    page.close()

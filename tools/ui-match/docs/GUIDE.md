@@ -18,7 +18,7 @@ There is no need for a UI yet. Each screen in Figma becomes a test case with its
 every element.
 
 1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
-2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
+2. Enter the folder of the repository and add the design with [the file of the plugin or links](#pick-the-screens-in-figma).
 3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
 ![Test case page](images/cases.png)
@@ -41,6 +41,25 @@ In a terminal, run this inside the repository:
 ```
 ui-match cases "https://www.figma.com/design/..." --all
 ```
+
+### Pick the screens in Figma
+
+Car makers often put a title, a version table and many screens in one place. Pick the screens in Figma yourself: UI Match takes exactly those.
+
+**The plugin UI Match Export**, when you have a Full or Dev seat and may edit the file. It needs no token.
+
+1. Install it once: open **Plugin not installed yet?** on the page **Create project**, download it and unzip it. In the Figma desktop app, choose Plugins, Development, Import plugin from manifest, and pick `manifest.json`.
+2. Open the design and run **UI Match Export**. Select the screens (Ctrl or Cmd + click selects a frame deep inside, Shift selects more) and press **Add**. Change names if you like. The list is still there the next time.
+3. If the design is smaller than the display of the car, choose the size at **Real display of the car**. Screens of the same shape are brought to that size, popups and buttons stay as they are.
+4. Press **Export** and drop the `.uimatch.json` file on **Create project**, or on **Designs**, tab **Figma plugin**. When the design changes, export again and drop the file on **Designs**.
+
+**A link for each screen**, when you can only view the file. Right-click the frame, choose Copy link to selection, and paste one link per line. Each link is exactly one screen.
+
+A terminal takes both: `ui-match cases avn.uimatch.json` or `ui-match cases "<link 1>" "<link 2>"`.
+
+### Let UI Match find the screens
+
+Paste one link, of the whole file or of a large frame.
 
 **Many screens on one large frame.** A frame such as `2.1` often holds ten screens with notes and arrows around them. Each screen inside becomes
 its own test case, and what is outside the screens is left out. The link of `2.1` takes only its screens. When you create a project, or on the page **Designs**, you see the picture

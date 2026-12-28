@@ -165,10 +165,10 @@
   });
 
   // ---- Forms that wait for Figma: a window shows each step -------------------------------------------
-  // data-progress="link": only when the field `link` is filled in, because without it nothing is slow.
+  // data-progress="link design": only when one of these fields is filled in, because without it nothing is slow.
   document.addEventListener("submit", async (e) => {
     const form = e.target, box = $("[data-working]");
-    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.elements[form.dataset.progress].value.trim())) return;
+    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.dataset.progress.split(" ").some((n) => form.elements[n].value.trim()))) return;
     e.preventDefault();
     const data = new FormData(form), begun = Date.now(), steps = $$("[data-step]", box);
     const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");

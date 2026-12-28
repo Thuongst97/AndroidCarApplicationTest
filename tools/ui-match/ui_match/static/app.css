@@ -211,6 +211,9 @@ table.links a:not(.cover) { position: relative; z-index: 1; }
 .card .body { padding: 14px 16px 16px; display: grid; gap: 8px; }
 .drop { border: 2px dashed var(--line-strong); border-radius: var(--radius); padding: 28px; text-align: center; background: var(--sunken); display: grid; gap: 6px; justify-items: center; cursor: pointer; }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.sources { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; } .sources legend { font-weight: 600; padding: 0 0 8px; } .sources textarea, #figma textarea { width: 100%; resize: vertical; }
+.or { display: flex; align-items: center; gap: 12px; } .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.how { margin: 8px 0; padding-left: 20px; list-style: decimal; display: grid; gap: 4px; }
 
 /* Viewer: two images with synchronised zoom */
 .viewer { background: var(--mat); border-radius: var(--radius); padding: 14px; color: #e6e8ec; }

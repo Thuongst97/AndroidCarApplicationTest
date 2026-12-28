@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .i18n import t
-from .services import codegen, device, figma, pipeline, report, robolectric, runner, setup, start, token, workflow
+from .services import codegen, device, exported, figma, pipeline, report, robolectric, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
@@ -62,7 +62,7 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
     c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
-    c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó"))
+    c.add_argument("link", nargs="+", help=t("link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó. Nhiều link: mỗi link là một màn hình. Hoặc file từ plugin UI Match trong Figma"))
     c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
     c.add_argument("--frame", action="append", default=[], help=t("node id của frame cần lấy, dùng được nhiều lần"))
     c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn"))
@@ -334,11 +334,20 @@ def do_frames(a, tools):
 
 
 def do_cases(a, tools):
-    client = figma_of(kept(a), tools)
-    key, node = figma.parse_link(a.link)
-    listed = client.frames(key, node)
-    frames, skipped = start.choose(listed, node, a.frame, a.all, sizes_of(a))
-    frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
+    if len(a.link) == 1 and Path(a.link[0]).is_file():
+        with open(a.link[0], "rb") as file:
+            client = exported.read(file)
+        key, listed, frames, skipped = client.key, [], start.exact(client.frames), []
+    else:
+        client = figma_of(kept(a), tools)
+        key, nodes, several = figma.parse_links(" ".join(a.link))
+        if several:
+            listed, frames, skipped = [], start.exact(client.exactly(key, nodes)), []
+        else:
+            node = nodes[0] if nodes else None
+            listed = client.frames(key, node)
+            frames, skipped = start.choose(listed, node, a.frame, a.all, sizes_of(a))
+            frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
     store = Store(a.data)
     with store.session() as s:
         made = start.from_frames(store, s, Path.cwd(), client, key, frames, a.module)

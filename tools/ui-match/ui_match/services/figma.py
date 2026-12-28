@@ -44,12 +44,27 @@ def parse_link(link: str) -> tuple[str, str | None]:
     return key, node.replace("-", ":") if node else None
 
 
+def parse_links(text: str) -> tuple[str, list[str], bool]:
+    """One link or several of one file. Several name one screen each: then the last value is True."""
+    links = list(dict.fromkeys(text.split())) or [""]
+    if len(links) == 1:
+        key, node = parse_link(links[0])
+        return key, [node] if node else [], False
+    found = [parse_link(x) for x in links]
+    if len({key for key, _ in found}) > 1:
+        raise FigmaError("Các link này thuộc nhiều file Figma khác nhau.", "Mỗi lần chỉ dán link của một file.")
+    if at := next((n for n, (_, node) in enumerate(found, 1) if not node), None):
+        raise FigmaError(f"Link thứ {at} không trỏ tới màn hình nào.", "Trong Figma, bấm chuột phải vào frame của màn hình, chọn Copy link to selection.")
+    return found[0][0], list(dict.fromkeys(node for _, node in found)), True
+
+
 class FigmaClient:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
         self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=180, transport=transport)  # many large frames take Figma a while
         # Image links point to another host, which must not receive the token.
         self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
         self._sleep = sleep
+        self._read: dict[tuple[str, str], dict] = {}  # large designs are slow: read each only once
 
     def _get(self, path: str, **params) -> dict:
         for attempt in range(3):
@@ -140,11 +155,31 @@ class FigmaClient:
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
         progress.report("read")
-        data = self._get(f"/files/{file_key}/nodes", ids=",".join(dict.fromkeys(node_ids)))["nodes"]
-        missing = [n for n in node_ids if not data.get(n)]
-        if missing:
-            raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
-        return {n: data[n]["document"] for n in node_ids}
+        wanted = [n for n in dict.fromkeys(node_ids) if (file_key, n) not in self._read]
+        if wanted:
+            path = f"/files/{file_key}/nodes"
+            try:
+                data = self._get(path, ids=",".join(wanted))["nodes"]
+            except FigmaError as e:
+                if not e.heavy or len(wanted) == 1:
+                    raise
+                data = {}
+                for i, n in enumerate(wanted):  # too much for Figma at once
+                    progress.report("read", i, len(wanted))
+                    data |= self._get(path, ids=n)["nodes"]
+            if missing := [n for n in wanted if not data.get(n)]:
+                raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
+            self._read |= {(file_key, n): data[n]["document"] for n in wanted}
+        return {n: self._read[file_key, n] for n in node_ids}
+
+    def exactly(self, file_key: str, node_ids: list[str]) -> list[dict]:
+        """Like `frames`, but only these, because a person said that each is one screen."""
+        found = []
+        for node, layer in self.nodes(file_key, node_ids).items():
+            if layer["type"] in ("SECTION", "CANVAS") or not layer.get("absoluteBoundingBox"):
+                raise FigmaError(f"“{layer['name']}” không phải một màn hình.", "Đây là section hoặc cả trang. Chọn frame của màn hình bên trong nó rồi copy link lại.")
+            found.append({"node_id": node, "name": layer["name"], "type": layer["type"], "page": "", **_place(layer["absoluteBoundingBox"])})
+        return found
 
     def screens(self, file_key: str, node_ids: list[str], scale: float) -> tuple[dict[str, dict], dict[str, bytes]]:
         """The layers and the picture of each. A node id can be a region that a person drew, see region.py."""

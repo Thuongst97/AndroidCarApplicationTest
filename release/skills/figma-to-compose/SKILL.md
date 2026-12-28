@@ -26,6 +26,10 @@ write it to a file. `repo: false` is normal before step 2.
 
 ## 2. Test cases from Figma
 
+Best is when the person names the screens. Several links (`ui-match cases "<link 1>" "<link 2>" --json`) take exactly one screen
+each, and `ui-match cases <file>.uimatch.json --json` takes the screens that the person exported with the UI Match plugin in Figma,
+without a token. For a design with many screens, titles and tables, ask for one of these.
+
 `ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
 without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. Designers often
 draw many screens with notes on one large frame (`2.1`, `2.2`): then each screen inside becomes its own test case and the notes

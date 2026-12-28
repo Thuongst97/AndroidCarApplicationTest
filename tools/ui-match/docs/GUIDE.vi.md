@@ -17,7 +17,7 @@ Nếu cài bằng setup trong repo của app, đứng ở gốc repo và gõ `ui
 Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
 
 1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
-2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
+2. Nhập thư mục repo, rồi đưa thiết kế vào bằng [file từ plugin hoặc link](#chọn-màn-hình-trong-figma).
 3. Trang **Test case** mở ra: danh sách test case bên trái, ảnh mẫu của test case đang chọn bên phải, chi tiết trong bảng bên dưới. Số trên ảnh trùng với số trong bảng.
 
 ![Trang Test case](images/cases.vi.png)
@@ -39,6 +39,25 @@ Làm bằng terminal thì đứng trong repo và chạy:
 ```
 ui-match cases "https://www.figma.com/design/..." --all
 ```
+
+### Chọn màn hình trong Figma
+
+Design của các hãng xe thường để title, bảng version và nhiều màn hình chung một chỗ. Hãy tự chọn màn hình ngay trong Figma, UI Match lấy đúng những gì bạn chọn.
+
+**Plugin UI Match Export**, khi bạn có seat Full hoặc Dev và quyền sửa file. Không cần token.
+
+1. Cài một lần: bấm **Chưa cài plugin?** ở trang **Tạo project** để tải và giải nén. Trong app Figma trên máy tính, vào Plugins, Development, Import plugin from manifest, rồi chọn `manifest.json`.
+2. Mở file thiết kế, chạy **UI Match Export**. Chọn các màn hình (Ctrl+bấm để chọn frame nằm sâu bên trong, giữ Shift để chọn nhiều), bấm **Thêm**. Đổi tên nếu cần. Lần sau mở lại, danh sách vẫn còn.
+3. Design vẽ nhỏ hơn màn hình xe thì chọn cỡ ở **Màn hình thật của xe**. Màn hình cùng tỷ lệ được đổi về cỡ đó, popup và button giữ nguyên.
+4. Bấm **Export**, rồi kéo file `.uimatch.json` vào trang **Tạo project**, hoặc trang **Thiết kế**, tab **Plugin Figma**. Khi design đổi thì export lại và kéo vào trang **Thiết kế**.
+
+**Link từng màn hình**, khi bạn chỉ có quyền xem. Chuột phải vào frame, chọn Copy link to selection, rồi dán mỗi dòng một link. Mỗi link là đúng một màn hình.
+
+Terminal nhận cả hai: `ui-match cases avn.uimatch.json` hoặc `ui-match cases "<link 1>" "<link 2>"`.
+
+### Để UI Match tự tìm màn hình
+
+Dán một link của cả file hoặc của một frame lớn.
 
 **Nhiều màn hình nằm trong một frame lớn.** Một frame như `2.1` thường chứa cả chục màn hình, xung quanh có chú thích và mũi tên. Mỗi màn hình bên trong
 thành một test case riêng, phần nằm ngoài màn hình được bỏ qua. Dán link của `2.1` thì chỉ lấy các màn hình trong đó. Khi tạo project, hoặc ở trang **Thiết kế**, bạn thấy ảnh
