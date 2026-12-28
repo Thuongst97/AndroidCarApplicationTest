@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Chọn màn hình{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Chọn màn hình</h1><p>Design này chứa nhiều item. Xem ảnh rồi chọn những item cần tạo test case.</p></div></div>
+<section id="figma" class="panel" hx-post="/projects/new/frames" hx-trigger="load" hx-vals='{{ {"link": link, "repo_dir": repo_dir, "title": title}|tojson }}'><p class="muted" role="status">Đang đọc Figma…</p></section>
+{% include "_progress.html" %}
+{% endblock %}

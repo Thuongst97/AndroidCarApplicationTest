@@ -51,6 +51,25 @@ def figma_frame(layers=LAYERS, node_id="1:1", scale=1) -> dict:
     return {"id": node_id, "name": "Climate", "type": "FRAME", "absoluteBoundingBox": box(0, 0, W, H), "children": children}
 
 
+def layer(node, name, x, y, w, h, *children, kind="FRAME", **more):
+    return {"id": node, "name": name, "type": kind, "absoluteBoundingBox": {"x": x, "y": y, "width": w, "height": h}, "children": list(children), **more}
+
+
+def words(node, text, x, y, w=300, h=30):
+    return layer(node, text, x, y, w, h, kind="TEXT", characters=text)
+
+
+def group(node, name, title, n, x=0):
+    """What the owner has: `2.1` holds the screens of one feature, each with a title above and a note beside it."""
+    children = []
+    for i in range(n):
+        y = 100 + i * 900
+        children += [words(f"{node}{i}1", f"{title} {i}", x + 100, y - 50), words(f"{node}{i}2", "Tap here to open", x + 2100, y),
+                     layer(f"{node}{i}3", "Note", x + 2100, y + 100, 400, 300),
+                     layer(f"{node}{i}0", f"Frame {i}", x + 100, y, 1920, 720, layer(f"{node}{i}4", "Panel", x + 200, y + 100, 600, 500))]
+    return layer(node, name, x, 0, 2700, 100 + n * 900, *children)
+
+
 class FakeFigma:
     """Answers like api.figma.com. Change `frames` or `images` to play the designer."""
 
@@ -60,15 +79,19 @@ class FakeFigma:
         self.requests: list[httpx.Request] = []
         self.failure: httpx.Response | None = None
 
+    def find(self, node: str, layers) -> dict | None:
+        return next((x for y in layers if (x := y if y["id"] == node else self.find(node, y.get("children", [])))), None)
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         path, ids = request.url.path, request.url.params.get("ids", "").split(",")
         if request.url.host != "api.figma.com":
-            return httpx.Response(200, content=self.images[path[1:]])
+            return httpx.Response(200, content=self.images.get(path[1:]) or png(size=(1920, 720)))
         if self.failure:
             return self.failure
         if path.endswith("/nodes"):
-            return httpx.Response(200, json={"nodes": {i: {"document": self.frames[i]} if i in self.frames else None for i in ids}})
+            found = {i: self.find(i, self.frames.values()) for i in ids}
+            return httpx.Response(200, json={"nodes": {i: {"document": x} if x else None for i, x in found.items()}})
         if "/images/" in path:
             return httpx.Response(200, json={"images": {i: f"https://files.example/{i}" for i in ids}})
         return httpx.Response(200, json={"document": {"children": [{"id": "0:1", "type": "CANVAS", "children": list(self.frames.values())}]}})

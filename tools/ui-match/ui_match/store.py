@@ -37,7 +37,7 @@ def default_data_dir() -> Path:
 class Store:
     def __init__(self, data_dir: Path | str | None = None):
         self.dir = Path(data_dir or default_data_dir()).resolve()
-        for sub in ("designs", "captures", "runs"):
+        for sub in ("designs", "captures", "runs", "overviews"):
             (self.dir / sub).mkdir(parents=True, exist_ok=True)
         self.engine = create_engine(f"sqlite:///{self.dir / 'ui-match.db'}", connect_args={"timeout": 30, "check_same_thread": False})
 
@@ -73,6 +73,12 @@ class Store:
 
     def design_file(self, design_id: int, ext: str = "png") -> Path:
         return self.dir / "designs" / f"{design_id}.{ext}"
+
+    def overview_file(self, file_key: str, node: str) -> Path:
+        return self.dir / "overviews" / f"{file_key}_{re.sub(r'[^A-Za-z0-9]', '-', node)}.png"
+
+    def overviews(self, file_key: str) -> list[Path]:
+        return list((self.dir / "overviews").glob(f"{file_key}_*.png"))
 
     def capture_file(self, capture_id: int, ext: str = "png") -> Path:
         return self.dir / "captures" / f"{capture_id}.{ext}"

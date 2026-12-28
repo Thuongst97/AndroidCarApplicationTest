@@ -27,7 +27,10 @@ write it to a file. `repo: false` is normal before step 2.
 ## 2. Test cases from Figma
 
 `ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
-without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. For each frame it
+without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. Designers often
+draw many screens with notes on one large frame (`2.1`, `2.2`): then each screen inside becomes its own test case and the notes
+are left out. The link of the large frame takes only its screens. Run `ui-match frames "<link>"` first and compare the list with
+the design. When it is wrong, add the size of a screen, for example `--size 1920x720`. For each frame it
 
 - declares the screen in `ui-match/screens.yaml`, which it creates when there is none;
 - saves the reference picture and the spec, and writes the test case `ui-match/cases/<id>.md`;
@@ -63,7 +66,7 @@ Skip this step for a screen the app already has, when the user only wants it che
 `ui-match status --json`. When a screen says `review_cases` (a new screen) or `confirm_mapping` (a screen the app
 already has), send one message with:
 
-- the request to run `ui-match serve`, open http://127.0.0.1:8000 and open the project (the language is
+- the request to run `ui-match serve`, open http://127.0.0.1:8000 (or the address it prints, from another computer) and open the project (the language is
   at the top right). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
   case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
 - how many behaviour cases there are and which ones you assumed, one line each.

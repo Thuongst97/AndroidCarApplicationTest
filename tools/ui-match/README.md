@@ -51,7 +51,7 @@ Run it in the root of the app's repository:
 | Command | Does |
 |---|---|
 | `setup` | Prepares a repository: token, checks, skill, web app |
-| `serve` | Opens the web app. `--share` lets other computers on the network open it |
+| `serve` | Opens the web app, also for other computers on the network. `--local` keeps it to this computer |
 | `cases <link>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
 | `sync` | Downloads the designs and writes the specs to the repository |
 | `gen` | Generates the tag files and the capture tests |
@@ -91,8 +91,8 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
 
 ## Security and limits
 
-- The server only listens on `127.0.0.1` and refuses requests from other websites. With `serve --share` everyone on the network can open it, without a
-  password: they can control the devices, start runs and approve. Use it only on a network you trust.
+- The server listens on every network interface, and refuses requests from other websites. Everyone on the network can open it, without a
+  password: they can control the devices, start runs and approve. Use it only on a network you trust, or start it with `serve --local`.
 - Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
 - The Figma token is in `ui-match.db` in that folder, as plain text, so everyone who uses this server shares it. Whoever has the file can read what the token
   can read: give it only `file_content:read`, and do not commit or send that file. `FIGMA_TOKEN` in the environment comes first.

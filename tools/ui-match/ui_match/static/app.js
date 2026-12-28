@@ -291,6 +291,84 @@
 
   document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
 
+  // ---- Designs: screens that are inside a large frame. The list comes from the server later, so the page listens ------
+  const tick = (row) => $("[name=node], [data-all]", row);
+  const inner = (all) => $$(`tr[data-parent="${all.value}"]`, all.closest("table"));
+  const markGroups = () => {
+    for (const all of $$("[data-all]")) {
+      const shown = inner(all).filter((row) => !row.hidden), on = shown.filter((row) => tick(row).checked).length;
+      all.checked = on > 0 && on === shown.length;
+      all.indeterminate = on > 0 && on < shown.length;
+    }
+    for (const mark of $$("[data-mark]")) { // the frames on the picture are the same choice as the list
+      const box = document.getElementById(`take-${mark.dataset.mark}`);
+      mark.classList.toggle("on", box.checked);
+      mark.hidden = box.closest("tr").hidden && !("beside" in mark.dataset);
+    }
+    for (const design of $$("[data-design]")) $("[data-design-count]", design).textContent = `${$$(".mark.on", design).length}`;
+    for (const count of $$("[data-chosen]")) count.textContent = `(${$$("[name=node]:checked", count.closest("form")).length})`;
+  };
+  document.addEventListener("click", (e) => { // a label would also scroll the page to its checkbox in the list
+    const mark = e.target.closest("[data-mark]");
+    if (!mark) return;
+    e.preventDefault();
+    const box = document.getElementById(`take-${mark.dataset.mark}`);
+    box.checked = !box.checked;
+    if (box.checked) box.closest("tr").hidden = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  document.addEventListener("error", (e) => {
+    if (!e.target.matches?.("[data-design-image]")) return;
+    e.target.hidden = true;
+    $("[data-design-failed]", e.target.parentElement).hidden = false;
+  }, true);
+  document.addEventListener("click", (e) => { // only how large the picture is on the page
+    const zoom = e.target.closest("[data-design-zoom]");
+    if (!zoom) return;
+    const paper = $(".design-paper", zoom.closest("[data-design]")), now = parseFloat(getComputedStyle(paper).getPropertyValue("--screen")) || 360;
+    paper.style.setProperty("--screen", `${Math.min(1920, Math.max(120, now * zoom.dataset.designZoom))}px`);
+  });
+  document.addEventListener("click", (e) => {
+    const all = e.target.closest("[data-design-all]");
+    if (!all) return;
+    for (const mark of $$(".mark:not([hidden])", all.closest("[data-design]"))) {
+      const box = document.getElementById(`take-${mark.dataset.mark}`);
+      box.checked = !!all.dataset.designAll && (box.checked || !("beside" in mark.dataset));
+    }
+    const whole = $(`[data-unclear="${all.closest("[data-design]").dataset.design}"]`);
+    if (whole) tick(whole).checked = false;
+    markGroups();
+  });
+  document.addEventListener("htmx:afterSettle", markGroups);
+  document.addEventListener("change", (e) => {
+    const table = e.target.closest("form")?.querySelector("tr[data-size]")?.closest("table");
+    if (!table) return;
+    const size = e.target.closest("[data-frame-size]")?.value;
+    if (size) for (const row of $$("tr[data-size]", table)) {
+      const box = tick(row), on = row.dataset.size === size;
+      if (on && "all" in box.dataset) { // someone says that the large frame itself is the screen
+        box.removeAttribute("data-all");
+        box.name = "node";
+        $("[type=text]", row).hidden = false;
+        box.indeterminate = false;
+      }
+      box.checked = on;
+      if (row.dataset.parent) row.hidden = !on;
+    }
+    const whole = e.target.name === "node" && e.target.checked && $(`[data-unclear="${e.target.closest("tr").dataset.parent}"]`, table);
+    if (whole) tick(whole).checked = false; // its items instead of the whole design
+    if (e.target.matches("[data-all]")) for (const row of inner(e.target)) if (!row.hidden) tick(row).checked = e.target.checked;
+    markGroups();
+  });
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-inside]");
+    if (!button) return;
+    const open = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", open);
+    for (const row of $$(`tr[data-parent="${button.dataset.inside}"]`, button.closest("table"))) row.hidden = !open && !("screen" in row.dataset) && !tick(row).checked;
+    markGroups();
+  });
+
   // ---- Report: groups that open and close ------------------------------------------------------
   const folds = $$("details[data-fold]");
   for (const d of folds) {
@@ -533,14 +611,14 @@
     const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
     const say = (state, text) => {
       box.dataset.state = state;
-      $("[data-live-text]", box).textContent = state === "live" ? "Trực tiếp" : text;
+      $("[data-live-text]", box).textContent = state !== "live" ? text : noVideo ? "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video" : "Trực tiếp";
       $("[data-live-veil]", box).textContent = text || "";
       for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
     };
 
     const waiting = (state) => (locked?.run && state !== "booting" ? BUSY : WAITING[state]);
 
-    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); };
+    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); if (box.dataset.state === "live") say("live"); };
     const call = async () => {
       // The device sends H.264; the others are helpers, such as repeated packets.
       const codecs = window.RTCRtpReceiver?.getCapabilities("video").codecs.filter((c) => /h264|rtx$/i.test(c.mimeType)) || [];

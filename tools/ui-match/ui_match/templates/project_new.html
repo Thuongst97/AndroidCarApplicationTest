@@ -12,11 +12,11 @@
   <label class="choice"><input type="radio" name="kind" value="figma"><span><b>Chỉ xem thiết kế, so ảnh</b> <span class="small muted">Không cần repo</span>
     <span class="what">Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.</span></span></label>
 </div>
-<form class="panel stack for-repo" style="gap:16px" method="post" action="/projects" data-progress="link">
+<form class="panel stack for-repo" style="gap:16px" method="post" action="/projects" data-progress="link"><input type="hidden" name="review" value="1">
 <label class="field">Thư mục repo<input type="text" name="repo_dir" value="{{ repo }}" required placeholder="/home/me/climate hoặc C:\work\climate"><span class="hint">Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.</span></label>
 {{ figma_fields("Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu repo đã có ui-match/screens.yaml.", false) }}
 <div><button class="primary">Tạo project</button></div></form>
-<form class="panel stack for-figma" style="gap:16px" method="post" action="/projects" data-progress="link">
+<form class="panel stack for-figma" style="gap:16px" method="post" action="/projects" data-progress="link"><input type="hidden" name="review" value="1">
 <label class="field">Tên project<input type="text" name="title" required maxlength="100" placeholder="Climate"></label>
 {{ figma_fields("Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.", false) }}
 <div><button class="primary">Tạo project</button></div></form>

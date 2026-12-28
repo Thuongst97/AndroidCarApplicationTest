@@ -63,6 +63,17 @@ def render(request: Request, name: str, context: dict, status_code: int = 200) -
     return HTMLResponse(environment(language()).get_template(name).render(request=request, **context), status_code)
 
 
+def chosen_frames(form) -> list[dict]:
+    """What a person ticked in _figma.html."""
+    found = {}
+    for node in map(str, form.getlist("node")):
+        name = str(form.get(f"screen_{node}", "")).strip()
+        if name in found:
+            raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
+        found[name] = {"node_id": node, "screen_id": name, "name": str(form.get(f"name_{node}") or name), "component": f"part_{node}" in form}
+    return list(found.values())
+
+
 def go(url: str) -> RedirectResponse:
     return RedirectResponse(url, 303)
 

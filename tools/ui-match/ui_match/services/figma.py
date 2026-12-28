@@ -15,6 +15,10 @@ from .elements import COMPONENT, Node, flatten
 
 API = "https://api.figma.com/v1"
 MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
+# Layers in a large frame that can be a screen, and the smallest size to look at.
+INNER, INNER_W, INNER_H = ("FRAME", "GROUP", "INSTANCE", "COMPONENT", "SECTION"), 200, 120
+OVERVIEW = 4096  # pixels of the longest side of the picture of a large frame
+GROUP_W, GROUP_H = 480, 240  # a group on the page itself: smaller ones are arrows and icons
 TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
 
 
@@ -63,8 +67,10 @@ class FigmaClient:
             return r.json()
         raise _error(r)
 
-    def frames(self, file_key: str) -> list[dict]:
-        """Top-level frames, also inside sections. One call, which also proves the token works."""
+    def frames(self, file_key: str, node: str | None = None, deep: bool = False) -> list[dict]:
+        """Top-level frames, also inside sections, each followed by what is in it and may be a screen (with `parent`).
+        One call, which also proves the token works. One more for a linked `node` that is further inside, or with `deep`
+        to look further into it."""
         found = []
 
         def walk(node: dict, page: str) -> None:
@@ -73,13 +79,26 @@ class FigmaClient:
                     walk(child, page)
                 elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
                     walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page)
-                elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
-                    box = child["absoluteBoundingBox"]
-                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, "w": round(box["width"]), "h": round(box["height"])})
+                elif (child["type"] in ("FRAME", "COMPONENT", "GROUP", "INSTANCE") or _picture(child)) and (box := child.get("absoluteBoundingBox")):
+                    if child["type"] not in ("FRAME", "COMPONENT") and (box["width"] < GROUP_W or box["height"] < GROUP_H or not child.get("visible", True)):
+                        continue
+                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, **_place(box)})
+                    found.extend(inner_frames(child, page))
 
         progress.report("read")
-        for page in self._get(f"/files/{file_key}", depth=4)["document"]["children"]:
+        for page in self._get(f"/files/{file_key}", depth=5)["document"]["children"]:
             walk(page, page["id"])
+        listed = next((f for f in found if f["node_id"] == node), None)
+        if node and node not in {f["page"] for f in found} and (deep or not listed):
+            data = self._get(f"/files/{file_key}/nodes", ids=node, depth=8)["nodes"].get(node)
+            layer = data and data["document"]
+            if layer and (layer["type"] in INNER or _picture(layer)) and layer.get("absoluteBoundingBox"):
+                box, page = layer["absoluteBoundingBox"], listed["page"] if listed else ""
+                inside = inner_frames(layer, page)
+                again = {node, *(f["node_id"] for f in inside)}
+                name = listed["name"] if listed else layer["name"]
+                found = [{"node_id": node, "name": name, "type": layer["type"], "page": page, **_place(box)},
+                         *inside, *(f for f in found if f["node_id"] not in again and f.get("parent") != node)]
         return found
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
@@ -109,10 +128,69 @@ class FigmaClient:
                 progress.report("download", len(images), len(node_ids))
         return images
 
+    def overview(self, file_key: str, node: str, longest: float) -> bytes:
+        """The picture of a large frame, small enough to look at."""
+        links = self._get(f"/images/{file_key}", ids=node, format="png", scale=f"{min(2.0, max(0.02, OVERVIEW / max(longest, 1))):.3g}", use_absolute_bounds="true")["images"]
+        if not links.get(node):
+            raise FigmaError(f"Figma không xuất được ảnh của frame {node}.", "Kiểm tra frame có đang bị ẩn không.")
+        try:
+            return self._image(links[node])
+        except httpx.HTTPError:
+            raise FigmaError(f"Không tải được ảnh của frame {node}.", "Kiểm tra mạng rồi Sync lại.") from None
+
     def _image(self, link: str) -> bytes:
         r = self._files.get(link)
         r.raise_for_status()
         return r.content
+
+
+def _place(box: dict) -> dict:
+    return {"x": round(box["x"]), "y": round(box["y"]), "w": round(box["width"]), "h": round(box["height"])}
+
+
+def _picture(layer: dict) -> bool:
+    """A screenshot that somebody put into the design."""
+    return any(f.get("type") == "IMAGE" and f.get("visible", True) for f in layer.get("fills") or [])
+
+
+def _nameless(name: str) -> bool:
+    """`Frame 12`, `Group 3`, `1920x720`, `2.1`: a name that Figma made, or that only says the size or a number."""
+    return bool(re.fullmatch(r"[\d.\s]+", name)) or bool(re.fullmatch(r"(?i)(frame|group|section|instance|component|screen|image|untitled)?[\s_-]*\d*(\s*[x×]\s*\d+)?", name.strip()))
+
+
+def inner_frames(top: dict, page: str) -> list[dict]:
+    """What is inside a top-level frame and large enough to be a screen. Designers often draw several screens with notes and
+    arrows on one large frame. A layer without a real name is called after the text above it."""
+    layers, texts = [], []
+
+    def walk(node: dict, outer: dict) -> None:
+        for child in node.get("children", []):
+            box = child.get("absoluteBoundingBox")
+            if not child.get("visible", True) or not box:
+                continue
+            if child["type"] == "TEXT":
+                texts.append((child.get("characters", ""), box))
+            large = (child["type"] in INNER or _picture(child)) and box["width"] >= INNER_W and box["height"] >= INNER_H
+            if large and box != outer:
+                layers.append((child, box))
+            walk(child, box if large else outer)
+
+    walk(top, top["absoluteBoundingBox"])
+
+    def above(box: dict) -> str | None:
+        near = [(box["y"] - b["y"] - b["height"], " ".join(text.split())) for text, b in texts
+                if min(b["x"] + b["width"], box["x"] + box["width"]) > max(b["x"], box["x"]) and 0 <= box["y"] - b["y"] - b["height"] <= box["height"] / 4]
+        return next((t for _, t in sorted(near) if 0 < len(t) <= 60), None)
+
+    times, found = Counter(layer["name"].strip() for layer, _ in layers), []
+    for n, (layer, box) in enumerate(layers, 1):
+        own = layer["name"].strip()
+        if _nameless(own):
+            name = f"{top['name']} / {above(box) or n}"
+        else:
+            name = f"{own} / {above(box) or n}" if times[own] > 1 else own
+        found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"], **_place(box)})
+    return found
 
 
 def _seconds(value: str | None) -> int:

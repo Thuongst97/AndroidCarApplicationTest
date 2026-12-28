@@ -1,6 +1,9 @@
 """Designs and quick captures, and the images of both."""
 from __future__ import annotations
 
+import re
+import time
+from collections import Counter
 from pathlib import Path
 from typing import Annotated
 
@@ -16,7 +19,7 @@ from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
 from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
-from .common import S, St, devices, find, go, page, project_info, statuses, wants_json
+from .common import S, St, chosen_frames, devices, find, go, page, project_info, statuses, wants_json
 
 router = APIRouter()
 
@@ -29,6 +32,14 @@ def size_warning(project: Project, w: float, h: float, capture: Capture | None) 
     if abs(w - insets["left"] - insets["right"] - cw) <= 1 and abs(h - insets["top"] - insets["bottom"] - ch) <= 1:
         return None
     return f"Frame {w:g} × {h:g} dp không khớp màn hình device {cw:g} × {ch:g} dp."
+
+
+def unused(name: str, used: set[str]) -> str:
+    """Several frames often have the same name."""
+    found, n = name, 2
+    while found in used:
+        found, n = f"{name[:76]}_{n}", n + 1
+    return found
 
 
 def design_row(store, s, project: Project, screen) -> dict | None:
@@ -79,18 +90,71 @@ async def upload(request: Request, project_id: int, s: S, store: St, screen_id: 
     return {"design_id": design.id, "version": design.version} if wants_json(request) else go(f"/projects/{project.id}/designs?tab=upload")
 
 
+def _holds(a: dict, b: dict) -> bool:
+    return a["x"] <= b["x"] and a["y"] <= b["y"] and a["x"] + a["w"] >= b["x"] + b["w"] and a["y"] + a["h"] >= b["y"] + b["h"]
+
+
+def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo: bool, project: Project | None = None, known: dict | None = None,
+                 parts: set | None = None, capture: Capture | None = None) -> dict:
+    """What the list of frames and the pictures to choose from show. `known`: node id -> screen of the project."""
+    known, parts = known or {}, parts or set()
+    scale = (project.density_dpi or 160) / 160 if project and project.frame_unit == "px" else 1
+    sizes = [(capture.width_px / capture.density_dpi * 160 * scale, capture.height_px / capture.density_dpi * 160 * scale), (capture.width_px, capture.height_px)] if capture else []
+    nodes, suggested = {None, *(f["node_id"] for f in frames), *(f["page"] for f in frames)}, set()
+    start.arrange(frames, sizes)
+    # Looking further into one frame leaves the choice for the others as it was.
+    for node in [*([] if known else [linked]), *([inside] if inside else [])]:
+        if node in nodes and any(f["type"] in start.WHOLE or f["node_id"] == node for f in frames):
+            suggested |= {f["node_id"] for f in start.choose(frames, node, [], False, sizes)[0]}
+    large, used = start.designs(frames, sizes), set(known.values())
+    unclear = {f["node_id"] for f in large if not f.get("board")}  # no screen recognised: show everything
+    for f in frames:
+        f["screen_id"] = known.get(f["node_id"]) or (start.screen_id(f["name"], used) if in_repo else unused(start.slug(f["name"]) or "screen", used))
+        used.add(f["screen_id"])
+        # A large frame that was taken as one screen before: its screens instead.
+        f["checked"] = f["node_id"] in known and not f.get("board") or f["node_id"] in suggested or bool(f.get("screen")) and f["parent"] in known
+        f["shown"] = not f.get("parent") or f["checked"] or bool(f.get("screen")) or f["parent"] in unclear
+        f["inside"] = sum(x.get("parent") == f["node_id"] for x in frames)
+        f["screens"] = sum(x.get("parent") == f["node_id"] and bool(x.get("screen")) for x in frames)
+        f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
+        f["warning"] = None if f["component"] and in_repo or not project else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
+    counts = Counter((f["w"], f["h"]) for f in frames if f["type"] != "COMPONENT" and max(f["w"], f["h"]) >= start.SCREEN_LONG)
+    checked = {(f["w"], f["h"]) for f in frames if f["checked"]}
+    pictures = []
+    for f in large:
+        items = sorted((x for x in frames if x.get("parent") == f["node_id"]), key=lambda x: -x["w"] * x["h"])  # the small ones on top
+        screen = max((x["w"] for x in items if x.get("screen")), default=f["w"] / 3)
+        screens = [x for x in items if x.get("screen")]
+        for x in items:  # popups and buttons beside the screens can be chosen on the picture at once
+            x["beside"] = bool(screens) and not x.get("screen") and not any(_holds(a, b) for y in screens for a, b in ((x, y), (y, x)))
+        pictures.append({"frame": f, "part": round(f["w"] / screen, 3), "longest": max(f["w"], f["h"]),
+                         "marks": [{"frame": x, "left": round((x["x"] - f["x"]) / f["w"] * 100, 3), "top": round((x["y"] - f["y"]) / f["h"] * 100, 3),
+                                    "width": round(x["w"] / f["w"] * 100, 3), "height": round(x["h"] / f["h"] * 100, 3)} for x in items]})
+    return {"frames": frames, "known": known, "in_repo": in_repo, "pictures": pictures, "unclear": unclear, "stamp": time.time_ns() // 1_000_000,
+            "sizes": [{"w": w, "h": h, "n": n, "on": checked == {(w, h)}} for (w, h), n in counts.most_common(12)]}
+
+
+def read_frames(request: Request, link: str, value: str, inside: str) -> tuple[str, str | None, list[dict]]:
+    store = request.app.state.store
+    if not value and not token.get(store):
+        raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
+    key, node = parse_link(link)
+    frames = request.app.state.figma(value or None).frames(key, inside or node, deep=bool(inside))
+    if value:
+        token.save(store, value)  # only a token that works
+    for old in store.overviews(key):  # the design may have changed
+        old.unlink(missing_ok=True)
+    return key, node, frames
+
+
 @router.post("/projects/{project_id}/designs/figma-check")
-def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Form()], new_token: Annotated[str, Form(alias="token")] = ""):
+def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Form()], new_token: Annotated[str, Form(alias="token")] = "",
+                inside: Annotated[str, Form()] = ""):
+    """`inside`: the id of a frame to look further into."""
     project = find(s, Project, project_id)
-    context = {"project": project_info(project), "link": link}
-    value = new_token.strip()
+    context = {"project": project_info(project), "link": link, "check_url": f"/projects/{project_id}/designs/figma-check"}
     try:
-        if not value and not token.get(request.app.state.store):
-            raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
-        key, node = parse_link(link)
-        frames = request.app.state.figma(value or None).frames(key)
-        if value:
-            token.save(request.app.state.store, value)  # only a token that works
+        key, node, frames = read_frames(request, link, new_token.strip(), inside)
         project.figma_file = key
         s.add(project)
         s.commit()
@@ -98,19 +162,39 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         config = workflow.config_of(project)
         parts = {x.id for x in config.screens if x.component} if config else set()
         capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
-        scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
-        suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames), *(f["page"] for f in frames)) else set()
-        for f in frames:
-            f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
-            f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested
-            f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
-            f["warning"] = None if f["component"] and config else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
-        context |= {"frames": frames, "known": known, "in_repo": bool(config), "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
-                    "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
+        context |= frame_choice(frames, node, inside, in_repo=bool(config), project=project, known=known, parts=parts, capture=capture)
+        context |= {"file_key": key, "take_url": f"/projects/{project_id}/designs/figma-sync",
+                    "check": {"kind": "good", "title": f"Đọc được file, có {sum(not f.get('parent') for f in frames)} frame.",
+                              "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
     context["token"] = {"saved": bool(token.get(request.app.state.store)), "where": token.where()}
     return page(request, "_figma.html", **context)
+
+
+@router.post("/projects/new/frames")
+def new_project_frames(request: Request, link: Annotated[str, Form()], repo_dir: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
+                       inside: Annotated[str, Form()] = ""):
+    """The same choice for a project that does not exist yet."""
+    context = {"link": link, "check_url": "/projects/new/frames", "carry": {"link": link, "repo_dir": repo_dir, "title": title}}
+    try:
+        key, node, frames = read_frames(request, link, "", inside)
+        context |= {**frame_choice(frames, node, inside, in_repo=bool(repo_dir)), "file_key": key, "take_url": "/projects"}
+    except FigmaError as e:
+        context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
+    return page(request, "_figma.html", **context)
+
+
+@router.get("/figma/{file_key}/overview")
+def overview(request: Request, store: St, file_key: str, node: str, longest: float):
+    if not re.fullmatch(r"[A-Za-z0-9]{1,100}", file_key) or not re.fullmatch(r"[A-Za-z0-9:;\-]{1,200}", node):
+        raise UserError("Link Figma không đúng.")
+    file = store.overview_file(file_key, node)
+    if not file.is_file():
+        part = file.with_suffix(f".{time.time_ns()}")
+        part.write_bytes(request.app.state.figma().overview(file_key, node, longest))
+        part.replace(file)
+    return FileResponse(file, media_type="image/png")
 
 
 @router.post("/projects/{project_id}/designs/figma-sync")
@@ -118,17 +202,11 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
     from starlette.concurrency import run_in_threadpool
     project = find(s, Project, project_id)
     form = await request.form()
-    chosen = {}
-    for node in form.getlist("node"):
-        name = str(form.get(f"screen_{node}", "")).strip()
-        if name in chosen:
-            raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
-        chosen[name] = str(node)
+    chosen = {f["screen_id"]: f["node_id"] for f in chosen_frames(form)}
     key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
     with progress.track(str(form.get("progress") or "")):
         if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
-            frames = [{"node_id": n, "screen_id": name, "name": str(form.get(f"name_{n}") or name), "component": f"part_{n}" in form} for name, n in chosen.items()]
-            await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, frames)
+            await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, chosen_frames(form))
             done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
         else:
             done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)

@@ -42,6 +42,14 @@ In a terminal, run this inside the repository:
 ui-match cases "https://www.figma.com/design/..." --all
 ```
 
+**Many screens on one large frame.** A frame such as `2.1` often holds ten screens with notes and arrows around them. Each screen inside becomes
+its own test case, and what is outside the screens is left out. The link of `2.1` takes only its screens. When you create a project, or on the page **Designs**, you see the picture
+of the whole design with a blue frame around each screen that was found: click an item to add or remove it, also popups. The list below the picture has the same
+choice and the names, and **Quick choice by size** (optional) takes every item of one size. In a terminal, `ui-match frames <link>`
+shows what was found, and `--size 1920x720` says how large a screen is when the tool guessed wrong. A popup or button that you add is tested as a component. A screen that is only a pasted picture is compared as a picture, without measured elements.
+Notes drawn on top of a screen, inside its
+frame, still count as part of it: ignore them on **Match elements**.
+
 With several apps in the repository, add `--module app`. These files are created:
 
 | File | What it is |
@@ -85,7 +93,8 @@ Home and Recent apps.
 
 - **Choose the device** in the list at the top to see its screen. The coding agent uses the same one for its tests.
 - **Device management** shows the details of every device and deletes one from the list. A deleted device stays away until you press **Add again**.
-- **Smooth / Sharp**: Smooth sends a smaller and faster video, for slow devices. Sharp shows more detail.
+- **Smooth / Sharp**: Sharp sends the full size of the display, as many pictures per second as it shows. Smooth sends a smaller video, for slow devices and networks.
+  When the page says that it shows pictures instead of video, the network or a firewall blocks the video: see [the test machine](#a-test-machine-for-the-team).
 - **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
 - **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
 - **After a restart of the device**, the page connects again by itself.
@@ -190,7 +199,7 @@ becomes **CHANGED** and needs a new check.
 
 UI Match and the devices are at one PC, and everyone else opens the web app in a browser.
 
-1. On the test machine, run `ui-match serve --share`. It prints the address for other computers, such as `http://192.168.1.20:8000`.
+1. On the test machine, run `ui-match serve`. It prints the address for other computers, such as `http://192.168.1.20:8000`.
 2. On the page **Device**, open **Connect over the network** and enter its address, such as `192.168.1.50:5555`. This is the same as
    `adb connect`.
 3. Open the address of step 1 on any other computer in the same network.
@@ -199,7 +208,7 @@ When Windows asks whether Python may use the network, allow it, also for public 
 network protection**, **Allow an app through firewall**, and tick both columns for Python. Without that permission other computers cannot open the page, or they see the
 screen as slow pictures instead of a video.
 
-There is no password. Everyone on the network can control the device, start runs and approve.
+There is no password. Everyone on the network can control the device, start runs and approve. `ui-match serve --local` keeps the web app to its own computer.
 
 ## 2. Build a screen with an agent (full workflow)
 

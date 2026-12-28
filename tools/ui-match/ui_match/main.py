@@ -1,4 +1,4 @@
-"""The web app. It only listens on 127.0.0.1, unless someone starts it with --share."""
+"""The web app. Everyone on the network can open it, unless someone starts it with --local."""
 from __future__ import annotations
 
 import ipaddress
@@ -30,7 +30,7 @@ def own_address(host: str) -> bool:
         return True
     except ValueError:
         name = socket.gethostname().lower()
-        return host in (name, f"{name}.local", socket.getfqdn().lower())
+        return host.split(".")[0] == name or host == socket.getfqdn().lower()
 
 
 def create_app(store: Store | None = None, *, list_devices=device_service.list_devices, list_serials=device_service.list_serials,

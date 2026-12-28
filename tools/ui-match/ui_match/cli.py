@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import re
 import socket
 import sys
 import threading
@@ -34,16 +35,18 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ui-match", description=t("So UI của app Android với thiết kế Figma."))
     commands = p.add_subparsers(dest="command", required=True)
 
-    serve = commands.add_parser("serve", help=t("mở web app ở 127.0.0.1"))
+    serve = commands.add_parser("serve", help=t("mở web app, máy khác trong mạng cũng mở được"))
     serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
+    serve.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở web app"))
+    serve.add_argument("--share", action="store_true", help=argparse.SUPPRESS)  # the default since 1.3.0
     serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
 
     c = commands.add_parser("setup", help=t("cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app"))
     c.add_argument("--repo", type=Path, default=Path("."), help=t("thư mục repo của app, mặc định là thư mục hiện tại"))
     c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là tự nhận ra"))
     c.add_argument("--no-serve", action="store_true", help=t("không mở web app sau khi cài"))
-    c.add_argument("--share", action="store_true", help=t("cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được"))
+    c.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở web app"))
+    c.add_argument("--share", action="store_true", help=argparse.SUPPRESS)
     c.add_argument("--port", type=int, default=8000)
     c.add_argument("--data", help=argparse.SUPPRESS)
 
@@ -55,12 +58,14 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
     c.add_argument("link", help=t("link file Figma"))
+    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
     c.add_argument("--data", help=argparse.SUPPRESS)
     c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
-    c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó"))
+    c.add_argument("link", help=t("link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó"))
     c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
     c.add_argument("--frame", action="append", default=[], help=t("node id của frame cần lấy, dùng được nhiều lần"))
+    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn"))
     c.add_argument("--module", help=t("module của app, cần khi repo có nhiều app"))
     c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
     c.add_argument("--data", help=argparse.SUPPRESS)
@@ -281,7 +286,7 @@ def serve(a, first_page: str | None = None) -> int:
     import uvicorn
 
     from .main import create_app
-    if a.share:
+    if not a.local:
         for address in own_addresses():
             note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
         if sys.platform == "win32":
@@ -291,7 +296,7 @@ def serve(a, first_page: str | None = None) -> int:
         url = f"http://127.0.0.1:{a.port}{first_page}"
         note(f"Web app: {url} (Ctrl+C để dừng)")
         threading.Timer(1.5, webbrowser.open, [url]).start()
-    uvicorn.run(create_app(Store(a.data), shared=a.share), host="0.0.0.0" if a.share else "127.0.0.1", port=a.port,
+    uvicorn.run(create_app(Store(a.data), shared=not a.local), host="127.0.0.1" if a.local else "0.0.0.0", port=a.port,
                 log_level="warning" if first_page else None)
     return 0
 
@@ -306,19 +311,30 @@ def do_token(a, tools):
     return {}, ["Đã lưu token."], 0
 
 
+def sizes_of(a) -> list[tuple[int, int]]:
+    if not a.size:
+        return []
+    found = re.fullmatch(r"(\d+)\s*[x×]\s*(\d+)", a.size.strip())
+    if not found:
+        raise UserError("--size phải có dạng 1920x720.")
+    return [(int(found[1]), int(found[2]))]
+
+
 def do_frames(a, tools):
     client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    frames = client.frames(key)
+    frames = client.frames(key, node)
+    start.arrange(frames, sizes_of(a))
     return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
-            [f"{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames], 0)
+            [f"{'  ' if f.get('parent') else ''}{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames
+             if not f.get("parent") or f.get("screen")], 0)
 
 
 def do_cases(a, tools):
     client = figma_of(kept(a), tools)
     key, node = figma.parse_link(a.link)
-    listed = client.frames(key)
-    frames, skipped = start.choose(listed, node, a.frame, a.all)
+    listed = client.frames(key, node)
+    frames, skipped = start.choose(listed, node, a.frame, a.all, sizes_of(a))
     frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
     store = Store(a.data)
     with store.session() as s:

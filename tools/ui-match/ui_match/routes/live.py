@@ -185,7 +185,7 @@ class Viewer:
                 # Without a choice: small only where the encoder is a program and not a chip.
                 quality = self.wanted if self.wanted in live.QUALITY else "smooth" if encoder else "sharp"
                 await self.tell(quality=quality)
-                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder, size=live.QUALITY[quality]) as screen:
+                async with self.app.live_screen(device, self.display, wake=not self.locked_by_run(), encoder=encoder, quality=quality) as screen:
                     self.screen, self.worked = screen, False
                     checks = asyncio.create_task(self.check(device))
                     try:
