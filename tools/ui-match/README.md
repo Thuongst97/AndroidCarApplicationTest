@@ -4,7 +4,7 @@ Compares the UI of an Android app on a device with its Figma design, and says ex
 much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 - **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
-- The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
+- The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-test-cases](ui_match/skills/figma-test-cases/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
 - The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skills/figma-to-compose/references/screens-yaml.md)
 
 ## Install

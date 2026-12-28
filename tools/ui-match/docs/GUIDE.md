@@ -48,10 +48,10 @@ The least work for a large design with titles, version tables and many screens i
 
 1. In the repository of the app, give the agent one link, of the page or large frame that holds the screens:
 
-   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+   > Use the figma-test-cases skill. Design: LINK. The display is 1920x720.
 
 2. The agent reads the design once, leaves out titles, version tables, notes and old versions, and names and creates a test case for each screen and popup. It tells you what it took and what it left out.
-3. Run `ui-match serve`, open **Test case** and look at each picture. Approve what is right. For a wrong screen, leave a note and the agent chooses again. For one too many, press **I do not need this screen**.
+3. The agent opens the page **Test case**. Look at each picture. Approve what is right. For a wrong screen, leave a note and the agent chooses again. For one too many, press **I do not need this screen**.
 
 Reading the design and creating the test cases usually costs 3 Figma calls, and each picture the agent needs to look at one more. A View seat has at most 20 a month, so use the link of a page or large frame, not of the whole file.
 

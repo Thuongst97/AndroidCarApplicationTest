@@ -91,7 +91,7 @@ def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
     for _ in range(2):  # the setup is also how one updates
         assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 0
     skills = sorted(p.relative_to(folder.parent).as_posix() for p in folder.parent.rglob("SKILL.md"))
-    assert skills == [f"{agent}/skills/{name}/SKILL.md" for agent in (".cursor", ".github") for name in ("figma-export-assets", "figma-sync-design", "figma-to-compose")]
+    assert skills == [f"{agent}/skills/{name}/SKILL.md" for agent in (".cursor", ".github") for name in ("figma-export-assets", "figma-sync-design", "figma-test-cases", "figma-to-compose")]
 
 
 def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):

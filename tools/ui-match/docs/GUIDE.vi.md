@@ -46,10 +46,10 @@ Cách ít việc nhất cho design lớn có title, bảng version và nhiều m
 
 1. Trong repo của app, nhắn agent kèm một link của trang hoặc frame lớn chứa các màn hình:
 
-   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+   > Use the figma-test-cases skill. Design: LINK. The display is 1920x720.
 
 2. Agent đọc design một lần, bỏ title, bảng version, ghi chú và version cũ, đặt tên rồi tạo test case cho từng màn hình và popup. Agent báo đã lấy gì và bỏ gì.
-3. Bạn mở `ui-match serve`, trang **Test case**, xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì ghi góp ý để agent chọn lại. Thừa thì bấm **Không cần màn hình này**.
+3. Agent tự mở trang **Test case**. Bạn xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì ghi góp ý để agent chọn lại. Thừa thì bấm **Không cần màn hình này**.
 
 Đọc design rồi tạo test case thường tốn 3 lượt gọi Figma, mỗi ảnh agent cần xem thêm tốn 1 lượt. Seat View chỉ có tối đa 20 lượt mỗi tháng, nên dán link của trang hoặc frame lớn thay vì cả file.
 

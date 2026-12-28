@@ -55,8 +55,7 @@ Then:
    [references/screens-yaml.md](references/screens-yaml.md). Frames named `Climate / Default` and `Climate / Off` become two states of
    one screen, so they need different fixtures. Run `ui-match gen --json` again.
 
-When the user only wants test cases, stop here: give the list with the path of each case and picture, and say
-that the **Test case** page of `ui-match serve` shows them too.
+When the user only wants test cases, use the skill `figma-test-cases` instead: it ends after the review.
 
 
 One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
