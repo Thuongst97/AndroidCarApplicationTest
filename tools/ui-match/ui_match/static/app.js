@@ -300,7 +300,42 @@
       all.checked = on > 0 && on === shown.length;
       all.indeterminate = on > 0 && on < shown.length;
     }
+    for (const mark of $$("[data-mark]")) { // the frames on the picture are the same choice as the list
+      const box = document.getElementById(`take-${mark.dataset.mark}`);
+      mark.classList.toggle("on", box.checked);
+      mark.hidden = box.closest("tr").hidden && !("beside" in mark.dataset);
+    }
+    for (const design of $$("[data-design]")) $("[data-design-count]", design).textContent = `${$$(".mark.on", design).length}`;
+    for (const count of $$("[data-chosen]")) count.textContent = `(${$$("[name=node]:checked", count.closest("form")).length})`;
   };
+  document.addEventListener("click", (e) => { // a label would also scroll the page to its checkbox in the list
+    const mark = e.target.closest("[data-mark]");
+    if (!mark) return;
+    e.preventDefault();
+    const box = document.getElementById(`take-${mark.dataset.mark}`);
+    box.checked = !box.checked;
+    if (box.checked) box.closest("tr").hidden = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  document.addEventListener("error", (e) => {
+    if (!e.target.matches?.("[data-design-image]")) return;
+    e.target.hidden = true;
+    $("[data-design-failed]", e.target.parentElement).hidden = false;
+  }, true);
+  document.addEventListener("input", (e) => {
+    if (e.target.matches("[data-design-size]")) $(".design-paper", e.target.closest("[data-design]")).style.setProperty("--screen", `${e.target.value}px`);
+  });
+  document.addEventListener("click", (e) => {
+    const all = e.target.closest("[data-design-all]");
+    if (!all) return;
+    for (const mark of $$(".mark:not([hidden])", all.closest("[data-design]"))) {
+      const box = document.getElementById(`take-${mark.dataset.mark}`);
+      box.checked = !!all.dataset.designAll && (box.checked || !("beside" in mark.dataset));
+    }
+    const whole = $(`[data-unclear="${all.closest("[data-design]").dataset.design}"]`);
+    if (whole) tick(whole).checked = false;
+    markGroups();
+  });
   document.addEventListener("htmx:afterSettle", markGroups);
   document.addEventListener("change", (e) => {
     const table = e.target.closest("form")?.querySelector("tr[data-size]")?.closest("table");
@@ -317,6 +352,8 @@
       box.checked = on;
       if (row.dataset.parent) row.hidden = !on;
     }
+    const whole = e.target.name === "node" && e.target.checked && $(`[data-unclear="${e.target.closest("tr").dataset.parent}"]`, table);
+    if (whole) tick(whole).checked = false; // its items instead of the whole design
     if (e.target.matches("[data-all]")) for (const row of inner(e.target)) if (!row.hidden) tick(row).checked = e.target.checked;
     markGroups();
   });

@@ -2,9 +2,10 @@ import io
 import json
 import re
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, group, make_repo, png, without
+from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, group, layer, make_repo, png, without
 
 from sqlmodel import select
 
@@ -318,3 +319,44 @@ def test_screens_inside_a_large_frame_become_test_cases(web, store):
     assert r.status_code == 200
     with store.session() as s:
         assert [x.figma_node for x in screens_of(s, p)] == nodes
+
+
+def test_a_person_chooses_from_the_picture_of_a_design(web, store):
+    """Before the project exists: nothing is made from a design that nobody looked at."""
+    token.save(store, "figd_x")
+    web.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2), "2:2": layer("2:2", "Sketches", 4000, 0, 3000, 1500, layer("2:3", "Odd", 4100, 100, 1300, 610), layer("2:4", "Popup", 5600, 100, 800, 400))}
+    form = {"title": "Car", "link": "https://www.figma.com/design/FILE/x", "review": "1"}
+    url = web.post("/projects", data=form).json()["url"]
+    assert url.startswith("/projects/new/choose?") and "/projects/new/frames" in web.get(url).text
+    r = web.post("/projects/new/frames", data=form)
+    assert r.text.count("data-design-image") == 2 and r.text.count("data-mark=") == 8 and 'data-unclear="2:2"' in r.text
+    shown = web.get("/figma/FILE/overview?node=2:1&longest=2700")
+    assert shown.headers["content-type"] == "image/png" and len(store.overviews("FILE")) == 1
+    asked = len(web.figma.requests)
+    web.get("/figma/FILE/overview?node=2:1&longest=2700")
+    assert len(web.figma.requests) == asked, "kept until the design is read again"
+    web.post("/projects/new/frames", data=form)
+    assert not store.overviews("FILE")
+    assert web.get("/figma/FILE/overview?node=../x&longest=1").status_code == 400
+    p = web.post("/projects", data={**form, "review": "", "node": ["2:100", "2:3"], "screen_2:100": "climate", "screen_2:3": "odd"}).json()["id"]
+    with store.session() as s:
+        assert [(x.name, x.figma_node) for x in screens_of(s, p)] == [("climate", "2:100"), ("odd", "2:3")]
+    # The link of one screen needs no choice.
+    assert "id" in web.post("/projects", data={**form, "title": "One", "link": form["link"] + "?node-id=2-110"}).json()
+    web.figma.failure = httpx.Response(403, json={"err": "Invalid token"})
+    assert "Sai token Figma" in web.post("/projects/new/frames", data=form).text
+
+
+def test_the_chosen_items_become_screens_of_the_app(web, store, tmp_path):
+    from test_cases import GRADLE
+    token.save(store, "figd_x")
+    web.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2)}
+    root = tmp_path / "app"
+    (root / "app/src/main/java").mkdir(parents=True)
+    (root / "settings.gradle.kts").touch()
+    (root / "app/build.gradle.kts").write_text(GRADLE + "// ui-test-junit4", encoding="utf-8")
+    r = web.post("/projects", data={"repo_dir": str(root), "link": "https://www.figma.com/design/FILE/x", "node": ["2:100", "2:104"],
+                                    "screen_2:100": "climate_on", "name_2:100": "2.1 / Climate 0", "screen_2:104": "panel", "name_2:104": "Panel", "part_2:104": "on"})
+    assert r.status_code == 200, r.text
+    text = (root / "ui-match" / "screens.yaml").read_text(encoding="utf-8")
+    assert "climate_on" in text and "component: true" in text

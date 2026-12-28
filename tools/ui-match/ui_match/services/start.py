@@ -66,6 +66,7 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
 
 DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440)}
 WHOLE = ("FRAME", "GROUP", "INSTANCE", "RECTANGLE")  # what a screen can be on the page itself; a rectangle is a picture
+DESIGN_AREA = 2_500_000  # larger than nearly every display
 SCREEN_LONG, SCREEN_SHORT = 480, 240  # the smallest size that can be a display
 
 
@@ -100,6 +101,14 @@ def arrange(frames: list[dict], sizes=()) -> set[tuple[int, int]]:
                 f["screen"] = top["board"] = True
                 found.add((f["w"], f["h"]))
     return found
+
+
+def designs(frames: list[dict], sizes=()) -> list[dict]:
+    """The large frames that a person should look at to choose what to take, after `arrange`. Also the ones where no screen
+    was recognised."""
+    inside = Counter(f.get("parent") for f in frames)
+    return [f for f in frames if not f.get("parent") and (f.get("board") or f["type"] != "COMPONENT" and inside[f["node_id"]] > 1 and f["w"] * f["h"] >= DESIGN_AREA
+                                                         and (f["w"], f["h"]) not in DISPLAYS and not _is(f, sizes))]
 
 
 def choose(frames: list[dict], linked: str | None, wanted: list[str], everything: bool, sizes=()) -> tuple[list[dict], list[dict]]:

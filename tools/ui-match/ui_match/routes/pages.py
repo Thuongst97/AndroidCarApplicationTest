@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
-from fastapi import APIRouter, Form, Request, Response
+from fastapi import APIRouter, Depends, Form, Request, Response
 from sqlalchemy import func
 from sqlmodel import select
 
@@ -15,9 +15,9 @@ from ..sample import load_sample
 from ..services import approvals, figma, pipeline, progress, runner, start, token, workflow
 from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS, limits
 from ..services.report import not_checked_count, run_screens, when
-from ..store import UserError, create_project, latest_design, screens_of
+from ..store import Store, UserError, create_project, latest_design, screens_of
 from .. import views
-from .common import S, St, find, go, page, project_info, statuses, wants_json
+from .common import S, St, chosen_frames, find, go, page, project_info, statuses, wants_json
 
 router = APIRouter()
 
@@ -69,10 +69,22 @@ def new_project(request: Request, store: St, repo: str = ""):
     return page(request, "project_new.html", has_token=bool(token.get(store)), repo=repo)
 
 
+@router.get("/projects/new/choose")
+def choose_screens(request: Request, link: str, repo_dir: str = "", title: str = ""):
+    """A large design holds screens, popups and notes: a person says which of them are test cases."""
+    return page(request, "project_choose.html", link=link, repo_dir=repo_dir, title=title)
+
+
+async def ticked(request: Request) -> list[dict]:
+    return chosen_frames(await request.form())
+
+
 @router.post("/projects")
 def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()] = "", title: Annotated[str, Form()] = "",
                  repo_dir: Annotated[str, Form()] = "", link: Annotated[str, Form()] = "", new_token: Annotated[str, Form(alias="token")] = "",
-                 progress_key: Annotated[str, Form(alias="progress")] = ""):
+                 progress_key: Annotated[str, Form(alias="progress")] = "", review: Annotated[str, Form()] = "",
+                 picked: Annotated[list[dict], Depends(ticked)] = ()):
+    """`review`: the person can look at a large design first. `picked`: what the person chose there."""
     then = "pipeline"
 
     def from_figma() -> tuple[figma.FigmaClient, str, list[dict]]:
@@ -81,10 +93,33 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
             raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
         key, node = figma.parse_link(link)
         client = request.app.state.figma(value or None)
-        frames, _ = start.choose(client.frames(key, node), node, [], False)
+        if picked:
+            return client, key, picked
+        listed = client.frames(key, node)
         if value:
             token.save(store, value)  # only a token that works
+        start.arrange(listed)
+        linked = [f for f in listed if node in (f["node_id"], f["page"])] or ([] if node else listed)
+        if review and start.designs(linked and [*linked, *(f for f in listed if f.get("parent") in {x["node_id"] for x in linked})]):
+            raise Review
+        frames, _ = start.choose(listed, node, [], False)
         return client, key, frames
+
+    try:
+        project, then = make_project(s, store, name, title, repo_dir, link, progress_key, from_figma, then)
+    except Review:
+        url = f"/projects/new/choose?{urlencode({'link': link.strip(), 'repo_dir': repo_dir.strip(), 'title': title.strip()})}"
+        return {"url": url} if wants_json(request) else go(url)
+    s.commit()
+    url = f"/projects/{project.id}/{then}"
+    return {**project_info(project), "url": url} if wants_json(request) else go(url)
+
+
+class Review(Exception):
+    """A person should choose from the design first."""
+
+
+def make_project(s, store: Store, name: str, title: str, repo_dir: str, link: str, progress_key: str, from_figma, then: str) -> tuple[Project, str]:
 
     if repo_dir.strip():
         folder = Path(repo_dir.strip()).expanduser()
@@ -108,7 +143,7 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
                 client, key, frames = from_figma()
                 chosen: dict[str, str] = {}
                 for f in frames:
-                    chosen[start.screen_id(f["name"], set(chosen))] = f["node_id"]
+                    chosen[f.get("screen_id") or start.screen_id(f["name"], set(chosen))] = f["node_id"]
                 project = create_project(s, *wanted)
                 s.commit()  # Figma is slow, and an open change would lock the database for that long
                 try:
@@ -121,9 +156,7 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
             then = "cases"
         else:
             project, then = create_project(s, *wanted), "designs"
-    s.commit()
-    url = f"/projects/{project.id}/{then}"
-    return {**project_info(project), "url": url} if wants_json(request) else go(url)
+    return project, then
 
 
 @router.post("/sample")

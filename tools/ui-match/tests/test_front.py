@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 import uvicorn
-from helpers import LAYERS, FakeFigma, fake_process, figma_frame, group, make_repo, png, without
+from helpers import LAYERS, FakeFigma, fake_process, figma_frame, group, layer, make_repo, png, without
 from test_live import FakeScreen, Phone
 
 from ui_match.main import create_app
@@ -283,6 +283,60 @@ def test_screens_inside_a_large_frame_are_chosen(site, tab):
         expect(tab.locator("[data-frame-size]")).to_have_value("1920x720")
         if shot := os.environ.get("UI_MATCH_SHOT"):
             tab.screenshot(path=shot, full_page=True)
+    finally:
+        site.figma.frames = before
+
+
+def test_screens_are_chosen_on_the_picture(site, tab):
+    """From the link of a new project to its test cases, with clicks on the picture of the design."""
+    before = site.figma.frames
+    site.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2), "2:2": layer("2:2", "Sketches", 4000, 0, 3000, 1500, layer("2:3", "Odd", 4100, 100, 1300, 610), layer("2:4", "Popup", 5600, 100, 800, 400))}
+    try:
+        token.save(site.store, "figd_test")
+        tab.goto("/projects/new")
+        tab.locator("[name=kind][value=figma]").check()
+        form = tab.locator("form.for-figma")
+        form.locator("[name=title]").fill("Picked")
+        form.locator("[name=link]").fill("https://www.figma.com/design/FILE/x")
+        form.locator("button.primary").click()
+        first, second = tab.locator('[data-design="2:1"]'), tab.locator('[data-design="2:2"]')
+        expect(first.locator(".mark.on")).to_have_count(2)
+        expect(first.locator(".mark:visible")).to_have_count(4)  # the two frames beside them, but not the panels in them
+        first.locator('[data-mark="2:110"]').scroll_into_view_if_needed()
+        at = tab.evaluate("scrollY")
+        first.locator('[data-mark="2:110"]').click()
+        expect(first.locator("[data-design-count]")).to_have_text("1")
+        assert tab.evaluate("scrollY") == at, "the page stays where it is"
+        assert not tab.locator('[id="take-2:103"]').is_visible()
+        first.locator('[data-mark="2:103"]').click()
+        expect(tab.locator('[id="take-2:103"]')).to_be_visible()
+        first.locator("[data-design-all='']").click()
+        expect(first.locator(".mark.on")).to_have_count(0)
+        first.locator("[data-design-all='1']").click()
+        expect(first.locator(".mark.on")).to_have_count(2)
+        first.locator('[data-mark="2:110"]').click()
+        second.locator('[data-mark="2:3"]').click()
+        assert not tab.locator('[id="take-2:2"]').is_checked()
+        wide = second.locator(".design-paper").bounding_box()["width"]
+        second.locator("[data-design-size]").fill("1000")
+        assert second.locator(".design-paper").bounding_box()["width"] > wide
+        expect(tab.locator("[data-chosen]")).to_have_text("(2)")
+        tab.locator("form[data-progress] button.primary").click()
+        tab.wait_for_url("**/cases")
+        assert "odd" in tab.content()
+    finally:
+        site.figma.frames = before
+
+
+def test_a_picture_of_a_design_that_fails(site, tab):
+    before = site.figma.frames
+    site.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2)}
+    tab.route("**/overview?*", lambda r: r.fulfill(status=200, body="nothing", content_type="image/png"))
+    try:
+        token.save(site.store, "figd_test")
+        tab.goto("/projects/new/choose?title=x&link=https://www.figma.com/design/FILE/x")
+        expect(tab.locator("[data-design-failed]")).to_be_visible()
+        expect(tab.locator(".mark.on")).to_have_count(2)
     finally:
         site.figma.frames = before
 

@@ -17,6 +17,7 @@ API = "https://api.figma.com/v1"
 MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
 # Layers in a large frame that can be a screen, and the smallest size to look at.
 INNER, INNER_W, INNER_H = ("FRAME", "GROUP", "INSTANCE", "COMPONENT", "SECTION"), 200, 120
+OVERVIEW = 4096  # pixels of the longest side of the picture of a large frame
 GROUP_W, GROUP_H = 480, 240  # a group on the page itself: smaller ones are arrows and icons
 TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
 
@@ -81,7 +82,7 @@ class FigmaClient:
                 elif (child["type"] in ("FRAME", "COMPONENT", "GROUP", "INSTANCE") or _picture(child)) and (box := child.get("absoluteBoundingBox")):
                     if child["type"] not in ("FRAME", "COMPONENT") and (box["width"] < GROUP_W or box["height"] < GROUP_H or not child.get("visible", True)):
                         continue
-                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, "w": round(box["width"]), "h": round(box["height"])})
+                    found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, **_place(box)})
                     found.extend(inner_frames(child, page))
 
         progress.report("read")
@@ -96,7 +97,7 @@ class FigmaClient:
                 inside = inner_frames(layer, page)
                 again = {node, *(f["node_id"] for f in inside)}
                 name = listed["name"] if listed else layer["name"]
-                found = [{"node_id": node, "name": name, "type": layer["type"], "page": page, "w": round(box["width"]), "h": round(box["height"])},
+                found = [{"node_id": node, "name": name, "type": layer["type"], "page": page, **_place(box)},
                          *inside, *(f for f in found if f["node_id"] not in again and f.get("parent") != node)]
         return found
 
@@ -127,10 +128,24 @@ class FigmaClient:
                 progress.report("download", len(images), len(node_ids))
         return images
 
+    def overview(self, file_key: str, node: str, longest: float) -> bytes:
+        """The picture of a large frame, small enough to look at."""
+        links = self._get(f"/images/{file_key}", ids=node, format="png", scale=f"{min(2.0, max(0.02, OVERVIEW / max(longest, 1))):.3g}", use_absolute_bounds="true")["images"]
+        if not links.get(node):
+            raise FigmaError(f"Figma không xuất được ảnh của frame {node}.", "Kiểm tra frame có đang bị ẩn không.")
+        try:
+            return self._image(links[node])
+        except httpx.HTTPError:
+            raise FigmaError(f"Không tải được ảnh của frame {node}.", "Kiểm tra mạng rồi Sync lại.") from None
+
     def _image(self, link: str) -> bytes:
         r = self._files.get(link)
         r.raise_for_status()
         return r.content
+
+
+def _place(box: dict) -> dict:
+    return {"x": round(box["x"]), "y": round(box["y"]), "w": round(box["width"]), "h": round(box["height"])}
 
 
 def _picture(layer: dict) -> bool:
@@ -174,8 +189,7 @@ def inner_frames(top: dict, page: str) -> list[dict]:
             name = f"{top['name']} / {above(box) or n}"
         else:
             name = f"{own} / {above(box) or n}" if times[own] > 1 else own
-        found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"],
-                      "w": round(box["width"]), "h": round(box["height"])})
+        found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"], **_place(box)})
     return found
 
 

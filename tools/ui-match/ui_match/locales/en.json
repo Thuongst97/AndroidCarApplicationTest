@@ -411,7 +411,17 @@
   "Có {{ f.screens }} màn hình bên trong, đánh dấu để lấy tất cả": "Holds {{ f.screens }} screens, tick to take all of them",
   "Hiện {{ f.inside - f.screens }} frame khác bên trong": "Show {{ f.inside - f.screens }} other frames inside",
   "Tìm sâu hơn": "Look deeper",
-  "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video": "Slow pictures: the network or a firewall blocks the video"
+  "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video": "Slow pictures: the network or a firewall blocks the video",
+  "Chọn hết": "Select all",
+  "Bỏ chọn": "Clear",
+  "Cỡ ảnh": "Picture size",
+  "Chưa nhận ra màn hình nào trong design này. Bấm vào những item là màn hình.": "No screen was recognised in this design. Click the items that are screens.",
+  "Không tải được ảnh của design này. Vẫn chọn được bằng các khung và danh sách bên dưới.": "The picture of this design could not be loaded. The frames and the list below still work.",
+  "Chọn màn hình": "Choose the screens",
+  "Design này chứa nhiều item. Xem ảnh rồi chọn những item cần tạo test case.": "This design holds many items. Look at the picture and choose the ones that need a test case.",
+  "Chọn mọi màn hình": "Select all screens",
+  "Khung xanh là item sẽ lấy. Bấm vào một item trên ảnh để chọn hoặc bỏ chọn, kể cả popup.": "Items with a blue frame are taken. Click an item in the picture to add or remove it, also popups.",
+  "item đã chọn": "items selected"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -793,6 +803,7 @@
   "cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn": "size of a screen in Figma, for example 1920x720, when several screens are inside one large frame",
   "link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó": "link to the Figma file; the link of a frame takes only that frame, or the screens inside it",
   "mở web app, máy khác trong mạng cũng mở được": "open the web app, also for other computers on the network",
-  "chỉ cho máy này mở web app": "only this computer can open the web app"
+  "chỉ cho máy này mở web app": "only this computer can open the web app",
+  "Link Figma không đúng.": "The Figma link is not correct."
  }
 }
