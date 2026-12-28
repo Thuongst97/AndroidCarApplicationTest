@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from helpers import LAYERS, capture, figma_frame, moved, png, without
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from ui_match.services import compare_image, compare_spec, figma, matching, normalize
 from ui_match.services.compare_spec import DEFAULT_THRESHOLDS
@@ -285,6 +285,57 @@ def test_no_drawing_and_gradients_are_left_to_the_whole_picture():
     assert looks(side, side) == 100
     small = {"x": 100, "y": 100, "w": 6, "h": 6}
     assert compare_image.alike(button(), button(), small, small, shapes=True) == 100
+
+
+def test_another_color_of_the_same_icon_is_seen():
+    red = np.asarray(button(CHEVRON).image).copy()
+    white = (red > 200).all(2)
+    red[white] = (229, 72, 77)
+    assert looks(button(CHEVRON), normalize.Side(red, 400, 400, [])) < 60
+
+
+def card(*lines, word=0):
+    """A wide card with a gradient, an icon at its right and, with `word`, a long outline that is the same on both sides."""
+    ramp = np.linspace(40, 110, 400).astype(np.uint8)
+    im = Image.fromarray(np.dstack([np.tile(ramp, (400, 1)), np.tile(ramp // 2 + 20, (400, 1)), np.full((400, 400), 40, np.uint8)]))
+    draw = ImageDraw.Draw(im)
+    for line in lines:
+        draw.line([(320 + 2 * x, 130 + 2 * y) for x, y in line], fill=(255, 220, 180), width=4)
+    if word:
+        draw.rectangle([24, 104, 376, 206], outline=(255, 220, 180), width=2)
+    return normalize.Side(np.asarray(im), 400, 400, [])
+
+
+@pytest.mark.parametrize("word", [0, 1])
+def test_an_icon_on_a_gradient_and_beside_a_larger_drawing(word):
+    wide = {"x": 20, "y": 100, "w": 360, "h": 110}
+
+    def of(a, b):
+        return compare_image.alike(a, b, wide, wide, shapes=True)
+    square = [(4, 4), (20, 4), (20, 20), (4, 20), (4, 4)]
+    assert of(card(CHEVRON, word=word), card(CHEVRON, word=word)) == 100
+    assert of(card(CHEVRON, word=word), card(square, word=word)) < 80
+    assert of(card(CHEVRON, word=word), card(word=word)) < 80
+    assert compare_image.alike(card(CHEVRON), card(square), wide, wide) > 95, "the whole picture hardly changes"
+
+
+def text_side(scale, text="Driving assist"):
+    im = Image.new("RGB", (400 * scale, 200 * scale), (26, 28, 33))
+    ImageDraw.Draw(im).text((100 * scale, 80 * scale), text, font=ImageFont.load_default(16 * scale), fill=(242, 239, 234))
+    return normalize.Side(np.asarray(im), 400, 200, [])
+
+
+def test_text_drawn_for_another_density_is_the_same():
+    box = {"x": 98, "y": 78, "w": 112, "h": 24}
+    for a, b in ((1, 2), (2, 1), (1, 3)):
+        assert compare_image.alike(text_side(a), text_side(b), box, box) >= 95
+    assert compare_image.alike(text_side(1), text_side(2, "Xqmmng wxxkzt"), box, box) < 90
+
+
+def test_a_side_is_resized_as_a_whole():
+    side = text_side(2)
+    assert side.at(2) is side.image
+    assert side.at(1).shape[:2] == (200, 400) and side.at(1) is side.at(1)
 
 
 def test_nothing_to_compare():

@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .i18n import t
-from .services import codegen, device, figma, pipeline, report, runner, setup, start, token, workflow
+from .services import codegen, device, figma, pipeline, report, robolectric, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
@@ -89,6 +89,7 @@ def parser() -> argparse.ArgumentParser:
         c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
         if name == "run":
             c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
+            c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; chỉ để xem nhanh, chưa thay được device"))
             c.add_argument("--source", choices=("compose", "existing"), help=t("existing: dùng ảnh đã chụp, không cần device"))
             c.add_argument("--fix-round", type=int, choices=range(0, 4), default=0, metavar="0..3", help=t("vòng sửa thứ mấy của skill"))
     return p
@@ -213,7 +214,10 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    serials = pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
+    preview = getattr(a, "robolectric", False)
+    if preview and (source != "compose" or a.device or a.all_devices):
+        raise UserError("--robolectric không dùng chung với --device, --all-devices hoặc ảnh đã chụp.")
+    serials = [robolectric.SERIAL] if preview else pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
     s.commit()

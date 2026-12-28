@@ -1,8 +1,9 @@
 """Brings both sides to dp, with the origin at the top left of the compared area (plan 6.1)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -43,11 +44,22 @@ class Side:
     width: float  # dp
     height: float
     elements: list[dict]
+    _sizes: dict = field(default_factory=dict, repr=False)
 
     @property
     def scale(self) -> float:
         """Image pixels per dp."""
         return self.image.shape[1] / self.width
+
+    def at(self, scale: float) -> np.ndarray:
+        """The image with `scale` pixels per dp. Resized as a whole: cut first, each part would be rounded in its own way,
+        and thin letters of a small image would look different."""
+        size = max(1, round(self.width * scale)), max(1, round(self.image.shape[0] * scale / self.scale))
+        if size == self.image.shape[1::-1]:
+            return self.image
+        if size not in self._sizes:
+            self._sizes[size] = cv2.resize(self.image, size, interpolation=cv2.INTER_AREA)
+        return self._sizes[size]
 
 
 def load_rgb(path) -> np.ndarray:

@@ -60,6 +60,9 @@ Run it in the root of the app's repository:
 | `run` | Runs the Compose tests, compares, creates a report |
 | `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
+`run --robolectric` draws the screens on this computer: no device, no emulator, no APK
+([guide](docs/GUIDE.md#without-a-device-robolectric)). `verify` always needs a device.
+
 `--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
 gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.
 
@@ -79,7 +82,9 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
   picture looks the same. With only an image it counts
   cells of 16 × 16 px. The two scores cannot be compared with each other.
 - PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
-- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference. What is drawn on a plain background, such as an icon, is also compared alone and the lower of the two counts, because an icon covers only a few percent of its button.
+- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference. What is drawn on it, such as an icon, is also compared alone, in shape and color, and the lower of the two counts, because an icon covers only a few percent of its button.
+- An icon and a label under one `testTag` count as one text. To have the icon compared, give it its own `#name` in Figma and its own `testTag`.
+- Use a Figma picture with at least as many pixels as the device. In a smaller one, similar icons and thin borders look the same.
 - The corner radius comes from Figma, or is measured in the image when an older spec does not have it. On the device it is measured in the image.
 - Not compared: shadows, borders, font family and line spacing. They only show in the picture.
 - What cannot be measured is listed as not checked, and never counts as passed.

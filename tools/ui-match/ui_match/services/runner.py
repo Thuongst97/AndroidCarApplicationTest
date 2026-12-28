@@ -15,8 +15,8 @@ from sqlalchemy import delete, text
 from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
-from ..store import Store, UserError, add_capture, latest_capture, latest_design, parse_capture, read_json
-from . import cases, compare_image, compare_spec, matching, normalize, pipeline
+from ..store import Store, UserError, add_capture, latest_capture, latest_design, parse_capture, read_json, screens_of
+from . import cases, compare_image, compare_spec, matching, normalize, pipeline, robolectric
 from .device import Device, DeviceError, TestRun
 from .figma import FigmaError
 from .process import Cancelled, run as run_process
@@ -35,6 +35,8 @@ def create_run(s: Session, project: Project, screens: list[Screen], *, kind="com
         raise UserError("Chưa chọn screen nào.")
     if source == "compose" and not serial:
         raise UserError("Chưa chọn device để chạy Compose test.")
+    if serial == robolectric.SERIAL and kind == "verify":
+        raise UserError("Verify cần device thật hoặc emulator. Robolectric chỉ để xem nhanh khi đang viết UI.")
     if source == "compose":
         config = config_of(project)
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
@@ -74,6 +76,20 @@ def worst(states: list[str]) -> str:
 
 _repo_locks: dict[str, threading.Lock] = {}
 _builds: dict[tuple[str, int], str | None] = {}  # database and batch -> why its build failed, or None
+
+
+def preview_size(store: Store, s: Session, project: Project, config: RepoConfig) -> tuple[int, int, int]:
+    """Width, height (px) and density of the display that Robolectric plays: that of the last device, or else of the design."""
+    whole = [x for x in screens_of(s, project.id) if (y := config.screen(x.name)) and not y.component]
+    seen = [c for x in whole for c in s.exec(select(Capture).where(Capture.screen_id == x.id, Capture.source == "compose_test").order_by(Capture.id.desc()))
+            if c.device != robolectric.NAME]
+    if seen:
+        last = max(seen, key=lambda c: c.id)
+        return last.width_px, last.height_px, last.density_dpi
+    dpi = project.density_dpi or 160
+    frames = [normalize.frame_dp(read_json(store.design_file(d.id, "json")), dpi) for x in whole if (d := latest_design(s, x.id)) and d.has_spec]
+    w, h = max(frames, key=lambda f: f[0] * f[1], default=(1280, 800))
+    return round(w * dpi / 160), round(h * dpi / 160), dpi
 
 
 class Execution:
@@ -175,7 +191,18 @@ class Execution:
         code = pipeline.code_hash(config) if config else None
 
         device = user = None
-        if run.source == "compose":
+        if run.serial == robolectric.SERIAL:
+            with self.store.session() as s:
+                tests = [f"{config.test_class(config.screen(s.get(RunScreen, i).name))}#{s.get(RunScreen, i).name}" for i in ids]
+                device = robolectric.Robolectric(config, self._gradle, preview_size(self.store, s, project, config), tests)
+            info = device.info()
+            with self.store.session() as s:
+                row = s.get(Run, self.run_id)
+                row.device, row.device_build = info.model, info.build
+                s.add(row)
+                s.commit()
+            user = device.current_user()
+        elif run.source == "compose":
             device = self._device_factory(run.serial, tick=self.tick)
             info = device.info()
             with self.store.session() as s:

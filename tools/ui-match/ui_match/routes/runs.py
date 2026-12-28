@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import views
 from ..i18n import environment, language, t
 from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
-from ..services import report, runner, workflow
+from ..services import report, robolectric, runner, workflow
 from ..services.compare_spec import percent
 from ..store import UserError, iso, latest_capture, screens_of
 from .common import S, St, devices, find, go, page, wants_json
@@ -22,6 +22,11 @@ router = APIRouter()
 
 def image_url(rs: RunScreen, what: str) -> str:
     return f"/run-screens/{rs.id}/{what}.png"
+
+
+def live_serial(run: Run) -> str | None:
+    """The device to show while the run works. Robolectric draws nothing that can be watched."""
+    return None if run.serial == robolectric.SERIAL else run.serial
 
 
 @router.get("/projects/{project_id}/run")
@@ -76,7 +81,7 @@ def batch_page(request: Request, batch: int, s: S):
     states = [r.status for r in runs]
     return page(request, "batch.html", project=find(s, Project, runs[0].project_id), page="reports", batch=batch, table=table.items(),
                 result=runner.worst(states), active=not all(r.finished for r in runs),
-                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": r.serial, "active": not r.finished, "build": r.device_build,
+                runs=[{"id": r.id, "status": r.status, "device": r.device or r.serial, "serial": live_serial(r), "active": not r.finished, "build": r.device_build,
                        "violations": r.violations} for r in runs])
 
 
@@ -111,7 +116,7 @@ def run_progress(request: Request, run_id: int, s: S):
     rows = rows_of(s, run)
     log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
     return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
-                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": run.serial, "active": run.status in ("QUEUED", "RUNNING"),
+                run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": live_serial(run), "active": run.status in ("QUEUED", "RUNNING"),
                      "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "progress": progress_of(run, rows, len(find(s, Project, run.project_id).known_tests))})
 
 
