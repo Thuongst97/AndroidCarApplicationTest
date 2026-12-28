@@ -11,7 +11,7 @@ much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 Needs Python 3.11 or later, a JDK, and `adb` in PATH (or `ANDROID_HOME`).
 
-**In the repository of your app** (recommended): make the kit once with `python kit/make_kit.py <folder>`, unzip `ui-match-kit.zip`
+**In the repository of your app** (recommended): copy the folder [`release/ui-match`](../../release/ui-match)
 into the root of the app's repository, and run the setup. Colleagues pull the repository and only run the setup.
 
 | Windows | macOS, Linux |

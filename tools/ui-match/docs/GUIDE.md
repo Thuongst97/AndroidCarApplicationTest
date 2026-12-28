@@ -128,8 +128,10 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 ### Without a device: Robolectric
 
-Tick **Robolectric** on **Run comparison**, or run `ui-match run --screen <id> --robolectric`. Your screens are drawn on this computer with
+Untick the device and tick **Robolectric** on **Run comparison**, or run `ui-match run --screen <id> --robolectric`. Your screens are drawn on this computer with
 Android's own drawing code. No device, no emulator, and nothing changes in the build files of the app.
+
+![Robolectric on the page Run comparison](images/run.png)
 
 - **Use it while you write the UI.** After the first run, three screens take about 15 seconds.
 - The first run downloads Android for Robolectric, so it needs a connection to Maven.
@@ -149,8 +151,16 @@ Android's own drawing code. No device, no emulator, and nothing changes in the b
 - **PASS** of a screen: the score is at least 95% and no open difference is High.
 - **PASS** of an element: its place, size, text, font size, color and corner radius are right, and its picture is at least 95% like Figma. When only
   the picture is less alike, such as another icon or font, that is a Medium difference to look at. An icon is also compared alone, in shape and color, because it covers only a few percent of its button. Elements inside it are judged on their own. Both limits are in **Settings**.
+- **A screen that passes can still have Medium and Low differences.** A wrong icon, for example, is one of a few hundred criteria. Read the whole list before you verify.
 - **FAIL**: the UI differs from the design.
 - **ERROR**: it could not compare (build, device, wrong size). Fix the cause and run again.
+
+### For more exact results
+
+- **The Figma picture must not be smaller than the screen of the device.** In a small one, similar icons and thin borders look the same. **Designs** warns about it: sync again for a sharper one.
+- **Use the same font in Figma and in the app.** With another font, almost every text differs in width.
+- **Every layer `#tag` in Figma needs the same `testTag` in the app.** Without it the element is reported as missing, even when it is on the screen.
+- **Differences of up to 2 dp are not reported.** Change this in **Settings**.
 
 ### Verify
 

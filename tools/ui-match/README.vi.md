@@ -16,7 +16,7 @@ Có hai cách dùng:
 
 Cần Python 3.11 trở lên, JDK và `adb` trong PATH (hoặc đặt `ANDROID_HOME`).
 
-**Cài vào repo của app** (nên dùng): tạo bộ cài một lần bằng `python kit/make_kit.py <thư mục>`, giải nén `ui-match-kit.zip` vào gốc
+**Cài vào repo của app** (nên dùng): chép thư mục [`release/ui-match`](../../release/ui-match) vào gốc
 repo của app rồi chạy setup. Đồng nghiệp pull repo về và chỉ cần chạy setup.
 
 | Windows | macOS, Linux |
@@ -102,6 +102,9 @@ Skill cho coding agent nằm ở [`ui_match/skill`](ui_match/skill/SKILL.md). C�
 | Có thư mục skill riêng | `ui-match install-skill --dir <thư mục>` |
 | Không có skill, chỉ đọc file hướng dẫn | `ui-match install-skill --agents-md` |
 
+`ui-match run --robolectric` vẽ màn hình ngay trên máy, không cần device, emulator hay APK
+([hướng dẫn](docs/GUIDE.vi.md#không-cần-device-robolectric)). `verify` luôn cần device.
+
 Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0 PASS, 1 FAIL, 2 ERROR. ERROR là không
 so được (build lỗi, mất device, sai kích thước), không phải UI sai. Thêm `--out report/`
 để lưu file HTML và JSON.
@@ -130,7 +133,7 @@ Layer tên `#btn_temp_up` sẽ thành tag `btn_temp_up`. Frame không có layer 
 
 ## Kết quả được tính thế nào
 
-- Với spec Figma: đếm từng tiêu chí (có mặt, x, y, rộng, cao, chữ, cỡ chữ, độ đậm, màu). Với ảnh: đếm từng ô
+- Với spec Figma: đếm từng tiêu chí (có mặt, x, y, rộng, cao, chữ, cỡ chữ, độ đậm, màu, bo góc, hình ảnh). Với ảnh: đếm từng ô
   16 × 16 px. Hai điểm số này không so với nhau được.
 - PASS khi điểm từ 95% trở lên và không còn lỗi mức Cao nào chưa duyệt. Ngưỡng đổi trong **Cài đặt**.
 - Tiêu chí không đo được thì ghi là không kiểm tra được, không tính là đạt.
