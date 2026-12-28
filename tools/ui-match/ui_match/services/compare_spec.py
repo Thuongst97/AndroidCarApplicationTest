@@ -1,12 +1,12 @@
 """Compares measured values element by element (plan 6.3 and 6.5)."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 import numpy as np
 from skimage.color import deltaE_ciede2000, rgb2lab
 
-from .matching import Pair, normalize_text
+from .matching import Pair, normalize_text, untagged
 
 DEFAULT_THRESHOLDS = {
     "position_dp": 2.0, "size_dp": 2.0, "text_size_dp": 4.0, "delta_e": 2.0, "font_size_sp": 0.5,
@@ -18,10 +18,13 @@ DEFAULT_THRESHOLDS = {
 }
 
 CHECK_TEXT = {
-    "presence": "có mặt", "x": "vị trí x", "y": "vị trí y", "w": "chiều rộng", "h": "chiều cao",
+    "presence": "có mặt", "tag": "testTag", "x": "vị trí x", "y": "vị trí y", "w": "chiều rộng", "h": "chiều cao",
     "text": "nội dung chữ", "text_color": "màu chữ", "bg_color": "màu nền", "radius": "bo góc",
     "font_size": "cỡ chữ", "font_weight": "độ đậm chữ", "image": "hình ảnh", "region": "vùng khác nhau", "all": "tất cả",
 }
+
+# A bar, such as a slider, is at least this many times as wide as it is high.
+BAR_RATIO = 5
 
 
 @dataclass
@@ -97,13 +100,14 @@ def is_bare_text(element: dict) -> bool:
 
 
 def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None = None,
-            background=None, masked=None, image=None, corners=None) -> Result:
+            background=None, masked=None, image=None, corners=None, seen=None, free=()) -> Result:
     """`flags`: design id -> {required, ignored, dynamic}. `background(side, bounds)` samples the
     image and returns an rgb tuple, or None when the area has no single color. `masked(bounds)` says
     whether an element lies in a masked area. `image(pair, inside)` gives the % of the image of an element that is the
     same on both sides, without the elements inside it, or None when nothing is left of it.
-    `corners(side, bounds)` measures the four corner radii in dp."""
-    flags = flags or {}
+    `corners(side, bounds)` measures the four corner radii in dp. `seen(side, element)` gives the bounds of what the image
+    shows of an element. `free`: captured elements that belong to no pair."""
+    flags, free = flags or {}, list(free)
     result = Result("spec")
 
     def skip(d: dict, check: str, reason: str) -> None:
@@ -116,6 +120,12 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
             continue
         if c is None and (flag.get("required") or pair.confirmed):
             result.total += 1
+            if text := untagged(d, free):
+                # It is there, but nothing can be measured. Just as serious: nobody knows whether it is right.
+                free.remove(text)
+                result.findings.append(Finding(d["id"], "tag", "high" if flag.get("required") else "medium",
+                                               "có testTag", "có trên màn hình, chưa gắn testTag", None, d["bounds_dp"], text["bounds_dp"]))
+                continue
             result.findings.append(Finding(d["id"], "presence", "high" if flag.get("required") else "medium",
                                            "có", "không có", None, d["bounds_dp"], None))
             continue
@@ -135,7 +145,11 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
         check("presence", True, "high", "có", "có")
 
         bare = is_bare_text(d)
+        if seen and (visible := _visible(d, c, bare, thresholds, seen)):
+            d, c = ({**e, "bounds_dp": b} for e, b in zip((d, c), visible))
         for axis in ("x", "y", "w", "h"):
+            if axis == "w" and bare and flag.get("dynamic") and normalize_text(d["text"]) != normalize_text(c["text"]):
+                continue  # another text has another width
             expected, actual = d["bounds_dp"][axis], c["bounds_dp"][axis]
             limit = thresholds["position_dp"] if axis in "xy" else thresholds["text_size_dp" if bare else "size_dp"]
             offset = actual - expected
@@ -172,7 +186,7 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
             else:
                 skip(d, "radius", "Ảnh quá nhỏ, hoặc viền ngoài không đủ rõ để đo bo góc")
 
-        alike = image(pair, _inside(pair, pairs, flags)) if image and not flag.get("dynamic") else None
+        alike = image(replace(pair, design=d, capture=c), _inside(pair, pairs, flags)) if image and not flag.get("dynamic") else None
         if alike is not None:
             result.alike[d["id"]] = alike
             # Only for what is right so far: an element that is too wide looks different for that reason.
@@ -183,6 +197,29 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
             result.good.append({"element_id": d["id"], "label": d["text"], "checks": result.passed - before,
                                 "design_bounds": d["bounds_dp"], "device_bounds": c["bounds_dp"]})
     return result
+
+
+def _visible(d: dict, c: dict, bare: bool, thresholds: dict, seen) -> tuple[dict, dict] | None:
+    """The bounds to compare when the box of an element says more about how it was built than about how it looks:
+    a text that fills its row on one side only, or a slider whose touch area is in the box on one side only."""
+    a, b = d["bounds_dp"], c["bounds_dp"]
+    if bare:
+        axes, limit = "w", thresholds["text_size_dp"]
+    elif d["text"] is None and all(v["w"] >= BAR_RATIO * v["h"] for v in (a, b)):
+        axes, limit = "wh", thresholds["size_dp"]
+    else:
+        return None
+    if all(abs(a[v] - b[v]) <= limit for v in axes):
+        return None
+    sides = seen("design", d), seen("device", c)
+    if None in sides:
+        return None
+    room = [abs((a[v] - sides[0][v]) - (b[v] - sides[1][v])) for v in axes]
+    if max(room) <= 2 * limit:
+        return None  # both boxes fit equally well, so they can be compared
+    if bare:
+        return tuple({**box, "x": s["x"], "w": s["w"]} for box, s in zip((a, b), sides))
+    return sides
 
 
 def _inside(pair: Pair, pairs: list[Pair], flags: dict[str, dict]) -> list[Pair]:

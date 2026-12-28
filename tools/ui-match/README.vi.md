@@ -166,3 +166,5 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 Chữ trong code là tiếng Việt, bản tiếng Anh ở `ui_match/locales/en.json`. Thiếu bản dịch thì `tests/test_i18n.py` báo lỗi.
 Test dùng Figma giả và device giả, không cần mạng.
 Màn hình trực tiếp dùng phần server của scrcpy (Apache 2.0): [vendor](ui_match/vendor/README.md).
+
+Phần mềm nguồn mở đi kèm và giấy phép: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) (tiếng Anh).

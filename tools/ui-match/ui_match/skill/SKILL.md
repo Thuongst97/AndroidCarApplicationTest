@@ -118,6 +118,10 @@ computer and needs no APK. It counts as a fix round like any other run. Your beh
 | 1 | FAIL: the UI differs | Fix the code, highest severity first. Run again with `--fix-round <1..3>`. |
 | 2 | ERROR: could not compare | Not a fix round. Repair the build, the device or the settings. |
 
+`causes` in the JSON puts findings together that most likely have one cause: fix the cause, not each finding.
+`together`: the same offset, look at their shared container or spacing. `font`: another font than in Figma. `numbers`: maybe
+sample data, tell the person. `tag`: the element is on the screen without its `testTag`, add the tag.
+
 At most **3 fix rounds** per screen. Stop early when a round does not reduce the number of findings, or
 when another screen gets worse. Then keep the report and list what is left.
 

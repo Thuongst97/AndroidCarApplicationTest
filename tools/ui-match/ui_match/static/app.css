@@ -274,6 +274,13 @@ summary { cursor: pointer; }
 .fold > .inside { padding: 20px; }
 .folds { display: flex; gap: 8px; }
 .folds button { padding: 5px 10px; font-size: 13px; }
+.cause { border-bottom: 1px solid var(--line); border-left: 3px solid var(--low); }
+.cause.high { border-left-color: var(--high); } .cause.medium { border-left-color: #8f4700; }
+.cause:last-child { border-bottom: 0; }
+.cause > summary { flex-wrap: nowrap; }
+.cause .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cause .what > .small:last-child { display: block; margin-top: 2px; }
+.cause .count { white-space: nowrap; }
 .finding { display: grid; grid-template-columns: 34px minmax(170px, 1.3fr) minmax(300px, 1.5fr) 164px auto; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: center; }
 .finding:last-child { border-bottom: 0; }
 .finding.focus { background: var(--accent-soft); }

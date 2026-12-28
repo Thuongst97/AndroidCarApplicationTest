@@ -70,7 +70,6 @@
   "Ô tô đỏ là chỗ hai ảnh khác nhau": "Red cells are where the images differ",
   ", chỉ để tham khảo, không tính điểm": ". For reference only, not part of the score",
   "Các vùng khác nhau": "Differences",
-  "{{ findings|length }} khác biệt": "Differences: {{ findings|length }}",
   "Người duyệt": "Reviewer",
   "Không có khác biệt nào vượt ngưỡng.": "No difference is above the thresholds.",
   "<b>{{ not_checked|length }} mục không kiểm tra được</b>, không tính là đạt": "<b>Not checked: {{ not_checked|length }}</b>. These do not count as passed",
@@ -402,7 +401,10 @@
   "Kiểu nối": "Connection",
   "Chưa có device": "No device",
   "Không cần device": "No device needed",
-  "Vẽ màn hình ngay trên máy này để xem nhanh khi đang viết UI. Không dùng để Verify được. Lần đầu tải thư viện mất vài phút.": "Draws the screens on this computer, for a quick look while you write the UI. It cannot be used to verify. The first time it downloads libraries for a few minutes."
+  "Vẽ màn hình ngay trên máy này để xem nhanh khi đang viết UI. Không dùng để Verify được. Lần đầu tải thư viện mất vài phút.": "Draws the screens on this computer, for a quick look while you write the UI. It cannot be used to verify. The first time it downloads libraries for a few minutes.",
+  "{{ findings|length }} khác biệt": "Differences: {{ findings|length }}",
+  "{{ c.findings|length }} khác biệt": "Differences: {{ c.findings|length }}",
+  ", từ {{ s.causes|length }} nguyên nhân": ", likely causes: {{ s.causes|length }}"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -770,6 +772,18 @@
   "vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; chỉ để xem nhanh, chưa thay được device": "draw the screens on this computer with Robolectric, without a device; for a quick look, it does not replace a device",
   "--robolectric không dùng chung với --device, --all-devices hoặc ảnh đã chụp.": "--robolectric cannot be used together with --device, --all-devices or existing captures.",
   "Test đã chạy nhưng không có file {}.": "The test ran but there is no file {}.",
-  "Chưa có file test được sinh, hoặc file đã cũ. Chạy ui-match gen trước.": "The generated test files are missing or old. Run ui-match gen first."
+  "Chưa có file test được sinh, hoặc file đã cũ. Chạy ui-match gen trước.": "The generated test files are missing or old. Run ui-match gen first.",
+  "có testTag": "has a testTag",
+  "có trên màn hình, chưa gắn testTag": "on the screen, without a testTag",
+  "{} phần tử chưa gắn testTag": "{} elements have no testTag",
+  "Có trên màn hình nhưng không đo được. Gắn testTag trong code app rồi chạy lại.": "They are on the screen but cannot be measured. Add the testTag in the app and run again.",
+  "{} chữ cùng hẹp hơn khoảng {}%": "{} texts are all about {}% narrower",
+  "{} chữ cùng rộng hơn khoảng {}%": "{} texts are all about {}% wider",
+  "Có thể do Figma và app dùng font khác nhau.": "Figma and the app may use different fonts.",
+  "{} chữ chỉ khác con số": "{} texts differ only in their numbers",
+  "Có thể là dữ liệu mẫu. Nếu đúng vậy, đánh dấu chữ động trong Ghép thành phần.": "This may be sample data. If so, mark them as dynamic text in Match elements.",
+  "{} phần tử lệch giống nhau": "{} elements are off in the same way",
+  "{} đến {}dp": "{} to {}dp",
+  "{} so với khung chứa nó": "{} inside their container"
  }
 }

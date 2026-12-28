@@ -38,6 +38,21 @@ def _overlap(a: dict, b: dict) -> float:
     return inter / (a["w"] * a["h"] + b["w"] * b["h"] - inter)
 
 
+def untagged(d: dict, free: list[dict]) -> dict | None:
+    """The text of a design element that has no counterpart, when the device shows it without a tag of its own: the
+    only one there is, or the one inside the box where the element should be."""
+    text = normalize_text(d["text"])
+    if not text or owner(d["id"]):
+        return None
+    found = [c for c in free if owner(c["id"]) and normalize_text(c["text"]) == text]
+    if len(found) == 1:
+        return found[0]
+    b = d["bounds_dp"]
+    inside = [c for c in found if b["x"] <= c["bounds_dp"]["x"] + c["bounds_dp"]["w"] / 2 <= b["x"] + b["w"]
+              and b["y"] <= c["bounds_dp"]["y"] + c["bounds_dp"]["h"] / 2 <= b["y"] + b["h"]]
+    return inside[0] if len(inside) == 1 else None
+
+
 def match(design: list[dict], capture: list[dict], saved: dict[str, dict] | None = None,
           generated: dict[str, str] | None = None) -> tuple[list[Pair], list[dict]]:
     """Returns one Pair per design element, and the captured elements left over.

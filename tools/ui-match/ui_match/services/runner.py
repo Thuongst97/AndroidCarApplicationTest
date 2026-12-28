@@ -398,7 +398,7 @@ def measure(store: Store, project: Project, screen: Screen, design: Design, capt
         config = config_of(project)
         lock = config.read_lock()["screens"].get(screen.name, {}).get("elements", {}) if config else {}
         flags = flags_of(screen, spec, lock)
-        pairs, _ = matching.match(d.elements, c.elements, screen.mapping, {n: e["tag"] for n, e in lock.items()})
+        pairs, free = matching.match(d.elements, c.elements, screen.mapping, {n: e["tag"] for n, e in lock.items()})
 
         def masked(b: dict) -> bool:
             x, y = b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
@@ -414,7 +414,8 @@ def measure(store: Store, project: Project, screen: Screen, design: Design, capt
 
         result = compare_spec.compare(pairs, thresholds, flags,
                                       lambda side, b: normalize.dominant_color(d if side == "design" else c, b), masked, alike,
-                                      lambda side, b: normalize.corner_radii(d if side == "design" else c, b))
+                                      lambda side, b: normalize.corner_radii(d if side == "design" else c, b),
+                                      lambda side, e: normalize.seen_bounds(d if side == "design" else c, e), free)
     else:
         result = image.result
     return d, c, image, result

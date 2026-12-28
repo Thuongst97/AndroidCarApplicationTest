@@ -140,6 +140,15 @@ Android's own drawing code. No device, no emulator, and nothing changes in the b
 
 ### Decide on each difference
 
+Differences that most likely have one cause are **one line**. Click it to see each of them. There are four kinds:
+
+- **Off in the same way**: several elements are off by the same distance, mostly because of their container or a shared gap.
+- **Texts that are all narrower or wider**: Figma and the app may use different fonts.
+- **Texts that differ only in their numbers**: maybe sample data. If so, mark them as **Dynamic text** in **Match elements**.
+- **No testTag**: the element is on the screen, but it cannot be measured.
+
+This is only for reading. It does not change the score, or PASS and FAIL.
+
 | Button | Use it when | Next run |
 |---|---|---|
 | **Real bug** | The code is wrong | Still reported |
@@ -159,7 +168,7 @@ Android's own drawing code. No device, no emulator, and nothing changes in the b
 
 - **The Figma picture must not be smaller than the screen of the device.** In a small one, similar icons and thin borders look the same. **Designs** warns about it: sync again for a sharper one.
 - **Use the same font in Figma and in the app.** With another font, almost every text differs in width.
-- **Every layer `#tag` in Figma needs the same `testTag` in the app.** Without it the element is reported as missing, even when it is on the screen.
+- **Every layer `#tag` in Figma needs the same `testTag` in the app.** Without it the element cannot be measured: a button with a text is reported as having no testTag, an icon as missing.
 - **Differences of up to 2 dp are not reported.** Change this in **Settings**.
 
 ### Verify

@@ -13,6 +13,35 @@ DIRECTION = {"x": ("Lệch trái {}", "Lệch phải {}"), "y": ("Lệch lên {}
              "radius": ("Bo ít hơn {}", "Bo nhiều hơn {}")}
 
 
+def cause(kind: str, findings: list[dict], elements: list[str], offsets: list[tuple]) -> dict:
+    """One line of the report. `findings` are views of findings."""
+    n = len(elements)
+    detail = ""
+    if kind == "tag":
+        title, detail = t(f"{n} phần tử chưa gắn testTag"), t("Có trên màn hình nhưng không đo được. Gắn testTag trong code app rồi chạy lại.")
+    elif kind == "font":
+        percents = sorted(abs(f["actual"] / f["expected"] - 1) * 100 for f in findings)
+        narrow = findings[0]["actual"] < findings[0]["expected"]
+        amount = number(round(percents[len(percents) // 2]))
+        title = t(f"{n} chữ cùng hẹp hơn khoảng {amount}%" if narrow else f"{n} chữ cùng rộng hơn khoảng {amount}%")
+        detail = t("Có thể do Figma và app dùng font khác nhau.")
+    elif kind == "numbers":
+        title, detail = t(f"{n} chữ chỉ khác con số"), t("Có thể là dữ liệu mẫu. Nếu đúng vậy, đánh dấu chữ động trong Ghép thành phần.")
+    elif kind == "together":
+        title, parts = t(f"{n} phần tử lệch giống nhau"), []
+        for check, low, high, inside in offsets:
+            least, most = (number(round(v, 1)) for v in sorted((abs(low), abs(high))))
+            text = t(DIRECTION[check][high > 0].format(f"{most}dp" if least == most else t(f"{least} đến {most}dp")))
+            parts.append(t(f"{text} so với khung chứa nó") if inside else text)
+        detail = ", ".join(parts)
+    else:
+        title = elements[0]
+        detail = ", ".join(dict.fromkeys(f["check_text"] for f in findings))
+    severity = min((f["severity"] for f in findings), key=SEVERITY_ORDER.get)
+    return {"kind": kind, "title": title, "detail": detail, "severity": severity, "findings": findings, "elements": elements,
+            "id": findings[0]["id"], "is_new": any(f["is_new"] for f in findings)}
+
+
 def shape(width: float, height: float) -> str:
     """Displays in cars go from 5:3 to more than 10:1. A wide one needs the full width of the page,
     and a strip is also looked at zone by zone."""

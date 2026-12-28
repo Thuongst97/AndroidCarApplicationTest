@@ -21,7 +21,7 @@
   <div class="body">
     <div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b>{{ m.verdict(s.result) }}</div>
     {% if s.error %}<p>{{ s.error|t }}</p>{% else %}<div>{{ m.score_line(s.score) }}</div>
-    <p class="small">{{ s.high }} cao, {{ s.medium }} vừa, {{ s.low }} thấp{% if s.new %}. <b>{{ s.new }} lỗi mới</b>{% endif %}</p>
+    <p class="small">{{ s.high }} cao, {{ s.medium }} vừa, {{ s.low }} thấp{% if s.causes %}, từ {{ s.causes|length }} nguyên nhân{% endif %}{% if s.new %}. <b>{{ s.new }} lỗi mới</b>{% endif %}</p>
     <a class="cover" href="{{ s.href }}">Xem chi tiết</a>{% endif %}
   </div>
 </article>

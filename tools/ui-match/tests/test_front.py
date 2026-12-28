@@ -441,8 +441,22 @@ def test_filters_of_the_report(site, tab):
     assert green != red
 
 
+def test_differences_with_one_cause_are_one_line(site, tab):
+    tab.goto("/runs/1/screens/1")
+    cause = tab.locator("details.cause:visible").first
+    inside = cause.locator(".finding")
+    assert inside.count() > 1 and not inside.first.is_visible()
+    assert str(inside.count()) in cause.locator("summary .count").inner_text()
+    # Its number in the picture opens the line, and the group that the line is in.
+    id = inside.first.get_attribute("data-finding")
+    tab.locator("details[data-fold=group]").evaluate_all("all => all.forEach(d => { d.open = false; })")
+    tab.locator(f".only-side .box[data-focus-finding='{id}']").first.evaluate("e => e.click()")
+    expect(inside.first).to_be_visible()
+
+
 def test_details_of_a_difference(site, tab):
     tab.goto("/runs/1/screens/1")
+    tab.locator("details.cause:visible > summary").first.click()
     finding = tab.locator(".finding:has([data-closer]):visible").first
     button = finding.locator("[data-closer]")
     button.click()

@@ -111,3 +111,5 @@ python -m pytest
 
 The source text of the web app is Vietnamese, the English is in `ui_match/locales/en.json`; a test fails when a translation is missing. The tests use
 a fake Figma and a fake device. The live screen uses the server part of scrcpy (Apache 2.0): [vendor](ui_match/vendor/README.md).
+
+Open source software in UI Match and its licenses: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
