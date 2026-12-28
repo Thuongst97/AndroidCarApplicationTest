@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -44,12 +45,28 @@ def parse_link(link: str) -> tuple[str, str | None]:
     return key, node.replace("-", ":") if node else None
 
 
+def parse_links(text: str) -> tuple[str, list[str], bool]:
+    """One link or several of one file. Several name one screen each: then the last value is True."""
+    links = list(dict.fromkeys(text.split())) or [""]
+    if len(links) == 1:
+        key, node = parse_link(links[0])
+        return key, [node] if node else [], False
+    found = [parse_link(x) for x in links]
+    if len({key for key, _ in found}) > 1:
+        raise FigmaError("Các link này thuộc nhiều file Figma khác nhau.", "Mỗi lần chỉ dán link của một file.")
+    if at := next((n for n, (_, node) in enumerate(found, 1) if not node), None):
+        raise FigmaError(f"Link thứ {at} không trỏ tới màn hình nào.", "Trong Figma, bấm chuột phải vào frame của màn hình, chọn Copy link to selection.")
+    return found[0][0], list(dict.fromkeys(node for _, node in found)), True
+
+
 class FigmaClient:
     def __init__(self, token: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
         self._api = httpx.Client(base_url=API, headers={"X-Figma-Token": token}, timeout=180, transport=transport)  # many large frames take Figma a while
         # Image links point to another host, which must not receive the token.
         self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
         self._sleep = sleep
+        self.partial = False  # whether the last design was too much for Figma, and lacks its deepest layers
+        self._read: dict[tuple[str, str], dict] = {}  # large designs are slow: read each only once
 
     def _get(self, path: str, **params) -> dict:
         for attempt in range(3):
@@ -129,6 +146,61 @@ class FigmaClient:
                 found = [*(f for f in rest[:at] if f), *new, *(f for f in rest[at:] if f)]
         return found
 
+    def version(self, file_key: str) -> str | None:
+        """Changes with every edit of the file. Has a limit of its own, per minute. None: the token may not ask for it."""
+        try:
+            return str(self._get(f"/files/{file_key}/meta")["file"]["version"])
+        except (FigmaError, KeyError, TypeError):
+            return None
+
+    def know(self, file_key: str, layers: dict[str, dict]) -> None:
+        """Layers that were read before, so that Figma is not asked again."""
+        for node, layer in layers.items():
+            self._read.setdefault((file_key, node), layer)
+
+    def known(self, file_key: str) -> dict[str, dict]:
+        return {node: layer for (key, node), layer in self._read.items() if key == file_key}
+
+    def layers(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
+        """Like `nodes`, but without the ones that are gone."""
+        if missing := [n for n in dict.fromkeys(node_ids) if (file_key, n) not in self._read]:
+            data = self._get(f"/files/{file_key}/nodes", ids=",".join(missing))["nodes"]
+            self.know(file_key, {n: data[n]["document"] for n in missing if data.get(n)})
+        return {n: self._read[file_key, n] for n in node_ids if (file_key, n) in self._read}
+
+    def outline(self, file_key: str, node: str | None = None) -> list[dict]:
+        """Every layer that is large enough to be a screen, at any depth, with the words that say what it is. One call, two when Figma refuses all layers at once.
+        The layers themselves are then known, too."""
+        progress.report("read")
+        self.partial = False
+        if node:
+            top = (self._whole(file_key, [node]).get(node) or {}).get("document")
+            if not top:
+                raise FigmaError(f"Không tìm thấy frame {node} trong file Figma.", "Frame có thể đã bị xóa.")
+            pages = [top]
+        else:
+            try:
+                pages = self._get(f"/files/{file_key}")["document"]["children"]
+            except FigmaError as e:
+                if not e.heavy:
+                    raise
+                raise FigmaError("File Figma này quá lớn để đọc một lần.", "Dùng link của trang, section hoặc frame lớn chứa các screen cần lấy.") from None
+        def remember(layer: dict) -> None:
+            for child in layer.get("children", []):
+                if child["type"] in INNER:
+                    self._read[file_key, child["id"]] = child
+                remember(child)
+
+        found = []
+        for page in pages:
+            if not self.partial:
+                self._read[file_key, page["id"]] = page
+                remember(page)
+            if (box := page.get("absoluteBoundingBox")) and page["type"] != "SECTION":
+                found.append({"node_id": page["id"], "name": page["name"], "type": page["type"], "page": page["id"], **_place(box), "title": "", "path": [], "texts": texts_in(page)})
+            found.extend(inner_frames(page, page["id"], words=True))
+        return [f for f in found if f["type"] != "SECTION"]
+
     def _whole(self, file_key: str, node_ids: list[str]) -> dict:
         """With every layer in them. A design that is too much for Figma at once is read as far as is reasonable."""
         try:
@@ -136,15 +208,36 @@ class FigmaClient:
         except FigmaError as e:
             if not e.heavy:
                 raise
+            self.partial = True
             return self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids), depth=DEPTH)["nodes"]
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
         progress.report("read")
-        data = self._get(f"/files/{file_key}/nodes", ids=",".join(dict.fromkeys(node_ids)))["nodes"]
-        missing = [n for n in node_ids if not data.get(n)]
-        if missing:
-            raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
-        return {n: data[n]["document"] for n in node_ids}
+        wanted = [n for n in dict.fromkeys(node_ids) if (file_key, n) not in self._read]
+        if wanted:
+            path = f"/files/{file_key}/nodes"
+            try:
+                data = self._get(path, ids=",".join(wanted))["nodes"]
+            except FigmaError as e:
+                if not e.heavy or len(wanted) == 1:
+                    raise
+                data = {}
+                for i, n in enumerate(wanted):  # too much for Figma at once
+                    progress.report("read", i, len(wanted))
+                    data |= self._get(path, ids=n)["nodes"]
+            if missing := [n for n in wanted if not data.get(n)]:
+                raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
+            self._read |= {(file_key, n): data[n]["document"] for n in wanted}
+        return {n: self._read[file_key, n] for n in node_ids}
+
+    def exactly(self, file_key: str, node_ids: list[str]) -> list[dict]:
+        """Like `frames`, but only these, because a person said that each is one screen."""
+        found = []
+        for node, layer in self.nodes(file_key, node_ids).items():
+            if layer["type"] in ("SECTION", "CANVAS") or not layer.get("absoluteBoundingBox"):
+                raise FigmaError(f"“{layer['name']}” không phải một màn hình.", "Đây là section hoặc cả trang. Chọn frame của màn hình bên trong nó rồi copy link lại.")
+            found.append({"node_id": node, "name": layer["name"], "type": layer["type"], "page": "", **_place(layer["absoluteBoundingBox"])})
+        return found
 
     def screens(self, file_key: str, node_ids: list[str], scale: float) -> tuple[dict[str, dict], dict[str, bytes]]:
         """The layers and the picture of each. A node id can be a region that a person drew, see region.py."""
@@ -204,6 +297,28 @@ class FigmaClient:
         except httpx.HTTPError:
             raise FigmaError(f"Không tải được ảnh của frame {node}.", "Kiểm tra mạng rồi Sync lại.") from None
 
+    def pictures(self, file_key: str, node_ids: list[str], kind: str, scale: float) -> dict[str, bytes]:
+        """Single layers as `svg` or `png`. What Figma cannot draw, such as an empty layer, is left out."""
+        progress.report("render")
+        links = {}
+        for i in range(0, len(node_ids), 100):
+            links |= self._get(f"/images/{file_key}", ids=",".join(node_ids[i:i + 100]), format=kind, scale=f"{scale:g}", **({"use_absolute_bounds": "true"} if kind == "png" else {}))["images"]
+        return self._all({n: links[n] for n in node_ids if links.get(n)})
+
+    def fills(self, file_key: str, refs: list[str]) -> dict[str, bytes]:
+        """The pictures that were put into the design, as they are. Does not count against the monthly limit of a View seat."""
+        links = self._get(f"/files/{file_key}/images")["meta"]["images"]
+        return self._all({r: links[r] for r in dict.fromkeys(refs) if links.get(r)})
+
+    def _all(self, links: dict[str, str]) -> dict[str, bytes]:
+        def one(link: str) -> bytes | None:
+            try:
+                return self._image(link)
+            except httpx.HTTPError:
+                return None
+        with ThreadPoolExecutor(4) as pool:
+            return {n: data for n, data in zip(links, pool.map(one, links.values())) if data}
+
     def _image(self, link: str) -> bytes:
         r = self._files.get(link)
         r.raise_for_status()
@@ -219,44 +334,67 @@ def _picture(layer: dict) -> bool:
     return any(f.get("type") == "IMAGE" and f.get("visible", True) for f in layer.get("fills") or [])
 
 
-def _nameless(name: str) -> bool:
+def nameless(name: str) -> bool:
     """`Frame 12`, `Group 3`, `1920x720`, `2.1`: a name that Figma made, or that only says the size or a number."""
     return bool(re.fullmatch(r"[\d.\s]+", name)) or bool(re.fullmatch(r"(?i)(frame|group|section|instance|component|screen|image|untitled)?[\s_-]*\d*(\s*[x×]\s*\d+)?", name.strip()))
 
 
-def inner_frames(top: dict, page: str) -> list[dict]:
+def inner_frames(top: dict, page: str, words: bool = False) -> list[dict]:
     """What is inside a top-level frame and large enough to be a screen. Designers often draw several screens with notes and
-    arrows on one large frame. A layer without a real name is called after the text above it."""
+    arrows on one large frame. A layer without a real name is called after the text above it.
+    `words`: also the `title` above each, the `path` of names that lead to it, and the `texts` in it."""
     layers, texts = [], []
 
-    def walk(node: dict, outer: dict) -> None:
+    def walk(node: dict, outer: dict | None, path: tuple[str, ...]) -> None:
         for child in node.get("children", []):
             box = child.get("absoluteBoundingBox")
             if not child.get("visible", True) or not box:
                 continue
             if child["type"] == "TEXT":
-                texts.append((child.get("characters", ""), box))
+                texts.append((box["y"] + box["height"], child.get("characters", ""), box))
             large = (child["type"] in INNER or _picture(child)) and box["width"] >= INNER_W and box["height"] >= INNER_H
             if large and box != outer:
-                layers.append((child, box))
-            walk(child, box if large else outer)
+                layers.append((child, box, path))
+            walk(child, box if large else outer, (*path, child["name"].strip()) if large else path)
 
-    walk(top, top["absoluteBoundingBox"])
+    walk(top, top.get("absoluteBoundingBox"), (top.get("name", ""),))
+    texts.sort(key=lambda t: t[0])
+    ends = [t[0] for t in texts]
 
     def above(box: dict) -> str | None:
-        near = [(box["y"] - b["y"] - b["height"], " ".join(text.split())) for text, b in texts
-                if min(b["x"] + b["width"], box["x"] + box["width"]) > max(b["x"], box["x"]) and 0 <= box["y"] - b["y"] - b["height"] <= box["height"] / 4]
+        near = [(box["y"] - end, " ".join(text.split())) for end, text, b in texts[bisect_left(ends, box["y"] - box["height"] / 4):bisect_right(ends, box["y"])]
+                if min(b["x"] + b["width"], box["x"] + box["width"]) > max(b["x"], box["x"])]
         return next((t for _, t in sorted(near) if 0 < len(t) <= 60), None)
 
-    times, found = Counter(layer["name"].strip() for layer, _ in layers), []
-    for n, (layer, box) in enumerate(layers, 1):
+    times, found = Counter(layer["name"].strip() for layer, _, _ in layers), []
+    for n, (layer, box, path) in enumerate(layers, 1):
         own = layer["name"].strip()
-        if _nameless(own):
-            name = f"{top['name']} / {above(box) or n}"
+        if nameless(own):
+            name = f"{top.get('name', '')} / {above(box) or n}"
         else:
             name = f"{own} / {above(box) or n}" if times[own] > 1 else own
         found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"], **_place(box)})
+        if words:
+            found[-1] |= {"title": above(box) or "", "path": list(path), "texts": texts_in(layer)}
     return found
+
+
+def texts_in(layer: dict, most: int = 40) -> list[str]:
+    """What can be read on it, each once."""
+    found: dict[str, None] = {}
+
+    def walk(node: dict) -> None:
+        for child in node.get("children", []):
+            if len(found) >= most:
+                return
+            if not child.get("visible", True):
+                continue
+            if child["type"] == "TEXT" and 0 < len(text := " ".join(child.get("characters", "").split())) <= 60:
+                found[text] = None
+            walk(child)
+
+    walk(layer)
+    return list(found)
 
 
 def _ends(layer: dict, level: int) -> bool:

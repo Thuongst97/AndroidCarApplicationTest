@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Tạo project{% endblock %}
 {% block width %}narrow{% endblock %}
-{% macro figma_fields(hint, required) %}<label class="field">Link Figma<input type="url" name="link" {{ "required" if required }} placeholder="https://www.figma.com/design/…"><span class="hint">{{ hint }}</span></label>
-{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong database của UI Match.</span></label>{% endif %}{% endmacro %}
+{% macro figma_fields(empty) %}<fieldset class="sources"><legend>Thiết kế Figma</legend>
+<label class="drop" data-drop><b>Kéo file từ plugin UI Match vào đây, hoặc bấm để chọn</b><span class="hint" data-filename>Chọn đúng các màn hình ngay trong Figma. Không cần token.</span><input type="file" name="design" accept=".json,application/json" style="max-width:260px"></label>
+{% include "_plugin.html" %}
+<p class="or small muted"><span>hoặc</span></p>
+<label class="field">Link Figma<textarea name="link" rows="3" placeholder="https://www.figma.com/design/…"></textarea><span class="hint">Dán link từng màn hình, mỗi dòng một link: chuột phải vào frame trong Figma, Copy link to selection. Một link của cả file thì UI Match tự tìm màn hình. {{ empty }}</span></label>
+{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Cần quyền file_content:read, thêm file_metadata:read để kiểm tra design mới mà không tốn lượt gọi. Token được lưu trong database của UI Match.</span></label>{% endif %}</fieldset>{% endmacro %}
 {% block main %}
 <div class="head"><div><h1>Tạo project</h1><p>Bạn muốn làm gì với thiết kế Figma?</p></div></div>
 <div class="stack starts">
@@ -12,13 +16,13 @@
   <label class="choice"><input type="radio" name="kind" value="figma"><span><b>Chỉ xem thiết kế, so ảnh</b> <span class="small muted">Không cần repo</span>
     <span class="what">Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.</span></span></label>
 </div>
-<form class="panel stack for-repo" style="gap:16px" method="post" action="/projects" data-progress="link"><input type="hidden" name="review" value="1">
+<form class="panel stack for-repo" style="gap:16px" method="post" action="/projects" data-progress="link design"><input type="hidden" name="review" value="1">
 <label class="field">Thư mục repo<input type="text" name="repo_dir" value="{{ repo }}" required placeholder="/home/me/climate hoặc C:\work\climate"><span class="hint">Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.</span></label>
-{{ figma_fields("Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu repo đã có ui-match/screens.yaml.", false) }}
+{{ figma_fields("Để trống nếu repo đã có ui-match/screens.yaml.") }}
 <div><button class="primary">Tạo project</button></div></form>
-<form class="panel stack for-figma" style="gap:16px" method="post" action="/projects" data-progress="link"><input type="hidden" name="review" value="1">
+<form class="panel stack for-figma" style="gap:16px" method="post" action="/projects" data-progress="link design"><input type="hidden" name="review" value="1">
 <label class="field">Tên project<input type="text" name="title" required maxlength="100" placeholder="Climate"></label>
-{{ figma_fields("Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó. Để trống nếu bạn upload ảnh thiết kế.", false) }}
+{{ figma_fields("Để trống nếu bạn upload ảnh thiết kế.") }}
 <div><button class="primary">Tạo project</button></div></form>
 </div>
 {% include "_progress.html" %}

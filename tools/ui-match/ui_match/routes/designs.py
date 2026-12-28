@@ -1,23 +1,28 @@
 """Designs and quick captures, and the images of both."""
 from __future__ import annotations
 
+import io
 import re
 import time
+import zipfile
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response
 
+from ..i18n import t
 from ..models import Capture, Design, Project
-from ..services import cases, pipeline, progress, region, start, token, workflow
+from ..services import assets, cases, design, exported, pick, pipeline, progress, region, review, start, token, workflow
 from ..services import devices as book
+from ..services.approvals import digest
 from ..services.device import DeviceError
-from ..services.figma import FigmaError, parse_link
+from ..services.figma import FigmaError, parse_links
 from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
-from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
+from ..store import MAX_UPLOAD, UserError, Store, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
 from .common import S, St, chosen_frames, devices, find, go, page, project_info, statuses, wants_json
 
@@ -68,7 +73,7 @@ def designs(request: Request, project_id: int, s: S, store: St, tab: str = "figm
     project = find(s, Project, project_id)
     rows = [r for x in screens_of(s, project.id) if (r := design_row(store, s, project, x))]
     link = f"https://www.figma.com/design/{project.figma_file}" if project.figma_file else None
-    return page(request, "designs.html", project=project, page="designs", tab="upload" if tab == "upload" else "figma", screens=rows,
+    return page(request, "designs.html", project=project, page="designs", updates=last_check(store, project), tab=tab if tab in ("upload", "plugin") else "figma", screens=rows,
                 link=link, token={"saved": bool(token.get(request.app.state.store)), "where": token.where()})
 
 
@@ -95,8 +100,8 @@ def _holds(a: dict, b: dict) -> bool:
 
 
 def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo: bool, project: Project | None = None, known: dict | None = None,
-                 parts: set | None = None, capture: Capture | None = None) -> dict:
-    """What the list of frames and the pictures to choose from show. `known`: node id -> screen of the project."""
+                 parts: set | None = None, capture: Capture | None = None, exact: bool = False) -> dict:
+    """What the list of frames and the pictures to choose from show. `known`: node id -> screen of the project. `exact`: a person named these frames."""
     known, parts = known or {}, parts or set()
     scale = (project.density_dpi or 160) / 160 if project and project.frame_unit == "px" else 1
     sizes = [(capture.width_px / capture.density_dpi * 160 * scale, capture.height_px / capture.density_dpi * 160 * scale), (capture.width_px, capture.height_px)] if capture else []
@@ -104,9 +109,10 @@ def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo
     start.arrange(frames, sizes)
     # Looking further into one frame leaves the choice for the others as it was.
     for node in [*([] if known else [linked]), *([inside] if inside else [])]:
-        if node in nodes and any(f["type"] in start.WHOLE or f["node_id"] == node for f in frames):
+        if not exact and node in nodes and any(f["type"] in start.WHOLE or f["node_id"] == node for f in frames):
             suggested |= {f["node_id"] for f in start.choose(frames, node, [], False, sizes)[0]}
-    large, used = start.designs(frames, sizes), set(known.values())
+    large, used = [] if exact else start.designs(frames, sizes), set(known.values())
+    small = {f["node_id"] for f in start.exact(frames) if f["component"]} if exact else set()
     unclear = {f["node_id"] for f in large if not f.get("board")}  # no screen recognised: show everything
     if not inside:
         suggested -= unclear  # a title, a table and many screens in one: a person says what is a screen
@@ -119,11 +125,11 @@ def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo
         f["screen_id"] = known.get(f["node_id"]) or (start.screen_id(f["name"], used) if in_repo else unused(start.slug(f["name"]) or "screen", used))
         used.add(f["screen_id"])
         # A large frame that was taken as one screen before: its screens instead.
-        f["checked"] = f["node_id"] in known and not f.get("board") or f["node_id"] in suggested or bool(f.get("screen")) and f["parent"] in known
+        f["checked"] = exact or f["node_id"] in known and not f.get("board") or f["node_id"] in suggested or bool(f.get("screen")) and f["parent"] in known
         f["shown"] = not f.get("parent") or f["checked"] or bool(f.get("screen")) or f["parent"] in unclear
         f["inside"] = sum(x.get("parent") == f["node_id"] for x in frames)
         f["screens"] = sum(x.get("parent") == f["node_id"] and bool(x.get("screen")) for x in frames)
-        f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
+        f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else f["node_id"] in small if exact else start.is_component(f, frames)
         f["warning"] = None if f["component"] and in_repo or not project else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
     counts = Counter((f["w"], f["h"]) for f in frames if f["type"] != "COMPONENT" and max(f["w"], f["h"]) >= start.SCREEN_LONG)
     checked = {(f["w"], f["h"]) for f in frames if f["checked"]}
@@ -144,17 +150,19 @@ def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo
             "sizes": [{"w": w, "h": h, "n": n, "on": checked == {(w, h)}} for (w, h), n in counts.most_common(12)]}
 
 
-def read_frames(request: Request, link: str, value: str, inside: str) -> tuple[str, str | None, list[dict]]:
+def read_frames(request: Request, link: str, value: str, inside: str) -> tuple[str, str | None, list[dict], bool]:
+    """The last value: a person named each of the frames with its own link."""
     store = request.app.state.store
     if not value and not token.get(store):
         raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
-    key, node = parse_link(link)
-    frames = request.app.state.figma(value or None).frames(key, inside or node, deep=bool(inside))
+    key, nodes, several = parse_links(link)
+    node, client = nodes[0] if nodes else None, request.app.state.figma(value or None)
+    frames = client.exactly(key, nodes) if several else client.frames(key, inside or node, deep=bool(inside))
     if value:
         token.save(store, value)  # only a token that works
     for old in store.overviews(key):  # the design may have changed
         old.unlink(missing_ok=True)
-    return key, node, frames
+    return key, node, frames, several
 
 
 @router.post("/projects/{project_id}/designs/figma-check")
@@ -164,7 +172,7 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
     project = find(s, Project, project_id)
     context = {"project": project_info(project), "link": link, "check_url": f"/projects/{project_id}/designs/figma-check"}
     try:
-        key, node, frames = read_frames(request, link, new_token.strip(), inside)
+        key, node, frames, several = read_frames(request, link, new_token.strip(), inside)
         project.figma_file = key
         s.add(project)
         s.commit()
@@ -172,10 +180,10 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         config = workflow.config_of(project)
         parts = {x.id for x in config.screens if x.component} if config else set()
         capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
-        context |= frame_choice(frames, node, inside, in_repo=bool(config), project=project, known=known, parts=parts, capture=capture)
+        context |= frame_choice(frames, node, inside, in_repo=bool(config), project=project, known=known, parts=parts, capture=capture, exact=several)
         context |= {"file_key": key, "take_url": f"/projects/{project_id}/designs/figma-sync",
                     "check": {"kind": "good", "title": f"Đọc được file, có {sum(not f.get('parent') for f in frames)} frame.",
-                              "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
+                              "text": "Mỗi link là một màn hình, tất cả đã được chọn." if several else "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
     context["token"] = {"saved": bool(token.get(request.app.state.store)), "where": token.where()}
@@ -188,8 +196,8 @@ def new_project_frames(request: Request, link: Annotated[str, Form()], repo_dir:
     """The same choice for a project that does not exist yet."""
     context = {"link": link, "check_url": "/projects/new/frames", "carry": {"link": link, "repo_dir": repo_dir, "title": title}}
     try:
-        key, node, frames = read_frames(request, link, "", inside)
-        context |= {**frame_choice(frames, node, inside, in_repo=bool(repo_dir)), "file_key": key, "take_url": "/projects"}
+        key, node, frames, several = read_frames(request, link, "", inside)
+        context |= {**frame_choice(frames, node, inside, in_repo=bool(repo_dir), exact=several), "file_key": key, "take_url": "/projects"}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
     return page(request, "_figma.html", **context)
@@ -223,6 +231,69 @@ async def figma_sync(request: Request, project_id: int, s: S, store: St):
     s.commit()
     url = f"/projects/{project.id}/cases"
     return {"designs": [d.id for d in done], "url": url} if wants_json(request) else go(url)
+
+
+@router.post("/projects/{project_id}/designs/exported")
+def take_exported(request: Request, project_id: int, s: S, store: St, design: Annotated[UploadFile, File()], progress_key: Annotated[str, Form(alias="progress")] = ""):
+    """The file of the Figma plugin: every screen in it, new or known."""
+    project = find(s, Project, project_id)
+    with progress.track(progress_key):
+        progress.report("read")
+        made = exported.read(design.file)
+        frames = start.exact(made.frames)
+        if project.repo_dir:
+            names = start.from_frames(store, s, Path(project.repo_dir), made, made.key, frames)["ids"]
+        else:
+            known = {x.figma_node: x.name for x in screens_of(s, project.id) if x.figma_node} if project.figma_file in (None, made.key) else {}
+            used = {x.name for x in screens_of(s, project.id)}
+            chosen = {}
+            for f in frames:
+                name = known.get(f["node_id"]) or start.screen_id(f["name"], used)
+                used.add(name)
+                chosen[name] = f["node_id"]
+            workflow.sync(store, s, project, made, chosen, made.key)
+            names = list(chosen)
+    done = [latest_design(s, screen_named(s, project.id, name).id).id for name in names]
+    s.commit()
+    url = f"/projects/{project.id}/cases"
+    return {"designs": done, "url": url} if wants_json(request) else go(url)
+
+
+@router.get("/ui-match-figma-plugin.zip")
+def plugin():
+    """The plugin to import in Figma: Plugins, Development, Import plugin from manifest."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in sorted(exported.PLUGIN.iterdir()):
+            z.writestr(f"ui-match-figma-plugin/{path.name}", path.read_bytes())
+    return Response(out.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="ui-match-figma-plugin.zip"'})
+
+
+def last_check(store: Store, project: Project) -> dict | None:
+    file = store.dir / "overviews" / f"updates-{project.id}.json"
+    return {**read_json(file), "when": when(datetime.fromtimestamp(file.stat().st_mtime, timezone.utc))} if file.is_file() else None
+
+
+@router.post("/projects/{project_id}/designs/updates")
+def check_updates(request: Request, project_id: int, s: S, store: St, progress_key: Annotated[str, Form(alias="progress")] = ""):
+    """What is different in Figma. Changes nothing."""
+    project = find(s, Project, project_id)
+    with progress.track(progress_key):
+        design.save_report(store, project, design.check(store, project, request.app.state.figma()))
+    url = f"/projects/{project.id}/designs"
+    return {"url": url} if wants_json(request) else go(url)
+
+
+@router.post("/projects/{project_id}/designs/updates/apply")
+def apply_updates(request: Request, project_id: int, s: S, store: St, screen: Annotated[list[str], Form()] = (), progress_key: Annotated[str, Form(alias="progress")] = ""):
+    project = find(s, Project, project_id)
+    if not screen:
+        raise UserError("Chưa chọn màn hình nào.")
+    with progress.track(progress_key):
+        design.update(store, s, project, request.app.state.figma(), dict.fromkeys(screen))
+    s.commit()
+    url = f"/projects/{project.id}/pipeline"
+    return {"url": url} if wants_json(request) else go(url)
 
 
 @router.get("/progress/{key}")
@@ -263,16 +334,55 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
             case["behaviour"] = behaviour = cases.behaviour(config, current)
             case["review"] = cases.review_of(project, current, behaviour)
             case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
+        case["assets"] = assets.listed(config, current) if config else []
     left = sum(m == "wait" for m in marks.values())
+    agent = agent_waits(request, project.id)
     results = {n: (last := pipeline.latest_result(s, x)) and last[1].status for n, (x, _) in found.items()}
     flash = {}
     result, _, name = (sent or "").partition(":")
     if name in found and result in ("ok", "notes"):
         text = f"Đã duyệt {name}." if result == "ok" else f"Đã gửi góp ý cho {name}. Nhắn agent sửa test case."
         if result == "ok" and not left:
-            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Agent tự làm tiếp." if agent else f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+        elif result == "notes" and agent:
+            text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi agent sửa." if left else f"Đã gửi góp ý cho {name}. Agent tự sửa rồi hỏi lại."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, **flash)
+    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
+
+
+def state_of(store: Store, s, project: Project, config) -> str:
+    """Changes when there is something else to see on the page Test case."""
+    seen = [(x.name, (d := latest_design(s, x.id)) and d.id, project.approved.get(f"cases:{x.name}"), config and cases.content_hash(cases.behaviour(config, x.name))) for x in screens_of(s, project.id)]
+    index = config and config.dir / "assets" / "index.json"
+    return digest([seen, index.read_text(encoding="utf-8") if index and index.is_file() else ""])
+
+
+@router.get("/projects/{project_id}/cases/state")
+def cases_state(request: Request, project_id: int, s: S, store: St):
+    """An open page asks for this every few seconds."""
+    project = find(s, Project, project_id)
+    request.app.state.watched[project_id] = time.monotonic()
+    return {"state": state_of(store, s, project, workflow.config_of(project)), "agent": agent_waits(request, project_id)}
+
+
+@router.get("/projects/{project_id}/assets/{name}")
+def asset_file(project_id: int, name: str, s: S):
+    config = workflow.config_of(find(s, Project, project_id))
+    if not config or not assets.FILE.fullmatch(name) or not (path := config.dir / "assets" / name).is_file():
+        raise HTTPException(404, t("Không tìm thấy."))
+    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
+def agent_waits(request: Request, project_id: int) -> bool:
+    return time.monotonic() - request.app.state.agents.get(project_id, -99) < 8
+
+
+@router.get("/health")
+def health(request: Request, store: St, project: int = 0, waiting: bool = False):
+    """`ui-match review` finds the web app with this, and says that an agent waits."""
+    if waiting:
+        request.app.state.agents[project] = time.monotonic()
+    return {"app": "ui-match", "data": review.mark(store), "watched": time.monotonic() - request.app.state.watched.get(project, -99) < 12}
 
 
 @router.post("/projects/{project_id}/cases/{screen}")
@@ -286,6 +396,15 @@ async def review_cases(request: Request, project_id: int, screen: str, s: S, sto
         return {"approved": ok}
     # Straight on to the next screen that waits.
     return go(f"/projects/{project.id}/cases?sent={'ok' if ok else 'notes'}:{screen}")
+
+
+@router.post("/projects/{project_id}/cases/{screen}/drop")
+def drop_screen(request: Request, project_id: int, screen: str, s: S, store: St):
+    """A person does not need this screen. An agent often takes one too many from a large design."""
+    project = find(s, Project, project_id)
+    pick.drop(store, s, project, screen_named(s, project.id, screen))
+    url = f"/projects/{project.id}/cases"
+    return {"url": url} if wants_json(request) else go(url)
 
 
 # ---- Capture ---------------------------------------------------------------------------------------------------

@@ -91,7 +91,7 @@ Có link Figma thì `ui-match cases "<link>"` tự tạo file này, test case k�
 | 6. Xem và duyệt lỗi | trang report | người |
 | 7. Kiểm tra lần cuối | `ui-match verify`, rồi bấm **Verify** | skill, sau đó người |
 
-Skill cho coding agent nằm ở [`ui_match/skill`](ui_match/skill/SKILL.md). Cài vào repo của app bằng
+Skill cho coding agent nằm ở [`ui_match/skills`](ui_match/skills/figma-to-compose/SKILL.md). Cài vào repo của app bằng
 `ui-match install-skill`:
 
 | Agent | Lệnh |
@@ -144,7 +144,7 @@ người xác nhận, hoặc khi test có sẵn bị lỗi, bị xóa hay bị t
 
 ## Bảo mật và giới hạn
 
-- Token chỉ cần quyền `file_content:read`, được lưu dạng chữ thường trong `ui-match.db` của thư mục dữ liệu, nên cả team
+- Token cần quyền `file_content:read`, thêm `file_metadata:read` để kiểm tra design mới mà không tốn lượt gọi, được lưu dạng chữ thường trong `ui-match.db` của thư mục dữ liệu, nên cả team
   dùng chung khi mở cùng một server. Ai có file này thì đọc được các file Figma mà token đọc được, nên không commit hay gửi file này đi.
   Nếu có biến môi trường `FIGMA_TOKEN` thì dùng biến đó trước.
 - Server chỉ mở ở `127.0.0.1` và từ chối yêu cầu từ trang web khác. Với `serve --share` thì mọi máy trong mạng mở được mà không cần

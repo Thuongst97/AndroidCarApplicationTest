@@ -1003,3 +1003,133 @@ def test_a_box_is_drawn_around_a_screen(site, tab):
         expect(tab.locator(".mark.drawn.on")).to_have_count(1)  # it is still there the next time
     finally:
         site.figma.frames, site.figma.images = before, images
+
+
+# ---- The Figma plugin -------------------------------------------------------------------------------------
+
+FIGMA = """
+const layers = LAYERS, all = {}, stored = {};
+for (const x of layers) {
+  const box = x.absoluteBoundingBox;
+  all[x.id] = { id: x.id, name: x.name, type: x.type, width: box.width, height: box.height, absoluteBoundingBox: box, children: [],
+    exportAsync: async (o) => o.format === "JSON_REST_V1" ? { document: x } : (window.scales = [...(window.scales || []), o.constraint.value], Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))) };
+}
+const heard = {};
+const figma = window.figma = {
+  fileKey: KEY, root: { name: "AVN / R2.4" }, currentPage: { selection: [] }, viewport: { scrollAndZoomIntoView: (n) => { window.seen = n[0].id; } },
+  clientStorage: { getAsync: async (k) => stored[k], setAsync: async (k, v) => { stored[k] = v; } },
+  getNodeByIdAsync: async (id) => all[id] || null, on: (what, f) => { heard[what] = f; }, showUI() {},
+  ui: { postMessage: (m) => document.querySelector("iframe").contentWindow.postMessage({ pluginMessage: m }, "*") },
+};
+window.select = (...ids) => { figma.currentPage.selection = ids.map((i) => all[i]); heard.selectionchange(); };
+window.addEventListener("message", (e) => figma.ui.onmessage(e.data.pluginMessage));
+"""
+
+
+@pytest.mark.parametrize("key", ["FILE", None])
+def test_the_plugin_makes_a_file_that_the_app_takes(site, chromium, tmp_path, key):
+    from ui_match.services import exported
+    second = {**figma_frame(node_id="7:2"), "name": "Seats"}
+    for x in [second, *second["children"]]:
+        x["absoluteBoundingBox"] = {**x["absoluteBoundingBox"], "y": x["absoluteBoundingBox"]["y"] + 900}
+    fake = FIGMA.replace("LAYERS", json.dumps([figma_frame(node_id="7:1"), second, words("7:3", "Title", 0, 0)])).replace("PNG", json.dumps(base64.b64encode(png(scale=2)).decode()))
+    page = chromium.new_page(accept_downloads=True, locale="en-US")
+    problems = []
+    page.on("pageerror", lambda e: problems.append(str(e)))
+    page.goto("about:blank")
+    page.evaluate("(html) => { const f = document.createElement('iframe'); f.style = 'width:380px;height:560px'; f.srcdoc = html; document.body.append(f); return new Promise((r) => { f.onload = r; }); }",
+                  "<p>")
+    page.add_script_tag(content=fake.replace("KEY", json.dumps(key) if key else "undefined") + "\nconst __html__ = '';\n" + (exported.PLUGIN / "code.js").read_text(encoding="utf-8"))
+    page.evaluate("(html) => { document.querySelector('iframe').srcdoc = html; }", (exported.PLUGIN / "ui.html").read_text(encoding="utf-8"))
+    ui = page.frame_locator("iframe")
+    expect(ui.locator("#add")).to_be_disabled()
+    expect(ui.locator("#save")).to_be_disabled()
+    page.evaluate("select('7:3')")
+    expect(ui.locator("#add")).to_be_disabled()  # a text is no screen
+    page.evaluate("select('7:2', '7:1')")
+    ui.locator("#add").click()
+    names = ui.locator("li input")
+    expect(names).to_have_count(2)
+    expect(names.first).to_have_value("Climate")  # from the top of the design, not in the order of the clicks
+    ui.locator("#add").click()
+    expect(names).to_have_count(2)
+    names.nth(1).fill("Seats / Heating")
+    names.nth(1).blur()
+    ui.locator("li button").nth(2).click()
+    page.wait_for_function("window.seen === '7:2'")
+    ui.locator("#size").select_option("1280x720")
+    if not key:  # Figma gives the key only to a private plugin
+        ui.locator("#save").click()
+        expect(ui.locator("#note")).to_have_class("bad")
+        ui.locator("#link").fill("https://www.figma.com/design/FILE/avn?node-id=1-2")
+    else:
+        expect(ui.locator("#link-row")).to_be_hidden()
+    with page.expect_download() as got:
+        ui.locator("#save").click()
+    assert got.value.suggested_filename == "AVN_R2_4.uimatch.json"
+    file = tmp_path / "avn.uimatch.json"
+    got.value.save_as(file)
+    made = exported.Exported(file.read_bytes())
+    assert made.key == "FILE" and [(f["node_id"], f["name"]) for f in made.frames] == [("7:1", "Climate"), ("7:2", "Seats / Heating")]
+    assert page.evaluate("scales") == [2, 2] and not problems
+    page.screenshot(path=str(tmp_path / "plugin.png"))
+    # And into the app.
+    page.goto(f"{site.url}/projects/new")
+    page.locator("input[value=figma]").check()
+    form = page.locator("form.for-figma")
+    form.locator("[name=title]").fill(f"From the plugin {key}")
+    form.locator("[name=design]").set_input_files(file)
+    form.locator("button").click()
+    page.wait_for_url("**/cases")
+    expect(page.locator("main")).to_contain_text("seats_heating")
+    page.close()
+
+
+def test_removing_a_screen_that_is_not_needed(site, tab, tmp_path):
+    from test_exported import file_of, new_app
+    root = new_app(tmp_path)
+    (tmp_path / "x.uimatch.json").write_bytes(file_of(figma_frame(node_id="7:1"), figma_frame(node_id="7:2"), names={"7:2": "Notes"}))
+    tab.goto("/projects/new")
+    form = tab.locator("form.for-repo")
+    form.locator("[name=repo_dir]").fill(str(root))
+    form.locator("[name=design]").set_input_files(tmp_path / "x.uimatch.json")
+    form.locator("button.primary").click()
+    tab.wait_for_url("**/cases")
+    tab.locator(".case-names a", has_text="notes").click()
+    tab.locator("[data-open=drop-screen]").click()
+    question = tab.locator("#drop-screen")
+    expect(question).to_contain_text("notes")
+    question.locator("[data-close]").click()
+    expect(question).to_be_hidden()
+    tab.locator("[data-open=drop-screen]").click()
+    tab.screenshot(path=str(tmp_path / "drop.png"))
+    question.locator("button.danger").click()
+    expect(tab.locator(".case-names tbody tr")).to_have_count(1)
+    expect(tab.locator("[data-open=drop-screen]")).to_have_count(0)  # the last one stays
+
+
+def test_the_page_follows_the_agent(site, tab, tmp_path):
+    from test_exported import file_of, new_app
+    root = new_app(tmp_path)
+    (tmp_path / "x.uimatch.json").write_bytes(file_of(figma_frame(node_id="8:1"), figma_frame(node_id="8:2"), names={"8:2": "Follow me"}))
+    tab.goto("/projects/new")
+    form = tab.locator("form.for-repo")
+    form.locator("[name=repo_dir]").fill(str(root))
+    form.locator("[name=design]").set_input_files(tmp_path / "x.uimatch.json")
+    form.locator("button.primary").click()
+    tab.wait_for_url("**/cases")
+    tab.locator(".case-names a", has_text="follow").click()
+    name = tab.locator(".case-names [aria-current]").inner_text()
+    behaviour = root / "ui-match/behaviour" / f"{name}.yaml"
+    behaviour.parent.mkdir(exist_ok=True)
+    case = '- {{id: {0}, action: "Press {0}", expected: "It works", source: assumed}}\n'
+    behaviour.write_text(case.format("fan"))
+    expect(tab.locator("[data-cases]")).to_contain_text("Press fan", timeout=9000)
+    assert tab.locator(".case-names [aria-current]").inner_text() == name
+    tab.locator("[name=note_fan]").fill("Not like this")
+    behaviour.write_text(case.format("fan") + case.format("heat"))
+    notice = tab.locator("[data-follow]")
+    expect(notice).to_be_visible(timeout=9000)  # what was typed stays
+    assert tab.locator("[name=note_fan]").input_value() == "Not like this"
+    notice.locator("button").click()
+    expect(tab.locator("[data-cases]")).to_contain_text("Press heat")

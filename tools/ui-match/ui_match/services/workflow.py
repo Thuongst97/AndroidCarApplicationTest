@@ -112,6 +112,11 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
                 picture.write_bytes(pictures[name])
     project.figma_file = key
     s.add(project)
+    if config:
+        from . import design  # it uses this module
+        known = design.load(config)
+        known["screens"] |= {name: design.look_of(frames[node]) for name, node in chosen.items() if config.screen(name)}
+        design.save(config, known)
     return designs
 
 

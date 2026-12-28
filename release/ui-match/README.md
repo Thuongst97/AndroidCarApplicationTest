@@ -10,8 +10,8 @@ UI Match compares the UI on a device with its Figma design. This folder installs
    - macOS, Linux: `sh ui-match/setup.sh`
 
 It installs UI Match in its own environment, asks for the Figma token, checks `adb` and Java, adds the skill for GitHub Copilot
-(`.github/skills/figma-to-compose`) and other coding agents of the repository,
-and opens the web app. Paste a Figma link there to create the test cases. You need Python 3.11 or later, a JDK and the Android SDK.
+(`.github/skills/`) and other coding agents of the repository,
+and opens the web app. Add the design there, with a Figma link or the UI Match plugin for Figma, to create the test cases. You need Python 3.11 or later, a JDK and the Android SDK.
 
 Commit this folder and the skill folder. Your colleagues then only run the setup, once on each PC.
 

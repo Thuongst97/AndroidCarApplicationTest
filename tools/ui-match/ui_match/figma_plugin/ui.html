@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 16px; font: 12px/1.45 Inter, system-ui, sans-serif; color: var(--figma-color-text, #222); background: var(--figma-color-bg, #fff); }
+  p { margin: 0; color: var(--figma-color-text-secondary, #666); }
+  ol { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--figma-color-border, #ddd); border-radius: 6px; }
+  li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--figma-color-border, #eee); }
+  li input { flex: 1; min-width: 0; }
+  li span { white-space: nowrap; color: var(--figma-color-text-secondary, #666); font-variant-numeric: tabular-nums; }
+  .empty { padding: 24px 16px; text-align: center; }
+  input, select, button { font: inherit; color: inherit; padding: 6px 8px; border: 1px solid var(--figma-color-border, #ccc); border-radius: 5px; background: var(--figma-color-bg, #fff); }
+  button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
+  .main { background: var(--figma-color-bg-brand, #0b6f8c); color: var(--figma-color-text-onbrand, #fff); border-color: transparent; font-weight: 600; padding: 9px; }
+  .plain { border: 0; background: none; padding: 4px 6px; }
+  label { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .row { display: flex; gap: 8px; } .row .grow { flex: 1; }
+  #note:empty { display: none; } #note.bad { color: var(--figma-color-text-danger, #c22); }
+  [hidden] { display: none !important; }
+</style>
+<p data-t="how"></p>
+<div class="row"><button id="add" class="grow"></button><button id="clear" data-t="clear"></button></div>
+<ol id="list"></ol>
+<label><span data-t="size"></span><select id="size"></select></label>
+<label id="link-row" hidden><span data-t="link"></span><input id="link" placeholder="https://www.figma.com/design/…"></label>
+<p id="note" role="status"></p>
+<button id="save" class="main"></button>
+<script>
+  const vi = /^vi/.test(navigator.language);
+  const TEXT = vi ? {
+    how: "Chọn các màn hình trong Figma (Ctrl+bấm để chọn frame nằm sâu bên trong, giữ Shift để chọn nhiều), rồi bấm Thêm.",
+    add: "Thêm {n} mục đang chọn", none: "Chưa chọn frame nào", clear: "Xóa hết", empty: "Chưa có màn hình nào.", save: "Export {n} màn hình",
+    size: "Màn hình thật của xe", same: "Đúng như trong Figma", link: "Link file Figma", needLink: "Dán link của file Figma này.", step: "Đang export {d}/{n}: {x}",
+    done: "Đã lưu {f}. Kéo file này vào UI Match.", gone: "Không còn trong file: {x}.", find: "Xem trong Figma", remove: "Bỏ", name: "Tên màn hình",
+  } : {
+    how: "Select the screens in Figma (Ctrl or Cmd + click selects a frame deep inside, Shift selects more), then click Add.",
+    add: "Add the {n} selected", none: "Nothing is selected", clear: "Clear", empty: "No screens yet.", save: "Export {n} screens",
+    size: "Real display of the car", same: "As drawn in Figma", link: "Link of the Figma file", needLink: "Paste the link of this Figma file.", step: "Exporting {d}/{n}: {x}",
+    done: "Saved {f}. Drop this file into UI Match.", gone: "No longer in the file: {x}.", find: "Show in Figma", remove: "Remove", name: "Name of the screen",
+  };
+  const t = (k, v = {}) => TEXT[k].replace(/{(\w)}/g, (_, x) => v[x]);
+  const $ = (s) => document.querySelector(s), send = (m) => parent.postMessage({ pluginMessage: m }, "*");
+  let list = [], busy = false, needsLink = false;
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+  for (const s of ["", "1280x720", "1280x480", "1440x540", "1920x720", "1920x1080", "1920x1200", "2400x900", "2560x720", "2560x1440", "2880x1080", "3840x1080"]) {
+    $("#size").append(new Option(s ? s.replace("x", " × ") : t("same"), s));
+  }
+  const note = (text, bad) => { $("#note").textContent = text; $("#note").className = bad ? "bad" : ""; };
+  const buttons = (selected) => {
+    if (selected !== undefined) {
+      $("#add").textContent = selected ? t("add", { n: selected }) : t("none");
+      $("#add").disabled = !selected;
+    }
+    $("#save").textContent = t("save", { n: list.length });
+    $("#save").disabled = busy || !list.length;
+    $("#clear").disabled = !list.length;
+  };
+  const draw = () => {
+    const rows = list.map((x) => {
+      const row = document.createElement("li"), name = document.createElement("input"), size = document.createElement("span");
+      name.value = x.name;
+      name.setAttribute("aria-label", t("name"));
+      name.onchange = () => send({ type: "rename", id: x.id, name: name.value.trim() || x.name });
+      size.textContent = `${Math.round(x.w)} × ${Math.round(x.h)}`;
+      const button = (text, label, type) => {
+        const b = Object.assign(document.createElement("button"), { textContent: text, title: label, className: "plain", onclick: () => send({ type, id: x.id }) });
+        b.setAttribute("aria-label", `${label}: ${x.name}`);
+        return b;
+      };
+      row.append(name, size, button("◎", t("find"), "find"), button("✕", t("remove"), "remove"));
+      return row;
+    });
+    if (!rows.length) rows.push(Object.assign(document.createElement("li"), { className: "empty", textContent: t("empty") }));
+    $("#list").replaceChildren(...rows);
+  };
+  const base64 = (bytes) => {
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(text);
+  };
+  $("#add").onclick = () => send({ type: "add" });
+  $("#clear").onclick = () => send({ type: "clear" });
+  $("#save").onclick = () => {
+    const key = ($("#link").value.match(/figma\.com\/(?:design|file)\/(?:[^/]+\/branch\/)?([A-Za-z0-9]+)/) || [])[1];
+    if (needsLink && !key) return note(t("needLink"), true);
+    busy = true;
+    buttons();
+    send({ type: "save", fileKey: key, names: Object.fromEntries(list.map((x) => [x.id, x.name])) });
+  };
+  window.onmessage = ({ data: { pluginMessage: m } }) => {
+    if (!m) return;
+    if (m.type === "ready") { needsLink = m.needsLink; $("#link-row").hidden = !needsLink; }
+    if (m.type === "list") { list = m.list; draw(); buttons(m.selected); }
+    if (m.type === "step") note(t("step", { d: m.done + 1, n: m.total, x: m.name }));
+    if (m.type === "failed") { busy = false; buttons(); note(m.text, true); }
+    if (m.type === "file") {
+      busy = false;
+      buttons();
+      const gone = m.gone.length ? ` ${t("gone", { x: m.gone.join(", ") })}` : "";
+      if (!m.file.screens.length) return note(gone.trim(), true);
+      m.file.display = $("#size").value || null;
+      // One screen after the other: all of them in one text can be too long for the browser.
+      const { screens, ...head } = m.file, parts = [JSON.stringify(head).slice(0, -1), ',"screens":['];
+      screens.forEach((s, i) => parts.push(i ? "," : "", JSON.stringify({ ...s, png: base64(s.png) })));
+      const name = `${m.file.file_name.replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60)}.uimatch.json`;
+      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([...parts, "]}"], { type: "application/json" })), download: name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      note(t("done", { f: name }) + gone, !!gone);
+    }
+  };
+  send({ type: "start" });
+</script>

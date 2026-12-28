@@ -12,6 +12,25 @@
     });
   }
 
+  // The page Test case follows what the agent writes, but never throws away a note that is being typed.
+  const follow = $("[data-follow]");
+  if (follow) {
+    const again = () => location.replace(`${location.pathname}${follow.dataset.current ? `?screen=${encodeURIComponent(follow.dataset.current)}` : ""}`);
+    $("[data-reload]", follow).addEventListener("click", again);
+    const look = async () => {
+      try {
+        const now = await (await fetch(follow.dataset.followUrl)).json();
+        if (now.state && now.state !== follow.dataset.follow) {
+          const typed = $$("[data-cases] [name^=note_]").some((n) => n.value !== n.defaultValue);
+          if (!typed && !$("dialog[open]")) return again();
+          follow.hidden = false;
+        }
+      } catch { /* the server restarts */ }
+      setTimeout(look, 4000);
+    };
+    look();
+  }
+
   // Menus in the top bar: one open at a time, closed by a click elsewhere or Escape.
   const menus = $$("[data-menu]");
   document.addEventListener("click", (e) => { for (const m of menus) if (!m.contains(e.target)) m.open = false; });
@@ -165,10 +184,10 @@
   });
 
   // ---- Forms that wait for Figma: a window shows each step -------------------------------------------
-  // data-progress="link": only when the field `link` is filled in, because without it nothing is slow.
+  // data-progress="link design": only when one of these fields is filled in, because without it nothing is slow.
   document.addEventListener("submit", async (e) => {
     const form = e.target, box = $("[data-working]");
-    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.elements[form.dataset.progress].value.trim())) return;
+    if (!form.matches("form[data-progress]") || !box?.showModal || (form.dataset.progress && !form.dataset.progress.split(" ").some((n) => form.elements[n].value.trim()))) return;
     e.preventDefault();
     const data = new FormData(form), begun = Date.now(), steps = $$("[data-step]", box);
     const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");

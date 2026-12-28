@@ -26,7 +26,15 @@ write it to a file. `repo: false` is normal before step 2.
 
 ## 2. Test cases from Figma
 
-`ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
+**One link of a whole design, a page or a large frame** is the normal case. You decide which frames are screens and take them, without
+asking: the person reviews the result. Follow [references/find-screens.md](references/find-screens.md) (`ui-match pick "<link>" --json`), then
+go on with the steps below. Do not ask for more links, a list or a choice first.
+
+**The person named the screens already.** Several links (`ui-match cases "<link 1>" "<link 2>" --json`) take exactly one screen
+each, and `ui-match cases <file>.uimatch.json --json` takes the screens that the person exported with the UI Match plugin in Figma,
+without a token.
+
+`ui-match cases "<link>" --json` is for a small file or the link of one frame. The link of a frame takes that frame, a link
 without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. Designers often
 draw many screens with notes on one large frame (`2.1`, `2.2`): then each screen inside becomes its own test case and the notes
 are left out. The link of the large frame takes only its screens. Run `ui-match frames "<link>"` first and compare the list with
@@ -53,7 +61,7 @@ that the **Test case** page of `ui-match serve` shows them too.
 
 One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
 and work from `ui-match/specs/<id>.json` and the PNG next to it. `ui-match sync` reads it again after the designer
-changed something; run `ui-match gen` after it.
+changed something; run `ui-match gen` after it. For a new version of the design, use the skill `figma-sync-design`: it says what each screen needs.
 
 ## 3. Write the behaviour cases
 
@@ -65,19 +73,28 @@ Skip this step for a screen the app already has, when the user only wants it che
 
 ## 4. Stop once for the person
 
-`ui-match status --json`. When a screen says `review_cases` (a new screen) or `confirm_mapping` (a screen the app
-already has), send one message with:
+First export the icons and pictures, so that the person sees them too: `ui-match assets --json` (skill `figma-export-assets`). Then
 
-- the request to run `ui-match serve`, open http://127.0.0.1:8000 (or the address it prints, from another computer) and open the project (the language is
-  at the top right). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
-  case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
-- how many behaviour cases there are and which ones you assumed, one line each.
+`ui-match review --json`
 
-Wait for the answer. Never approve the cases or confirm the mapping yourself. When no screen says one of these, do not
-stop: go on.
+It starts the web app when it is not running, opens the page in the browser and waits until the person decided on every screen, at most 9
+minutes. Before you run it, tell the person in one message: the address (`http://127.0.0.1:8000`, or what the command prints; from another computer one of
+`other_urls`), how many screens and behaviour cases there are, and which cases you assumed, one line each. When your terminal
+stops commands earlier than that, use `--wait 1` and repeat.
 
-`edit_cases` means the person left notes: read `cases.notes` in the status (the key is the case, an empty key is about the
-whole screen), change the cases, and ask for a new review.
+The person compares each screen with its picture and its icons, leaves a note where something is wrong, presses **Approve this screen**, or removes a
+screen that you took too many. The page updates by itself when you change something. The answer:
+
+| Field | Do |
+|---|---|
+| `edit` | Change what `notes` say (the key is the case, an empty key is about the whole screen), then run `ui-match review --json` again. |
+| `ready` | Approved. Go on with these at once, without asking again: the tests, step 5, step 6. |
+| `removed` | The person does not want this screen. Do not take it again. |
+| `waiting` | Not decided yet. Run the command again. After three times without a decision, end with the address, and say that you go on when they write to you. |
+
+A screen that the app already has says `confirm_mapping`: there the person checks the pairs on the **Match elements** page and confirms.
+Never approve the cases or confirm the mapping yourself, and do not build a screen that is still in `waiting`. When no screen waits, the command
+ends at once: go on.
 
 After the review, write one test for each approved case and put its name in `test`:
 [references/behaviour-tests.md](references/behaviour-tests.md). Give the empty composable its final signature and keep
@@ -96,7 +113,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 
 | next_step | Do |
 |---|---|
-| `edit_cases` | The notes of the person, step 4. |
+| `edit_cases` | The notes of the person (`cases.notes`), step 4. |
 | `implement` | The table above. |
 | `run` | Step 6. |
 | `review` | Give the person `report_url`. Continue with other screens. |
@@ -104,6 +121,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 
 Code rules:
 
+- Icons and pictures come from Figma: `ui-match assets --screen <id> --json`, see the skill `figma-export-assets`. Never redraw them.
 - Use the generated constants (`ClimateTags.BTN_TEMP_UP`), never the string.
 - Use the components, theme and dimensions the project already has. If a value from the spec is not in
   the theme, say so instead of adding a one-off colour.

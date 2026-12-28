@@ -25,7 +25,7 @@ def test_the_wheel_is_the_code_of_this_folder():
 
 
 def test_the_skill_next_to_it():
-    source, copy = TOOL / "ui_match/skill", RELEASE / "skills/figma-to-compose"
+    source, copy = TOOL / "ui_match/skills", RELEASE / "skills"
     names = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
     assert names == {p.relative_to(copy) for p in copy.rglob("*") if p.is_file()}
     assert all(same((source / n).read_bytes(), (copy / n).read_bytes()) for n in names)

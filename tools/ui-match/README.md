@@ -4,8 +4,8 @@ Compares the UI of an Android app on a device with its Figma design, and says ex
 much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 - **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
-- The skill for coding agents: [ui_match/skill/SKILL.md](ui_match/skill/SKILL.md)
-- The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skill/references/screens-yaml.md)
+- The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
+- The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skills/figma-to-compose/references/screens-yaml.md)
 
 ## Install
 
@@ -32,7 +32,7 @@ ui-match doctor
 ui-match serve                                # http://127.0.0.1:8000
 ```
 
-The token only needs `file_content:read`. If `ui-match` is not found, use `python -m ui_match`.
+The token needs `file_content:read`; add `file_metadata:read` for the free check of `ui-match updates`. If `ui-match` is not found, use `python -m ui_match`.
 
 ### Install the skill
 
@@ -52,7 +52,8 @@ Run it in the root of the app's repository:
 |---|---|
 | `setup` | Prepares a repository: token, checks, skill, web app |
 | `serve` | Opens the web app, also for other computers on the network. `--local` keeps it to this computer |
-| `cases <link>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
+| `pick <link> [name=node ...]` | One link of a large design: lists its screens for the agent, and takes the chosen ones ([guide](docs/GUIDE.md#one-link-the-agent-generates-you-review)) |
+| `cases <link>...` or `cases <file>` | Starts from Figma alone: test cases with reference pictures, tests and empty screens ([guide](docs/GUIDE.md#test-cases-from-figma-first)) |
 | `sync` | Downloads the designs and writes the specs to the repository |
 | `gen` | Generates the tag files and the capture tests |
 | `status` | State and next step of each screen |
@@ -95,7 +96,7 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
   password: they can control the devices, start runs and approve. Use it only on a network you trust, or start it with `serve --local`.
 - Data stays in `~/.ui-match` (or `data/` in a source checkout, which Git ignores).
 - The Figma token is in `ui-match.db` in that folder, as plain text, so everyone who uses this server shares it. Whoever has the file can read what the token
-  can read: give it only `file_content:read`, and do not commit or send that file. `FIGMA_TOKEN` in the environment comes first.
+  can read: give it only `file_content:read` and `file_metadata:read`, and do not commit or send that file. `FIGMA_TOKEN` in the environment comes first.
 - `verify` finds edits of files and settings. It cannot stop a program with full access to the PC that also edits the database, so a
   person always approves last. Look at `ui-match/approvals.json` in code review.
 - A quick capture only reads the main display, without font sizes and colours.

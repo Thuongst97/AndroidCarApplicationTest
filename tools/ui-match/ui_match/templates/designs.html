@@ -1,15 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Thiết kế · {{ project.title }}{% endblock %}
 {% block main %}
-<div class="head"><div><h1>Thiết kế</h1><p>Dùng Figma token để có số đo từng thành phần. Upload ảnh chỉ tìm được vùng khác nhau.</p></div></div>
+<div class="head"><div><h1>Thiết kế</h1><p>Lấy từ Figma bằng plugin hoặc token để có số đo từng thành phần. Upload ảnh chỉ tìm được vùng khác nhau.</p></div></div>
 <div class="stack">
 <details class="panel flush fold" {{ "open" if not screens or request.query_params.get("tab") }}><summary><b>{{ "Thêm hoặc cập nhật thiết kế" if screens else "Thêm thiết kế" }}</b></summary><div class="inside">
 <nav class="tabs" aria-label="Cách lấy thiết kế">
-  <a href="?tab=figma" {% if tab == "figma" %}aria-current="page"{% endif %}>Figma token</a>
+  <a href="?tab=figma" {% if tab == "figma" %}aria-current="page"{% endif %}>Link Figma</a>
+  <a href="?tab=plugin" {% if tab == "plugin" %}aria-current="page"{% endif %}>Plugin Figma</a>
   <a href="?tab=upload" {% if tab == "upload" %}aria-current="page"{% endif %}>Upload ảnh</a>
 </nav>
 {% if tab == "figma" %}
 <section id="figma">{% include "_figma.html" %}</section>
+{% elif tab == "plugin" %}
+<section>
+  <form method="post" enctype="multipart/form-data" action="/projects/{{ project.id }}/designs/exported" class="stack" style="gap:16px" data-progress="design">
+    <label class="drop" data-drop><b>Kéo file từ plugin UI Match vào đây, hoặc bấm để chọn</b><span class="hint" data-filename>Màn hình đã có thì được cập nhật, màn hình mới thì được thêm vào.</span>
+      <input type="file" name="design" accept=".json,application/json" required style="max-width:260px"></label>
+    {% include "_plugin.html" %}
+    <div><button class="primary">Lưu thiết kế</button></div>
+  </form>
+</section>
 {% else %}
 <section>
   <form method="post" enctype="multipart/form-data" action="/projects/{{ project.id }}/designs/upload" class="stack" style="gap:16px">
@@ -24,6 +34,7 @@
 </section>
 {% endif %}
 </div></details>
+{% if project.compose and screens %}{% include "_updates.html" %}{% endif %}
 {% if screens %}<section>
   <h2 class="group">Screen <span class="count">{{ screens|length }}</span></h2>
   <div class="cards">

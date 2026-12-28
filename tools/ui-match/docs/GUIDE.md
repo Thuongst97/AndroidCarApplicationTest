@@ -18,7 +18,7 @@ There is no need for a UI yet. Each screen in Figma becomes a test case with its
 every element.
 
 1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
-2. Enter the folder of the repository and paste the Figma link. The link of a file takes every screen, the link of a frame only that one.
+2. Enter the folder of the repository and add the design with [the file of the plugin or links](#pick-the-screens-in-figma).
 3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
 ![Test case page](images/cases.png)
@@ -41,6 +41,38 @@ In a terminal, run this inside the repository:
 ```
 ui-match cases "https://www.figma.com/design/..." --all
 ```
+
+### One link: the agent generates, you review
+
+The least work for a large design with titles, version tables and many screens in one place. View access to the file is enough.
+
+1. In the repository of the app, give the agent one link, of the page or large frame that holds the screens:
+
+   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+
+2. The agent reads the design once, leaves out titles, version tables, notes and old versions, and names and creates a test case for each screen and popup. It tells you what it took and what it left out.
+3. Run `ui-match serve`, open **Test case** and look at each picture. Approve what is right. For a wrong screen, leave a note and the agent chooses again. For one too many, press **I do not need this screen**.
+
+Reading the design and creating the test cases usually costs 3 Figma calls, and each picture the agent needs to look at one more. A View seat has at most 20 a month, so use the link of a page or large frame, not of the whole file.
+
+### Pick the screens in Figma
+
+To choose yourself, pick the screens in Figma: UI Match takes exactly those.
+
+**The plugin UI Match Export**, when you have a Full or Dev seat and may edit the file. It needs no token.
+
+1. Install it once: open **Plugin not installed yet?** on the page **Create project**, download it and unzip it. In the Figma desktop app, choose Plugins, Development, Import plugin from manifest, and pick `manifest.json`.
+2. Open the design and run **UI Match Export**. Select the screens (Ctrl or Cmd + click selects a frame deep inside, Shift selects more) and press **Add**. Change names if you like. The list is still there the next time.
+3. If the design is smaller than the display of the car, choose the size at **Real display of the car**. Screens of the same shape are brought to that size, popups and buttons stay as they are.
+4. Press **Export** and drop the `.uimatch.json` file on **Create project**, or on **Designs**, tab **Figma plugin**. When the design changes, export again and drop the file on **Designs**.
+
+**A link for each screen**, when you can only view the file. Right-click the frame, choose Copy link to selection, and paste one link per line. Each link is exactly one screen.
+
+A terminal takes both: `ui-match cases avn.uimatch.json` or `ui-match cases "<link 1>" "<link 2>"`.
+
+### Let UI Match find the screens
+
+Paste one link, of the whole file or of a large frame.
 
 **Many screens on one large frame.** A frame such as `2.1` often holds ten screens with notes and arrows around them. Each screen inside becomes
 its own test case, and what is outside the screens is left out. The link of `2.1` takes only its screens. When you create a project, or on the page **Designs**, you see the picture
@@ -108,7 +140,7 @@ Home and Recent apps.
 ### Full check with Compose tests
 
 The repository needs `ui-match/screens.yaml`, which says which Figma frame belongs to which composable
-([format](../ui_match/skill/references/screens-yaml.md)).
+([format](../ui_match/skills/figma-to-compose/references/screens-yaml.md)).
 
 1. **Create project**, then enter the folder of the repository.
 2. **Designs**: paste the Figma token and the link of the file, check them, choose the frames and press **Create test cases**. This also generates the tags and the capture tests.
@@ -234,12 +266,46 @@ Say what the buttons do. Figma does not show that.
 
 You have two things to do:
 
-1. **Approve the test cases once.** The agent writes the behaviour cases and stops before any UI code. Run `ui-match serve`, approve them on the **Test case** page, and tell the agent to go on. If you left notes, it changes the cases and asks again.
+1. **Review the test cases once.** The agent exports the pictures of the screens and the icons from Figma, writes the behaviour cases and runs `ui-match review`: that opens the web app on the page **Test case** and waits. Approve, leave notes, or remove a screen you do not need. After notes the agent makes the changes and asks again. After the approval it writes the tests, implements and runs by itself, you do not need to write anything. When you take longer than about 30 minutes the agent stops: write "continue" after the review.
 2. **Approve at the end.** The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
 
 To check an existing screen without code changes:
 
 > Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
+
+## 3. When the design in Figma changes
+
+> Use the figma-sync-design skill. The design in Figma has changed.
+
+The agent runs `ui-match updates`, compares Figma with the version in use, and does only what is needed:
+
+| Result | What to do |
+|---|---|
+| No change, or only a new node id | No code change |
+| An element was added or removed, or a text changed | Change the tests and the UI |
+| A size, position, colour, icon or picture changed | Change the UI |
+| New frame | Write tests and implement |
+| The frame is gone | You decide |
+
+The page **Designs** shows the same with the button **Check Figma**. If the token also has `file_metadata:read`, UI Match asks for the version of the
+file first. When it is the same, it stops there and spends no file read.
+
+UI Match does not rely on node ids: a screen that was copied or drawn again gets a new id although it looks the same, and an edited screen can keep its id.
+
+## 4. Export icons and pictures from Figma
+
+> Use the figma-export-assets skill for the screen climate_default.
+
+`ui-match assets --screen climate_default` finds the icons and pictures of the elements and exports them to `ui-match/assets/`: icons as SVG and Android
+vector drawable, pictures as PNG. An icon on many screens is exported once. An icon with a gradient or a mask gets only the SVG, because the
+vector drawable that UI Match writes does not support these.
+
+**Popups, buttons, widgets (not a whole screen):** with the link of the whole design, the agent looks for popups itself. For one certain part, select it
+in Figma, right-click, **Copy/Paste as**, **Copy link to selection**, and tell the agent:
+
+> Use the figma-to-compose skill. Take only this popup: LINK.
+
+UI Match keeps the picture and the measures of that part in `ui-match/specs/`, and captures and compares only that composable.
 
 ## When something goes wrong
 

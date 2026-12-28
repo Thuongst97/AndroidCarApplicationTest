@@ -17,7 +17,7 @@ Nếu cài bằng setup trong repo của app, đứng ở gốc repo và gõ `ui
 Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
 
 1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
-2. Nhập thư mục repo và dán link Figma. Link của file thì lấy mọi màn hình, link của một frame thì chỉ lấy frame đó.
+2. Nhập thư mục repo, rồi đưa thiết kế vào bằng [file từ plugin hoặc link](#chọn-màn-hình-trong-figma).
 3. Trang **Test case** mở ra: danh sách test case bên trái, ảnh mẫu của test case đang chọn bên phải, chi tiết trong bảng bên dưới. Số trên ảnh trùng với số trong bảng.
 
 ![Trang Test case](images/cases.vi.png)
@@ -39,6 +39,38 @@ Làm bằng terminal thì đứng trong repo và chạy:
 ```
 ui-match cases "https://www.figma.com/design/..." --all
 ```
+
+### Một link chung, agent tự gen, bạn review
+
+Cách ít việc nhất cho design lớn có title, bảng version và nhiều màn hình chung một chỗ. Chỉ cần quyền xem file.
+
+1. Trong repo của app, nhắn agent kèm một link của trang hoặc frame lớn chứa các màn hình:
+
+   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+
+2. Agent đọc design một lần, bỏ title, bảng version, ghi chú và version cũ, đặt tên rồi tạo test case cho từng màn hình và popup. Agent báo đã lấy gì và bỏ gì.
+3. Bạn mở `ui-match serve`, trang **Test case**, xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì ghi góp ý để agent chọn lại. Thừa thì bấm **Không cần màn hình này**.
+
+Đọc design rồi tạo test case thường tốn 3 lượt gọi Figma, mỗi ảnh agent cần xem thêm tốn 1 lượt. Seat View chỉ có tối đa 20 lượt mỗi tháng, nên dán link của trang hoặc frame lớn thay vì cả file.
+
+### Chọn màn hình trong Figma
+
+Muốn tự chọn thì chọn ngay trong Figma, UI Match lấy đúng những gì bạn chọn.
+
+**Plugin UI Match Export**, khi bạn có seat Full hoặc Dev và quyền sửa file. Không cần token.
+
+1. Cài một lần: bấm **Chưa cài plugin?** ở trang **Tạo project** để tải và giải nén. Trong app Figma trên máy tính, vào Plugins, Development, Import plugin from manifest, rồi chọn `manifest.json`.
+2. Mở file thiết kế, chạy **UI Match Export**. Chọn các màn hình (Ctrl+bấm để chọn frame nằm sâu bên trong, giữ Shift để chọn nhiều), bấm **Thêm**. Đổi tên nếu cần. Lần sau mở lại, danh sách vẫn còn.
+3. Design vẽ nhỏ hơn màn hình xe thì chọn cỡ ở **Màn hình thật của xe**. Màn hình cùng tỷ lệ được đổi về cỡ đó, popup và button giữ nguyên.
+4. Bấm **Export**, rồi kéo file `.uimatch.json` vào trang **Tạo project**, hoặc trang **Thiết kế**, tab **Plugin Figma**. Khi design đổi thì export lại và kéo vào trang **Thiết kế**.
+
+**Link từng màn hình**, khi bạn chỉ có quyền xem. Chuột phải vào frame, chọn Copy link to selection, rồi dán mỗi dòng một link. Mỗi link là đúng một màn hình.
+
+Terminal nhận cả hai: `ui-match cases avn.uimatch.json` hoặc `ui-match cases "<link 1>" "<link 2>"`.
+
+### Để UI Match tự tìm màn hình
+
+Dán một link của cả file hoặc của một frame lớn.
 
 **Nhiều màn hình nằm trong một frame lớn.** Một frame như `2.1` thường chứa cả chục màn hình, xung quanh có chú thích và mũi tên. Mỗi màn hình bên trong
 thành một test case riêng, phần nằm ngoài màn hình được bỏ qua. Dán link của `2.1` thì chỉ lấy các màn hình trong đó. Khi tạo project, hoặc ở trang **Thiết kế**, bạn thấy ảnh
@@ -229,12 +261,45 @@ Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều 
 
 Bạn làm hai việc:
 
-1. **Duyệt test case một lần.** Agent viết case hành vi rồi dừng, chưa viết code UI. Chạy `ui-match serve`, duyệt ở trang **Test case**, rồi nhắn agent làm tiếp. Có góp ý thì agent sửa case và gửi lại.
+1. **Duyệt test case một lần.** Agent xuất ảnh màn hình và icon từ Figma, viết case hành vi, rồi chạy `ui-match review`: lệnh này tự mở web app ở trang **Test case** và chờ. Bạn duyệt, ghi góp ý hoặc bỏ màn hình thừa. Có góp ý thì agent sửa và hỏi lại. Duyệt xong thì agent tự viết test, implement và chạy, bạn không phải nhắn gì. Nếu bạn duyệt trễ quá khoảng 30 phút, agent dừng: nhắn "continue" sau khi duyệt.
 2. **Duyệt ở cuối.** Agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
 > Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
+
+## 3. Khi design trong Figma thay đổi
+
+> Use the figma-sync-design skill. The design in Figma has changed.
+
+Agent chạy `ui-match updates`, so Figma với bản đang dùng, rồi chỉ làm phần cần làm:
+
+| Kết quả | Việc cần làm |
+|---|---|
+| Không đổi, hoặc chỉ có node id mới | Không sửa code |
+| Có element thêm, bỏ hoặc đổi chữ | Sửa test và UI |
+| Đổi kích thước, vị trí, màu, icon hoặc ảnh | Sửa UI |
+| Frame mới | Viết test và implement |
+| Frame không còn | Bạn quyết định |
+
+Bạn cũng xem được ở trang **Thiết kế**, nút **Kiểm tra Figma**. Nếu token có thêm quyền `file_metadata:read`, UI Match hỏi version của file trước.
+Version không đổi thì dừng luôn, không tốn lượt đọc file nào.
+
+UI Match không dựa vào node id: designer copy hoặc vẽ lại màn hình thì id đổi dù nội dung như cũ, còn sửa trực tiếp thì id có thể giữ nguyên.
+
+## 4. Xuất icon và ảnh từ Figma
+
+> Use the figma-export-assets skill for the screen climate_default.
+
+`ui-match assets --screen climate_default` tìm icon và ảnh của các element rồi xuất vào `ui-match/assets/`: icon thành SVG và Android vector drawable,
+ảnh thành PNG. Icon dùng ở nhiều màn hình chỉ xuất một lần. Icon có gradient hoặc mask chỉ có SVG, vì vector drawable của UI Match không hỗ trợ.
+
+**Popup, nút, widget (không phải cả màn hình):** đưa link tổng, agent tự tìm popup. Muốn lấy đúng một phần, trong Figma chọn nó, bấm chuột phải,
+**Copy/Paste as**, **Copy link to selection**, rồi nhắn agent:
+
+> Use the figma-to-compose skill. Take only this popup: LINK.
+
+UI Match lưu ảnh và số đo riêng của phần đó trong `ui-match/specs/`, và chỉ chụp, so sánh composable đó.
 
 ## Khi gặp lỗi
 

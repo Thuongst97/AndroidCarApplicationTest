@@ -137,6 +137,8 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
     elements = {n: e for n, e in entry["elements"].items() if n not in removed}
     changed_config = bool([x for x in approvals.unapproved(project, [screen]) if screen.name in x])
     needs = bool(removed) or entry["spec_hash"] != current or changed_config or any(not e["confirmed"] for e in elements.values())
+    if not elements and not composable and f"cases:{screen.name}" not in project.approved:
+        needs = True  # a design without tagged layers: a person still looks at the picture before anything is built
 
     capture: Capture | None = latest_capture(s, screen.id)
     captured = None

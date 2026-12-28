@@ -91,7 +91,7 @@ def test_setup_of_an_app_repository(ui, tmp_path, monkeypatch):
     for _ in range(2):  # the setup is also how one updates
         assert ui("setup", "--repo", str(folder), "--no-serve")[0] == 0
     skills = sorted(p.relative_to(folder.parent).as_posix() for p in folder.parent.rglob("SKILL.md"))
-    assert skills == [".cursor/skills/figma-to-compose/SKILL.md", ".github/skills/figma-to-compose/SKILL.md"]
+    assert skills == [f"{agent}/skills/{name}/SKILL.md" for agent in (".cursor", ".github") for name in ("figma-export-assets", "figma-sync-design", "figma-to-compose")]
 
 
 def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
@@ -120,18 +120,19 @@ def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tm
     assert "Giữ nguyên skill figma-to-compose" in ui.err or "Kept the skill" in ui.err
 
 
-def test_the_skill_has_the_format_of_github_copilot():
+@pytest.mark.parametrize("skill", sorted(p.name for p in setup.SKILLS.iterdir()))
+def test_the_skill_has_the_format_of_github_copilot(skill):
     """Copilot leaves out a skill with a wrong header without saying so."""
     import yaml
-    head = yaml.safe_load((setup.SKILL / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1])
+    head = yaml.safe_load((setup.SKILLS / skill / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1])
     assert set(head) == {"name", "description", "argument-hint"} and all(isinstance(v, str) for v in head.values())
-    assert head["name"] == setup.NAME and len(head["description"]) <= 1024
+    assert setup.is_ours(setup.SKILLS / skill) and head["name"] == skill and len(head["description"]) <= 1024
 
 
 def test_the_skill_only_names_commands_and_files_that_exist():
     import re
     commands = set(cli.parser()._subparsers._group_actions[0].choices)
-    for path in setup.SKILL.rglob("*.md"):
+    for path in setup.SKILLS.rglob("*.md"):
         text = path.read_text(encoding="utf-8")
         assert set(re.findall(r"`ui-match ([a-z][a-z-]*)", text)) <= commands
         assert all((path.parent / link).is_file() for link in re.findall(r"\]\((?!http)([^)]+)\)", text))
