@@ -43,7 +43,9 @@ ui-match cases "https://www.figma.com/design/..." --all
 **Nhiều màn hình nằm trong một frame lớn.** Một frame như `2.1` thường chứa cả chục màn hình, xung quanh có chú thích và mũi tên. Mỗi màn hình bên trong
 thành một test case riêng, phần nằm ngoài màn hình được bỏ qua. Dán link của `2.1` thì chỉ lấy các màn hình trong đó. Trang **Thiết kế** hiện frame lớn và các màn hình
 của nó ngay bên dưới: đánh dấu frame lớn để lấy tất cả, đánh dấu từng màn hình, hoặc chọn **Cỡ màn hình**. Trong terminal, `ui-match frames <link>` cho xem đã tìm được gì,
-và `--size 1920x720` để nói rõ cỡ màn hình khi công cụ đoán sai. Chú thích vẽ đè lên màn hình, nằm bên trong frame của nó, vẫn bị tính là
+và `--size 1920x720` để nói rõ cỡ màn hình khi công cụ đoán sai. Popup và button nằm cạnh các màn hình
+được liệt kê ở **Hiện frame khác bên trong**: đánh dấu để test riêng như component. Màn hình chỉ là một tấm ảnh dán vào thì chỉ so bằng ảnh, không có số đo từng thành phần.
+Chú thích vẽ đè lên màn hình, nằm bên trong frame của nó, vẫn bị tính là
 một phần của màn hình: hãy bỏ qua nó ở **Ghép thành phần**.
 
 Repo có nhiều app thì thêm `--module app`. Các file được tạo:

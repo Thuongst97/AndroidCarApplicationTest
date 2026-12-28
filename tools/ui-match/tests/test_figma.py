@@ -90,6 +90,19 @@ def test_panels_in_a_normal_screen_are_not_screens():
     assert [f["node_id"] for f in start.choose(frames, None, [], False)[0]] == ["1:1"] and "board" not in frames[0]
 
 
+@pytest.mark.parametrize("kind", ["FRAME", "GROUP", "SECTION", "INSTANCE"])
+@pytest.mark.parametrize("item", ["FRAME", "GROUP", "INSTANCE", "RECTANGLE"])
+def test_a_design_is_not_a_screen_only_items_in_it_are(kind, item):
+    """Popups, buttons, notes and pictures lie around the screens. Any kind of layer can hold them."""
+    picture = {"fills": [{"type": "IMAGE"}]} if item == "RECTANGLE" else {}
+    design = layer("1:0", "Design", 0, 0, 4000, 2000, layer("1:1", "Home", 100, 100, 1920, 720, kind=item, **picture), layer("1:2", "Popup", 2200, 100, 800, 400),
+                   layer("1:3", "Button", 2200, 600, 300, 200), words("1:4", "Tap to open", 100, 900), layer("1:5", "Home on", 100, 1000, 1920, 720, kind=item, **picture), kind=kind)
+    frames = client_of(design, layer("1:9", "Arrow", 0, 0, 40, 40, kind="GROUP")).client().frames("k")
+    assert [f["name"] for f in start.choose(frames, None, [], False)[0]] == ["Home", "Home on"]
+    popup = next(f for f in frames if f["name"] == "Popup")  # still there for who wants it, as a part of a screen
+    assert start.is_component(popup, frames) and all(f["name"] != "Arrow" for f in frames)
+
+
 def test_other_sizes_are_left_out():
     frames = client_of(layer("1:1", "Home", 0, 0, 1920, 720), layer("1:2", "Off", 0, 0, 1920, 720), layer("1:3", "Icon sheet", 0, 0, 700, 700)).client().frames("k")
     chosen, skipped = start.choose(frames, None, [], False)

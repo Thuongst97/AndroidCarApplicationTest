@@ -115,7 +115,7 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         start.arrange(frames, sizes)
         # Looking further into one frame leaves the choice for the others as it was.
         for linked in [*([] if known else [node]), *([inside] if inside else [])]:
-            if linked in nodes and any(f["type"] == "FRAME" or f["node_id"] == linked for f in frames):
+            if linked in nodes and any(f["type"] in start.WHOLE or f["node_id"] == linked for f in frames):
                 suggested |= {f["node_id"] for f in start.choose(frames, linked, [], False, sizes)[0]}
         used = set(known.values())
         for f in frames:

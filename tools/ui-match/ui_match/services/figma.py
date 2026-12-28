@@ -17,6 +17,7 @@ API = "https://api.figma.com/v1"
 MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of slept through
 # Layers in a large frame that can be a screen, and the smallest size to look at.
 INNER, INNER_W, INNER_H = ("FRAME", "GROUP", "INSTANCE", "COMPONENT", "SECTION"), 200, 120
+GROUP_W, GROUP_H = 480, 240  # a group on the page itself: smaller ones are arrows and icons
 TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
 
 
@@ -77,8 +78,9 @@ class FigmaClient:
                     walk(child, page)
                 elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
                     walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page)
-                elif child["type"] in ("FRAME", "COMPONENT") and child.get("absoluteBoundingBox"):
-                    box = child["absoluteBoundingBox"]
+                elif (child["type"] in ("FRAME", "COMPONENT", "GROUP", "INSTANCE") or _picture(child)) and (box := child.get("absoluteBoundingBox")):
+                    if child["type"] not in ("FRAME", "COMPONENT") and (box["width"] < GROUP_W or box["height"] < GROUP_H or not child.get("visible", True)):
+                        continue
                     found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, "w": round(box["width"]), "h": round(box["height"])})
                     found.extend(inner_frames(child, page))
 
@@ -89,7 +91,7 @@ class FigmaClient:
         if node and node not in {f["page"] for f in found} and (deep or not listed):
             data = self._get(f"/files/{file_key}/nodes", ids=node, depth=8)["nodes"].get(node)
             layer = data and data["document"]
-            if layer and layer["type"] in INNER and layer.get("absoluteBoundingBox"):
+            if layer and (layer["type"] in INNER or _picture(layer)) and layer.get("absoluteBoundingBox"):
                 box, page = layer["absoluteBoundingBox"], listed["page"] if listed else ""
                 inside = inner_frames(layer, page)
                 again = {node, *(f["node_id"] for f in inside)}
@@ -131,6 +133,11 @@ class FigmaClient:
         return r.content
 
 
+def _picture(layer: dict) -> bool:
+    """A screenshot that somebody put into the design."""
+    return any(f.get("type") == "IMAGE" and f.get("visible", True) for f in layer.get("fills") or [])
+
+
 def _nameless(name: str) -> bool:
     """`Frame 12`, `Group 3`, `1920x720`, `2.1`: a name that Figma made, or that only says the size or a number."""
     return bool(re.fullmatch(r"[\d.\s]+", name)) or bool(re.fullmatch(r"(?i)(frame|group|section|instance|component|screen|image|untitled)?[\s_-]*\d*(\s*[x×]\s*\d+)?", name.strip()))
@@ -148,7 +155,7 @@ def inner_frames(top: dict, page: str) -> list[dict]:
                 continue
             if child["type"] == "TEXT":
                 texts.append((child.get("characters", ""), box))
-            large = child["type"] in INNER and box["width"] >= INNER_W and box["height"] >= INNER_H
+            large = (child["type"] in INNER or _picture(child)) and box["width"] >= INNER_W and box["height"] >= INNER_H
             if large and box != outer:
                 layers.append((child, box))
             walk(child, box if large else outer)

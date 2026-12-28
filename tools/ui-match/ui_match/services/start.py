@@ -55,7 +55,7 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
     """A button or a popup on its own: a Figma component, or a frame clearly smaller than the screens of the file."""
     if frame.get("screen"):
         return False
-    screens = [(f["w"], f["h"]) for f in frames if f.get("screen") or f["type"] == "FRAME" and not f.get("parent") and not f.get("board")]
+    screens = [(f["w"], f["h"]) for f in frames if f.get("screen") or f["type"] in WHOLE and not f.get("parent") and not f.get("board")]
     if frame["type"] == "COMPONENT" or not screens:
         return frame["type"] == "COMPONENT"
     w, h = max(screens, key=lambda s: s[0] * s[1])
@@ -65,6 +65,7 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
 # ---- Which frames ----------------------------------------------------------------------------------------
 
 DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440)}
+WHOLE = ("FRAME", "GROUP", "INSTANCE", "RECTANGLE")  # what a screen can be on the page itself; a rectangle is a picture
 SCREEN_LONG, SCREEN_SHORT = 480, 240  # the smallest size that can be a display
 
 
@@ -122,7 +123,7 @@ def choose(frames: list[dict], linked: str | None, wanted: list[str], everything
             picked = [f for f in frames if f.get("parent") == linked and f.get("screen")]
         return picked, []
     arrange(frames, sizes)
-    screens = [f for f in frames if f.get("screen") or f["type"] == "FRAME" and not f.get("parent") and not f.get("board")]
+    screens = [f for f in frames if f.get("screen") or f["type"] in WHOLE and not f.get("parent") and not f.get("board")]
     if not screens:
         raise UserError("File Figma này không có frame nào ở cấp ngoài cùng.")
     counts = Counter((f["w"], f["h"]) for f in screens)
