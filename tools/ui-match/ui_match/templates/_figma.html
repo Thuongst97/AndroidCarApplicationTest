@@ -9,7 +9,6 @@
 <form method="post" action="{{ take_url }}" class="stack" style="gap:16px" data-progress>
   <input type="hidden" name="file_key" value="{{ file_key }}">{% for k, v in (carry or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
 
-  {% if sizes|length > 1 %}<label class="field" style="max-width:320px">Cỡ màn hình<select data-frame-size><option value="">Tự chọn từng frame</option>{% for z in sizes %}<option value="{{ z.w }}x{{ z.h }}" {{ "selected" if z.on }}>{{ z.w }} × {{ z.h }} ({{ z.n }} frame)</option>{% endfor %}</select><span class="hint">Chọn một cỡ để lấy mọi frame có cỡ đó, kể cả frame nằm trong frame lớn. Chú thích bên ngoài màn hình không được lấy.</span></label>{% endif %}
   {% for p in pictures %}<section class="design" data-design="{{ p.frame.node_id }}">
     <div class="row"><b>{{ p.frame.name }}</b><span class="small muted"><span data-design-count></span> item đã chọn</span>
       <span class="row" style="margin-left:auto"><button type="button" data-design-all="1">{{ "Chọn mọi màn hình" if p.frame.board else "Chọn hết" }}</button><button type="button" data-design-all="">Bỏ chọn</button>
@@ -21,6 +20,7 @@
       {% for m in p.marks %}<label class="mark" for="take-{{ m.frame.node_id }}" data-mark="{{ m.frame.node_id }}"{% if m.frame.beside %} data-beside{% endif %} title="{{ m.frame.name }}, {{ m.frame.w }} × {{ m.frame.h }}" style="left:{{ m.left }}%;top:{{ m.top }}%;width:{{ m.width }}%;height:{{ m.height }}%"><span>{{ m.frame.name }}</span></label>{% endfor %}
     </div></div>
   </section>{% endfor %}
+  {% if sizes|length > 1 %}<label class="field" style="max-width:320px">Chọn nhanh theo cỡ (không bắt buộc)<select data-frame-size><option value="">Tự chọn từng frame</option>{% for z in sizes %}<option value="{{ z.w }}x{{ z.h }}" {{ "selected" if z.on }}>{{ z.w }} × {{ z.h }} ({{ z.n }} frame)</option>{% endfor %}</select><span class="hint">Đánh dấu mọi item có cỡ này và bỏ dấu các item khác.</span></label>{% endif %}
   <div class="scroll"><table>
     <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th>{% if in_repo %}<th>Component</th>{% endif %}</tr></thead>
     <tbody>{% for f in frames %}<tr data-size="{{ f.w }}x{{ f.h }}"{% if f.node_id in unclear %} data-unclear="{{ f.node_id }}"{% endif %}{% if f.parent %} class="inner" data-parent="{{ f.parent }}"{% if f.screen %} data-screen{% endif %}{% if not f.shown %} hidden{% endif %}{% endif %}>

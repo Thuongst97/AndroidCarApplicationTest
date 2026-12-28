@@ -45,7 +45,7 @@ ui-match cases "https://www.figma.com/design/..." --all
 **Many screens on one large frame.** A frame such as `2.1` often holds ten screens with notes and arrows around them. Each screen inside becomes
 its own test case, and what is outside the screens is left out. The link of `2.1` takes only its screens. When you create a project, or on the page **Designs**, you see the picture
 of the whole design with a blue frame around each screen that was found: click an item to add or remove it, also popups. The list below the picture has the same
-choice and the names, and **Screen size** takes every frame of one size. In a terminal, `ui-match frames <link>`
+choice and the names, and **Quick choice by size** (optional) takes every item of one size. In a terminal, `ui-match frames <link>`
 shows what was found, and `--size 1920x720` says how large a screen is when the tool guessed wrong. A popup or button that you add is tested as a component. A screen that is only a pasted picture is compared as a picture, without measured elements.
 Notes drawn on top of a screen, inside its
 frame, still count as part of it: ignore them on **Match elements**.

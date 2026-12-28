@@ -405,9 +405,7 @@
   "{{ findings|length }} khác biệt": "Differences: {{ findings|length }}",
   "{{ c.findings|length }} khác biệt": "Differences: {{ c.findings|length }}",
   ", từ {{ s.causes|length }} nguyên nhân": ", likely causes: {{ s.causes|length }}",
-  "Cỡ màn hình": "Screen size",
   "Tự chọn từng frame": "Choose each frame",
-  "Chọn một cỡ để lấy mọi frame có cỡ đó, kể cả frame nằm trong frame lớn. Chú thích bên ngoài màn hình không được lấy.": "Choose a size to take every frame of that size, also those inside a large frame. Notes outside the screens are left out.",
   "Có {{ f.screens }} màn hình bên trong, đánh dấu để lấy tất cả": "Holds {{ f.screens }} screens, tick to take all of them",
   "Hiện {{ f.inside - f.screens }} frame khác bên trong": "Show {{ f.inside - f.screens }} other frames inside",
   "Tìm sâu hơn": "Look deeper",
@@ -421,7 +419,9 @@
   "Design này chứa nhiều item. Xem ảnh rồi chọn những item cần tạo test case.": "This design holds many items. Look at the picture and choose the ones that need a test case.",
   "Chọn mọi màn hình": "Select all screens",
   "Khung xanh là item sẽ lấy. Bấm vào một item trên ảnh để chọn hoặc bỏ chọn, kể cả popup.": "Items with a blue frame are taken. Click an item in the picture to add or remove it, also popups.",
-  "item đã chọn": "items selected"
+  "item đã chọn": "items selected",
+  "Chọn nhanh theo cỡ (không bắt buộc)": "Quick choice by size (optional)",
+  "Đánh dấu mọi item có cỡ này và bỏ dấu các item khác.": "Ticks every item of this size and clears the others."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
