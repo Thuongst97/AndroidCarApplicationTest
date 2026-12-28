@@ -36,7 +36,7 @@
 {% if not pairs %}<p class="notice">Thiết kế này chỉ có ảnh nên không có thành phần để ghép. Vẽ vùng che nếu cần rồi xác nhận.</p>{% else %}
 <div class="panel flush scroll">
 <table>
-  <thead><tr><th>Số</th><th>Layer Figma</th><th>Thành phần trên device</th><th>Độ tin cậy</th><th>Tùy chọn</th></tr></thead>
+  <thead><tr><th>Số</th><th>Layer Figma</th><th>Thành phần trên device</th><th>Độ tin cậy</th><th>Tùy chọn, tất cả các dòng<div class="flags">{% for name, label in [("required", "Bắt buộc"), ("dynamic", "Chữ động"), ("ignored", "Bỏ qua")] %}<label class="check"><input type="checkbox" data-column="{{ name }}" aria-label="Chọn tất cả: {{ label }}">{{ label }}</label>{% endfor %}</div></th></tr></thead>
   <tbody>
   {% for p in pairs %}
   <tr data-row="{{ loop.index0 }}" data-design="{{ p.design_id }}" data-node="{{ p.node_id or '' }}" data-result="{{ p.result or '' }}" data-match="{{ p.confidence }}">
@@ -55,7 +55,7 @@
 </div>
 {% endif %}
 <div class="panel row approve"><input type="text" data-by data-remember="reviewer" required placeholder="Người xác nhận" aria-label="Người xác nhận">
-<button class="primary" data-save>{{ 'Xác nhận %d cặp'|format(pairs|length) if pairs else 'Lưu vùng che' }}</button><span class="hint" data-hidden-rows hidden>Gồm cả các dòng đang ẩn</span><span class="hint" data-status role="status"></span></div>
+<button class="primary" data-save>{{ 'Xác nhận %d cặp'|format(pairs|length) if pairs else 'Lưu vùng che' }}</button>{% if unconfirmed > 1 %}<button type="button" data-save-all title="Dùng các cặp app gợi ý cho mọi màn hình đang chờ xác nhận">Xác nhận cả {{ unconfirmed }} màn hình</button>{% endif %}<span class="hint" data-hidden-rows hidden>Gồm cả các dòng đang ẩn</span><span class="hint" data-status role="status"></span></div>
 </div>
 {% endif %}
 {% endblock %}

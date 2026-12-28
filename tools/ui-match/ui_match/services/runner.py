@@ -575,6 +575,26 @@ def review(s: Session, f: Finding, status: str, by: str, reason: str) -> None:
     finish(s, s.get(Run, rs.run_id))
 
 
+def forget_screen(store: Store, s: Session, screen: Screen) -> list[Path]:
+    """The results of one screen in every run. Returns the files to delete after the commit."""
+    s.execute(text("UPDATE project SET title = title WHERE id = :id"), {"id": screen.project_id})  # no run can start meanwhile
+    rows = s.exec(select(RunScreen).where(RunScreen.screen_id == screen.id)).all()
+    runs = [s.get(Run, i) for i in dict.fromkeys(r.run_id for r in rows)]
+    if any(not r.finished and (r.status == "QUEUED" or r.heartbeat > time.time() - STALE_S) for r in runs):
+        raise UserError(f"{screen.name} đang được chạy test. Chờ xong hoặc dừng run rồi xóa.")
+    files = [f for r in rows for f in (*(store.run_file(r.run_id, r.id, x) for x in ("design", "device", "diff")), look_file(store, r))]
+    ids = [r.id for r in rows]
+    s.execute(delete(Finding).where(Finding.run_screen_id.in_(ids)))
+    s.execute(delete(RunScreen).where(RunScreen.id.in_(ids)))
+    for run in runs:
+        if s.exec(select(RunScreen).where(RunScreen.run_id == run.id)).first():
+            finish(s, run)
+        else:
+            s.execute(delete(RunEvent).where(RunEvent.run_id == run.id))
+            s.execute(delete(Run).where(Run.id == run.id))
+    return files
+
+
 def delete_project(store: Store, s: Session, project: Project) -> None:
     """Everything that UI Match keeps about a project. The app's repository and Figma are left as they are."""
     # Takes the lock for writing, so that no run can start between the check and the end.

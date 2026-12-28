@@ -223,9 +223,39 @@ def review(finding_id: int, body: ReviewIn, s: S):
     return {"status": f.status, "screen_result": rs.status}
 
 
+class ReviewManyIn(ReviewIn):
+    ids: list[int]
+
+
+@router.patch("/findings")
+def review_many(body: ReviewManyIn, s: S):
+    """The same decision for every ticked finding: all of them or none."""
+    for finding_id in dict.fromkeys(body.ids):
+        runner.review(s, find(s, Finding, finding_id), body.status, body.by, body.reason)
+    s.commit()
+    return {"reviewed": len(set(body.ids))}
+
+
+@router.post("/runs/{run_id}/verify")
+def verify_all(run_id: int, s: S, store: St, form: Sent):
+    """Every screen of the run that can be verified."""
+    run = find(s, Run, run_id)
+    for rs in report.run_screens(s, run.id):
+        if report.screen_view(store, s, run, rs, image_url)["can_verify"]:
+            _verify(s, store, rs.id, form)
+    s.commit()
+    return go(f"/runs/{run.id}/report")
+
+
 @router.post("/screen-runs/{rs_id}/verify")
 def verify_screen(rs_id: int, s: S, store: St, form: Sent):
     """The last step belongs to a person: the CLI has no command for it."""
+    rs = _verify(s, store, rs_id, form)
+    s.commit()
+    return go(f"/runs/{rs.run_id}/screens/{rs.id}")
+
+
+def _verify(s, store, rs_id: int, form) -> RunScreen:
     by = str(form.get("by") or "").strip()
     rs = find(s, RunScreen, rs_id)
     run, project, screen = find(s, Run, rs.run_id), find(s, Project, find(s, Run, rs.run_id).project_id), find(s, Screen, rs.screen_id)
@@ -238,5 +268,4 @@ def verify_screen(rs_id: int, s: S, store: St, form: Sent):
     screen.verified = {"spec_hash": design.spec_hash, "by": by, "at": iso(now()), "build": run.device_build, "version": design.version, "run_id": run.id}
     s.add(screen)
     workflow.save_approvals(s, project)
-    s.commit()
-    return go(f"/runs/{run.id}/screens/{rs.id}")
+    return rs

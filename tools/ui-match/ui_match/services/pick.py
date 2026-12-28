@@ -13,11 +13,12 @@ from datetime import datetime, timezone
 
 from sqlmodel import Session, delete, select
 
-from ..models import Capture, Design, Project, RunScreen, Screen
+from ..models import Capture, Design, Project, Screen
 from ..store import Store, UserError
-from . import codegen, design, figma, region, start, workflow
+from . import codegen, design, figma, region, runner, start, workflow
 from .repo import RepoConfig, load_config, write_if_changed
 
+LAST = "Đây là màn hình cuối cùng của project. Muốn bỏ hết thì xóa project."
 SIZE = re.compile(r"(\d{2,5})\s*[x×]\s*(\d{2,5})")
 POPUP = re.compile(r"(?i)pop[\s_-]?(up|over)|dialog|modal|toast|snack|overlay|tooltip|drop[\s_-]?down|bottom[\s_-]?sheet|(?<![a-z])(alert|menu|osd|hud)(?![a-z])")
 SMALL_PART = 0.6  # of the area of the display: what is smaller is a popup or a button
@@ -197,15 +198,29 @@ def point_to(config: RepoConfig, nodes: dict[str, str]) -> None:
 
 
 def drop(store: Store, s: Session, project: Project, screen: Screen) -> None:
-    """A person does not want this screen: takes back what was made for it. Only while nothing was built or run on it."""
+    """A person does not want this screen: takes back what was made for it, and its results. Code that somebody wrote stays."""
     config = workflow.config_of(project)
-    spec = config and config.screen(screen.name)
-    if not spec:
-        raise UserError("Screen này không nằm trong screens.yaml.")
-    if len(config.screens) == 1:
-        raise UserError("Đây là màn hình cuối cùng của project. Muốn bỏ hết thì xóa project.")
-    if s.exec(select(RunScreen).where(RunScreen.screen_id == screen.id)).first():
-        raise UserError("Màn hình này đã chạy test nên không bỏ được ở đây.")
+    if config and config.screen(screen.name):
+        if len(config.screens) == 1:
+            raise UserError(LAST)
+        files = runner.forget_screen(store, s, screen)
+        _undeclare(s, project, config, screen)
+    else:
+        files = runner.forget_screen(store, s, screen)
+    for table, place in ((Design, store.design_file), (Capture, store.capture_file)):
+        files += [place(i, ext) for i in s.exec(select(table.id).where(table.screen_id == screen.id)) for ext in ("png", "json")]
+        s.exec(delete(table).where(table.screen_id == screen.id))
+    project.approved = {k: v for k, v in project.approved.items() if k not in (f"cases:{screen.name}", f"screen:{screen.name}")}
+    s.delete(screen)
+    workflow.save_approvals(s, project)
+    s.commit()
+    for file in files:
+        file.unlink(missing_ok=True)
+
+
+def _undeclare(s: Session, project: Project, config: RepoConfig, screen: Screen) -> None:
+    """Takes the screen out of screens.yaml, with the files that were generated for it."""
+    spec = config.screen(screen.name)
     before = codegen.generate(config, config.read_lock())
     path = config.dir / "screens.yaml"
     old = path.read_text(encoding="utf-8")
@@ -227,13 +242,3 @@ def drop(store: Store, s: Session, project: Project, screen: Screen) -> None:
         stub = config.root.joinpath(config.main_source, *spec.package.split("."), f"{spec.name}.kt")
         if stub.is_file() and re.search(r"Not built yet\..*\n@Composable\nfun \w+\(\) \{\s*\}\s*$", stub.read_text(encoding="utf-8")):  # nobody wrote anything into it
             stub.unlink()
-    files = []
-    for table, place in ((Design, store.design_file), (Capture, store.capture_file)):
-        files += [place(i, ext) for i in s.exec(select(table.id).where(table.screen_id == screen.id)) for ext in ("png", "json")]
-        s.exec(delete(table).where(table.screen_id == screen.id))
-    project.approved = {k: v for k, v in project.approved.items() if k not in (f"cases:{screen.name}", f"screen:{screen.name}")}
-    s.delete(screen)
-    workflow.save_approvals(s, project)
-    s.commit()
-    for file in files:
-        file.unlink(missing_ok=True)

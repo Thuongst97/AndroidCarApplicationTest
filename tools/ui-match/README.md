@@ -83,7 +83,7 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
   picture looks the same. With only an image it counts
   cells of 16 × 16 px. The two scores cannot be compared with each other.
 - PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
-- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference. What is drawn on it, such as an icon, is also compared alone, in shape and color, and the lower of the two counts, because an icon covers only a few percent of its button.
+- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a High difference, and Medium for a bare text, where only the font can differ. A wrong color is High too. So a wrong icon or color fails the screen. What is drawn on it, such as an icon, is also compared alone, in shape and color, and the lower of the two counts, because an icon covers only a few percent of its button.
 - An icon and a label under one `testTag` count as one text. To have the icon compared, give it its own `#name` in Figma and its own `testTag`.
 - Use a Figma picture with at least as many pixels as the device. In a smaller one, similar icons and thin borders look the same.
 - The corner radius comes from Figma, or is measured in the image when an older spec does not have it. On the device it is measured in the image.

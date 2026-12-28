@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 from helpers import LAYERS, capture, figma_frame, moved, png, without
@@ -209,7 +210,7 @@ def test_an_element_passes_only_when_its_picture_is_alike():
     b.image = b.image.copy()
     b.image[120:160, 160:200] = 255  # an icon that the design does not have: 10% of the button
     result = judge(a, b, box)
-    assert [(f.check, f.severity, f.expected) for f in result.findings] == [("image", "medium", 95.0)]
+    assert [(f.check, f.severity, f.expected) for f in result.findings] == [("image", "high", 95.0)]
     assert 88 < result.alike["play"] < 91 and not result.good
     assert judge(a, b, box, alike_percent=85).good
     # The icon is an element of its own: then it is judged there, and not a second time here.
@@ -515,3 +516,15 @@ def test_one_line_for_a_cause(lang, together, font):
         assert views.cause("element", rows, ["a"], [])["title"] == "a"
     finally:
         i18n.current.reset(token)
+
+
+def test_a_picture_with_more_pixels_is_no_other_color_but_another_color_is():
+    def side(size, ink):
+        im = np.full((100 * size, 100 * size, 3), (28, 29, 33), np.uint8)
+        cv2.circle(im, (50 * size, 50 * size), 30 * size, ink, 3 * size)
+        return normalize.Side(im, 100, 100, [])
+    whole, gold = {"x": 0, "y": 0, "w": 100, "h": 100}, (199, 139, 90)
+    alike = lambda a, b: compare_image.alike(a, b, whole, whole, shapes=True)  # noqa: E731
+    assert alike(side(2, gold), side(1, gold)) >= 95 and alike(side(1, gold), side(2, gold)) >= 95
+    assert alike(side(1, (217, 160, 111)), side(1, gold)) < 95, "another gold"
+    assert alike(side(2, (90, 160, 199)), side(1, gold)) < 95

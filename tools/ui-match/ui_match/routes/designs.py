@@ -307,6 +307,9 @@ def design_image(request: Request, design_id: int, s: S, store: St):
 
 # ---- Test cases ------------------------------------------------------------------------------------------------
 
+MANY = {"approved": "Đã duyệt {} màn hình.", "noted": "Đã gửi góp ý cho {} màn hình.", "deleted": "Đã xóa {} test case."}
+
+
 @router.get("/projects/{project_id}/cases")
 def cases_page(request: Request, project_id: int, s: S, store: St, screen: str | None = None, sent: str | None = None):
     """What each screen must look like and do. Needs only the design, not the app."""
@@ -347,7 +350,10 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         elif result == "notes" and agent:
             text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi agent sửa." if left else f"Đã gửi góp ý cho {name}. Agent tự sửa rồi hỏi lại."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", steps=rows, project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
+    elif result in MANY and name.isdigit():
+        flash = {"flash": {"kind": "good", "text": MANY[result].format(name)}}
+    seen = {n: cases.content_hash(cases.behaviour(config, n) if config else []) for n in found}
+    return page(request, "cases.html", seen=seen, steps=rows, project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
 
 
 def state_of(store: Store, s, project: Project, config) -> str:
@@ -383,6 +389,30 @@ def health(request: Request, store: St, project: int = 0, waiting: bool = False)
     if waiting:
         request.app.state.agents[project] = time.monotonic()
     return {"app": "ui-match", "data": review.mark(store), "watched": time.monotonic() - request.app.state.watched.get(project, -99) < 12}
+
+
+@router.post("/projects/{project_id}/cases")
+def decide_many(request: Request, project_id: int, s: S, store: St, form: Sent):
+    """The same decision for every ticked screen. `action`: approved, noted (with `note`) or deleted."""
+    project, action = find(s, Project, project_id), str(form.get("action") or "")
+    screens = [screen_named(s, project.id, n) for n in dict.fromkeys(map(str, form.getlist("screen")))]
+    if not screens or action not in MANY:
+        raise UserError("Chưa chọn screen nào.")
+    note = str(form.get("note") or "").strip()
+    if action == "noted" and not note:
+        raise UserError("Ghi chỗ sai vào ô góp ý, để agent biết cần sửa gì.")
+    if action == "deleted":
+        config = workflow.config_of(project)
+        if config and {x.id for x in config.screens} <= {x.name for x in screens}:  # before anything is gone
+            raise UserError(pick.LAST)
+        for screen in screens:
+            pick.drop(store, s, project, screen)
+    else:
+        for screen in screens:
+            workflow.review_cases(store, s, project, screen, str(form.get("by") or ""), {"": note} if action == "noted" else {}, str(form.get(f"seen_{screen.name}") or ""))
+        s.commit()
+    url = f"/projects/{project.id}/cases?sent={action}:{len(screens)}"
+    return {"url": url, action: len(screens)} if wants_json(request) else go(url)
 
 
 @router.post("/projects/{project_id}/cases/{screen}")

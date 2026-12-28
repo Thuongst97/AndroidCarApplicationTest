@@ -15,8 +15,8 @@
 <aside class="panel flush case-list" aria-label="Danh sách test case">
   <div class="case-title"><h2>Danh sách</h2><span class="count">{{ marks|length }}</span><button type="button" class="square" data-list aria-expanded="true" aria-label="Ẩn danh sách" title="Ẩn danh sách">{{ m.sign("back") }}</button></div>
   {% if marks|length > 8 %}<input type="text" data-find placeholder="Tìm màn hình" aria-label="Tìm màn hình">{% endif %}
-  <div class="case-names"><table class="links"><thead><tr><th>Test case</th><th>Lần chạy cuối</th></tr></thead><tbody>
-  {% for name, mark in marks.items() %}<tr data-name="{{ name|lower }}" {% if name == current %}class="on"{% endif %}><td><a class="cover mono" href="?screen={{ name }}" {% if name == current %}aria-current="page"{% endif %}>{{ name }}</a>{% if mark %}<small class="{{ mark }}">{{ {"wait": "Chờ duyệt", "notes": "Chờ agent sửa", "done": "Đã duyệt"}[mark] }}</small>{% endif %}</td>
+  <div class="case-names"><table class="links"><thead><tr><th><input type="checkbox" data-pick-all aria-label="Chọn tất cả" title="Chọn tất cả"></th><th>Test case</th><th>Lần chạy cuối</th></tr></thead><tbody>
+  {% for name, mark in marks.items() %}<tr data-name="{{ name|lower }}" {% if name == current %}class="on"{% endif %}><td><input type="checkbox" form="many" name="screen" value="{{ name }}" data-pick aria-label="Chọn {{ name }}"></td><td><a class="cover mono" href="?screen={{ name }}" {% if name == current %}aria-current="page"{% endif %}>{{ name }}</a>{% if mark %}<small class="{{ mark }}">{{ {"wait": "Chờ duyệt", "notes": "Chờ agent sửa", "done": "Đã duyệt"}[mark] }}</small>{% endif %}</td>
     <td>{% if results[name] %}{{ m.verdict(results[name]) }}{% else %}<span class="small muted">Chưa chạy</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 </aside>
 <div class="viewer case-picture" data-look data-actual{% if case.width %} data-width="{{ case.width }}"{% endif %}>
@@ -55,14 +55,16 @@
   <details class="panel flush fold" data-fold="group" data-key="case-assets" open><summary><b>Icon và ảnh</b> <span class="count">{{ case.assets|length }}</span> <span class="small muted">Xuất từ Figma để dùng trong app. Sai thì ghi vào ô góp ý khác.</span></summary>
   <ul class="assets">{% for a in case.assets %}<li><span><img src="/projects/{{ project.id }}/assets/{{ a.file }}" alt="" loading="lazy"></span><b class="mono small">{{ a.name }}</b><small class="muted">{{ a.layer }}</small></li>{% endfor %}</ul></details>{% endif %}
 </form>
-<div class="panel row approve" data-approve><b class="mono cut">{{ current }}</b>
+<div class="panel row approve" data-approve><b class="mono cut" data-one>{{ current }}</b><b data-picked hidden>Đã chọn <span class="num"></span> màn hình</b>
   <input type="text" name="by" form="cases" required maxlength="100" placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer">
   <span class="small" data-noted hidden>Có góp ý nên chưa duyệt được. Bấm Không duyệt để gửi cho agent.</span>
-  {% if marks|length > 1 and not results[current] %}<button type="button" class="link" data-open="drop-screen">Không cần màn hình này</button>{% endif %}
-  <button class="danger" form="cases" name="decision" value="no">Không duyệt</button>
+  <button class="danger" form="cases" name="decision" value="no" formnovalidate>Không duyệt</button>
   <button class="primary" form="cases" name="decision" value="yes" data-ok>{% if case.mark == "done" %}Duyệt lại{% else %}Duyệt{% endif %}</button></div>
-{% if marks|length > 1 and not results[current] %}<dialog class="working ask" id="drop-screen" aria-labelledby="drop-title"><h2 id="drop-title">Bỏ màn hình <span class="mono">{{ current }}</span>?</h2>
-<p>Test case, ảnh mẫu và file test của màn hình này bị xóa khỏi repo. Thiết kế trong Figma vẫn còn.</p>
-<form method="post" action="/projects/{{ project.id }}/cases/{{ current }}/drop" class="row" style="justify-content:flex-end"><button type="button" data-close>Giữ lại</button><button class="danger solid">Bỏ màn hình</button></form></dialog>{% endif %}
+<dialog class="working ask" id="reject" aria-labelledby="reject-title"><h2 id="reject-title">Không duyệt <span class="mono" data-reject-name></span></h2>
+<form method="post" action="/projects/{{ project.id }}/cases" id="many" class="stack" style="gap:14px"><input type="hidden" name="by"><input type="hidden" name="action"><input type="hidden" name="screen" value="{{ current }}" data-current-screen disabled>
+  {% for name, hash in seen.items() %}<input type="hidden" name="seen_{{ name }}" value="{{ hash }}">{% endfor %}
+  <label class="field">Góp ý để agent sửa<textarea name="note" rows="3" maxlength="1000" placeholder="Ví dụ: lấy nhầm frame, thiếu nút"></textarea></label>
+  <p class="small muted">Xóa luôn thì test case, ảnh mẫu, file test được sinh và kết quả các lần chạy của màn hình bị xóa. Code bạn hoặc agent đã viết và thiết kế trong Figma vẫn còn.</p>
+  <div class="row" style="justify-content:flex-end"><button type="button" data-close>Đóng</button><button type="button" class="danger solid" data-many="deleted">Xóa luôn</button><button type="button" class="primary" data-many="noted">Gửi góp ý</button></div></form></dialog>
 {% endif %}
 {% endblock %}

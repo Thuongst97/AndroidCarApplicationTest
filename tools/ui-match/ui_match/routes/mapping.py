@@ -5,11 +5,11 @@ from pydantic import BaseModel, Field
 
 from .. import views
 from ..i18n import t
-from ..models import Project
+from ..models import Project, Screen
 from ..services import codegen, matching, normalize, report, runner, workflow
 from ..services.report import when
-from ..store import UserError, latest_capture, latest_design, read_json, screen_named, screens_of
-from .common import S, St, find, page
+from ..store import Store, UserError, latest_capture, latest_design, read_json, screen_named, screens_of
+from .common import S, St, find, page, statuses
 
 router = APIRouter()
 
@@ -18,6 +18,15 @@ def _area(project: Project, capture, spec: dict | None) -> tuple[float, float, d
     """Size of the whole capture in dp, and what is cut from it."""
     w, h = (normalize.px_to_dp(v, capture.density_dpi) for v in (capture.width_px, capture.height_px))
     return w, h, normalize.insets_of(project.insets, spec).capture_cut()
+
+
+def _pairs(project: Project, screen: Screen, spec: dict, elements: list[dict], lock: dict) -> list[matching.Pair]:
+    """What UI Match would pair, with what a person decided before."""
+    cut = normalize.insets_of(project.insets, spec)
+
+    def moved(items, off):
+        return [{**e, "bounds_dp": {**e["bounds_dp"], "x": e["bounds_dp"]["x"] - off["left"], "y": e["bounds_dp"]["y"] - off["top"]}} for e in items]
+    return matching.match(moved(spec["elements"], cut.design_cut()), moved(elements, cut.capture_cut()), screen.mapping, {n: e["tag"] for n, e in lock.items()})[0]
 
 
 @router.get("/projects/{project_id}/mapping")
@@ -48,12 +57,7 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
     if spec:
         dw, dh = normalize.frame_dp(spec, project.density_dpi or 160)
         context["design"]["width"] = dw
-        cut = normalize.insets_of(project.insets, spec)
-        dx, dy = cut.design_cut(), cut.capture_cut()
-
-        def moved(items, off):
-            return [{**e, "bounds_dp": {**e["bounds_dp"], "x": e["bounds_dp"]["x"] - off["left"], "y": e["bounds_dp"]["y"] - off["top"]}} for e in items]
-        found, _ = matching.match(moved(spec["elements"], dx), moved(elements, dy), current.mapping, {n: e["tag"] for n, e in lock.items()})
+        found = _pairs(project, current, spec, elements, lock)
         flags = workflow.flags_of(current, spec, lock)
         original_d, original_c = ({e["id"]: e["bounds_dp"] for e in x} for x in (spec["elements"], elements))
         for p in found:
@@ -80,7 +84,44 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
                 p["result"] = results.get(p["design_id"])
         context["removed"] = [e["tag"] for e in codegen.removed_nodes({"screens": {current.name: {"elements": lock}}}, current.name, spec).values()
                               if e["tag"] not in used]
-    return page(request, "mapping.html", **context, pairs=pairs, capture_ids=[e["id"] for e in elements])
+    return page(request, "mapping.html", **context, pairs=pairs, capture_ids=[e["id"] for e in elements], unconfirmed=len(_unconfirmed(store, s, project)))
+
+
+def _confirm(s, project: Project, screen: Screen, by: str, pairs: list[dict], masks: list[dict], waiting: bool) -> None:
+    for p in pairs:
+        # Nothing to pair with yet (a screen that is not implemented): expect the generated tags. And in a repository,
+        # not implemented yet is not the same as "not on the device": keep looking for the tag.
+        if waiting or project.repo_dir and p["capture_id"] is None and p["required"]:
+            p["capture_id"] = p["design_id"]
+    workflow.confirm_mapping(s, project, screen, by, pairs, masks)
+
+
+def _unconfirmed(store: Store, s, project: Project) -> list[Screen]:
+    """Screens with a picture of the app whose pairs no person has confirmed."""
+    steps = {r["screen_id"]: r["needs_confirmation"] for r in statuses(store, s, project)}
+    return [x for x in screens_of(s, project.id) if steps.get(x.name, f"screen:{x.name}" not in project.approved)
+            and latest_capture(s, x.id) and (d := latest_design(s, x.id)) and d.has_spec]
+
+
+class ConfirmAllIn(BaseModel):
+    by: str
+
+
+@router.post("/projects/{project_id}/mappings/all")
+def confirm_all(project_id: int, body: ConfirmAllIn, s: S, store: St):
+    """The pairs as the pages show them, for every screen that waits. Masks stay as they are."""
+    project = find(s, Project, project_id)
+    config, screens = workflow.config_of(project), _unconfirmed(store, s, project)
+    for screen in screens:
+        lock = config.read_lock()["screens"].get(screen.name, {}).get("elements", {}) if config and config.screen(screen.name) else {}
+        capture = latest_capture(s, screen.id)
+        spec = workflow.screen_design(store, project, latest_design(s, screen.id))
+        found = _pairs(project, screen, spec, read_json(store.capture_file(capture.id, "json"))["elements"], lock)
+        flags = workflow.flags_of(screen, spec, lock)
+        _confirm(s, project, screen, body.by, [{"design_id": p.design["id"], "node_id": p.design.get("node_id"), "capture_id": p.capture and p.capture["id"],
+                                                **flags[p.design["id"]]} for p in found], screen.masks, waiting=False)
+    s.commit()
+    return {"message": t(f"Đã xác nhận {len(screens)} màn hình."), "screens": [x.name for x in screens]}
 
 
 class PairIn(BaseModel):
@@ -121,15 +162,6 @@ def put_mapping(project_id: int, body: MappingIn, s: S, store: St):
     if twice := {x for x in taken if taken.count(x) > 1}:
         raise UserError(f"“{sorted(twice)[0]}” đang được ghép với hai layer. Mỗi thành phần chỉ ghép một lần.")
     pairs = [p.model_dump() for p in body.pairs]
-    if design and design.has_spec and not capture:
-        # Nothing to pair with yet (a screen that is not implemented): expect the generated tags.
-        for p in pairs:
-            p["capture_id"] = p["design_id"]
-    elif project.repo_dir:
-        # Not implemented yet is not the same as "not on the device": keep looking for the tag.
-        for p in pairs:
-            if p["capture_id"] is None and p["required"]:
-                p["capture_id"] = p["design_id"]
-    workflow.confirm_mapping(s, project, screen, body.by, pairs, masks)
+    _confirm(s, project, screen, body.by, pairs, masks, waiting=bool(design and design.has_spec and not capture))
     s.commit()
     return {"message": t(f"Đã lưu, {len(pairs)} cặp do {body.by.strip()} xác nhận.")}

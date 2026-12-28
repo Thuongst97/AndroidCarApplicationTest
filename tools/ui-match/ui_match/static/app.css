@@ -285,13 +285,14 @@ summary { cursor: pointer; }
 .cause .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cause .what > .small:last-child { display: block; margin-top: 2px; }
 .cause .count { white-space: nowrap; }
-.finding { display: grid; grid-template-columns: 34px minmax(170px, 1.3fr) minmax(300px, 1.5fr) 164px auto; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+.finding { display: grid; grid-template-columns: 56px minmax(170px, 1.3fr) minmax(300px, 1.5fr) 164px auto; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: center; }
 .finding:last-child { border-bottom: 0; }
 .finding.focus { background: var(--accent-soft); }
 .viewer[data-mode=overlay].zoomed .panes, .viewer[data-mode=diff].zoomed .panes { grid-template-columns: minmax(0, 1fr); }
 .finding.focus { box-shadow: inset 3px 0 var(--accent); }
 .finding .n { width: 26px; height: 26px; padding: 0; border-radius: 13px; background: var(--ink); color: #fff; border: 0; font: 600 13px/26px var(--sans); }
 .finding.high .n { background: var(--high); } .finding.medium .n { background: #8f4700; } .finding.low .n { background: var(--low); } .finding.good .n { background: #1b7f48; }
+.tick { display: flex; align-items: center; gap: 10px; } .finding.good .n { justify-self: end; }
 .finding .what { min-width: 0; overflow-wrap: anywhere; }
 .values { display: grid; grid-template-columns: minmax(90px, auto) minmax(90px, auto) minmax(110px, 1fr); gap: 4px 20px; align-items: center; }
 .values dt { font-size: 12px; color: var(--ink-2); }
@@ -357,7 +358,7 @@ summary { cursor: pointer; }
 .conf.sure::before { border-color: var(--pass); } .conf.likely::before { border-color: var(--medium); border-top-style: dashed; } .conf.none::before { border-color: var(--fail); border-top-style: dotted; }
 tr.on td, tr.focus td { background: var(--accent-soft); }
 .drawing .stage { cursor: crosshair; }
-td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
+td .flags, th .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 
 /* Test cases: the picture stays next to the list */
 .case { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; margin-bottom: 24px; }
@@ -368,7 +369,7 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .case-names { overflow: auto; flex: 1; }
 .case-names th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
 .case-names th, .case-names td { padding-left: 14px; padding-right: 14px; }
-.case-names td:first-child { overflow-wrap: anywhere; } .case-names td:last-child { width: 1%; white-space: nowrap; }
+.case-names td:first-child, .case-names th:first-child { width: 1%; padding-right: 0; } .case-names td:nth-child(2) { overflow-wrap: anywhere; } .case-names td:last-child { width: 1%; white-space: nowrap; }
 .case-names tr.on td { background: var(--accent-soft); } .case-names tr.on td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .case-names small { display: block; font-size: 12px; margin-top: 2px; } .case-names .wait { color: var(--design); font-weight: 600; } .case-names .notes { color: var(--error); font-weight: 600; } .case-names .done { color: var(--pass); font-weight: 600; }
 .case-list > [data-find] { margin: 10px 14px; }
@@ -396,7 +397,8 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
 .case-title .verdict { margin-left: auto; font-weight: 600; }
 [data-mapping] > .approve { width: fit-content; max-width: 100%; margin-left: auto; }
 .case-detail textarea { width: 100%; resize: vertical; } .case-detail textarea.missing { border-color: var(--error); box-shadow: 0 0 0 3px var(--error-soft); }
-[data-approve] { margin-top: 12px; } [data-approve] [data-noted] { color: var(--error); }
+.case-names [data-pick] { position: relative; z-index: 1; }
+[data-approve] { margin-top: 12px; } [data-approve] > b { white-space: nowrap; } [data-approve] [data-noted] { color: var(--error); }
 @media (max-width: 700px) { [data-approve] { flex-wrap: wrap; } [data-approve] > b { display: none; } [data-approve] input { flex-basis: 100%; } }
 
 /* The live screen of a device, and the note that a test runs */
@@ -439,7 +441,7 @@ td .flags { display: flex; gap: 14px; flex-wrap: wrap; }
   .case-list { contain: none; min-height: 0; max-height: 280px; }
   .bar1 { padding: 0 16px; } .pages { padding: 0 8px; } .pages .aside { margin-left: 0; }
   .main, .main.full { padding: 24px 16px 56px; }
-  .finding { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; } .finding > :nth-child(n+3) { grid-column: 2; }
+  .finding { grid-template-columns: 56px minmax(0, 1fr); gap: 10px; } .finding > :nth-child(n+3) { grid-column: 2; }
   .project { grid-template-columns: minmax(0, 1fr); }
   .screen, .screen.wide, .screen.strip { grid-template-columns: minmax(0, 1fr) auto; }
   .screen > *, .screen.wide > *, .screen.strip > * { grid-row: auto !important; grid-column: auto !important; }
