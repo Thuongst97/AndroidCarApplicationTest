@@ -125,8 +125,10 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 ### Không cần device: Robolectric
 
-Đánh dấu **Robolectric** ở trang **Chạy so sánh**, hoặc chạy `ui-match run --screen <id> --robolectric`. Màn hình được vẽ ngay trên máy này
+Bỏ chọn device và đánh dấu **Robolectric** ở trang **Chạy so sánh**, hoặc chạy `ui-match run --screen <id> --robolectric`. Màn hình được vẽ ngay trên máy này
 bằng chính phần vẽ của Android. Không cần device hay emulator, và không đổi gì trong file build của app.
+
+![Chọn Robolectric ở trang Chạy so sánh](images/run.vi.png)
 
 - **Dùng trong lúc đang viết UI.** Từ lần chạy thứ hai, ba màn hình mất khoảng 15 giây.
 - Lần đầu cần mạng để tải Android dùng cho Robolectric từ Maven.
@@ -146,8 +148,16 @@ bằng chính phần vẽ của Android. Không cần device hay emulator, và k
 - **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
 - **PASS** của một phần tử: đúng vị trí, kích thước, chữ, cỡ chữ, màu, bo góc, và ảnh của nó giống Figma từ 95% trở lên. Đúng số đo mà ảnh
   giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Icon được so riêng cả nét vẽ lẫn màu, vì icon chỉ chiếm vài phần trăm của nút. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
+- **Màn hình PASS vẫn có thể còn lỗi Vừa và Thấp**, ví dụ một icon sai chỉ làm mất 1 trên vài trăm tiêu chí. Hãy xem hết danh sách khác biệt trước khi Verify.
 - **FAIL**: UI khác thiết kế.
 - **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
+
+### Để kết quả chính xác hơn
+
+- **Ảnh Figma không nhỏ hơn màn hình device.** Ảnh nhỏ thì icon gần giống nhau và viền mỏng trông như nhau. Trang **Thiết kế** có cảnh báo, bấm sync lại để lấy ảnh rõ hơn.
+- **Dùng cùng một font trong Figma và app.** Khác font thì hầu hết các chữ đều bị báo khác chiều rộng.
+- **Mỗi layer `#tag` trong Figma cần cùng `testTag` trong app.** Thiếu `testTag` thì phần tử bị báo không có, dù vẫn thấy trên màn hình.
+- **Lệch từ 2 dp trở xuống không bị báo.** Mức này đổi được trong **Cài đặt**.
 
 ### Verify
 
