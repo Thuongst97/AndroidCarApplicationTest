@@ -308,10 +308,140 @@
     for (const design of $$("[data-design]")) $("[data-design-count]", design).textContent = `${$$(".mark.on", design).length}`;
     for (const count of $$("[data-chosen]")) count.textContent = `(${$$("[name=node]:checked", count.closest("form")).length})`;
   };
+  // A screen that is no layer of its own: the person draws a box around it on the picture.
+  const drawing = { from: null, box: null, done: false };
+  const shapeOf = (design) => {
+    const size = $("[data-draw-size]", design).value;
+    return size ? size.split("x").map(Number) : null;
+  };
+  const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by);
+  const snapped = (design, box, by) => { // to a layer, or else to the edges that can be seen in the picture
+    const [x, y, w, h] = box, corners = (b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]];
+    const off = (b) => Math.max(...corners(b).map((v, i) => Math.abs(v - corners(box)[i])));
+    const layer = JSON.parse(design.dataset.guides).boxes.filter((b) => near(corners(b), corners(box), by)).sort((a, b) => off(a) - off(b))[0];
+    if (layer) return layer;
+    const image = $("[data-design-image]", design);
+    if (image.hidden || !image.naturalWidth) return box;
+    const k = image.naturalWidth / design.dataset.w, pad = Math.max(2, Math.ceil(by * k));
+    const left = Math.max(0, Math.floor(x * k) - pad), top = Math.max(0, Math.floor(y * k) - pad);
+    const wide = Math.min(image.naturalWidth, Math.ceil((x + w) * k) + pad) - left, high = Math.min(image.naturalHeight, Math.ceil((y + h) * k) + pad) - top;
+    if (wide < 8 || high < 8) return box;
+    const canvas = Object.assign(document.createElement("canvas"), { width: wide, height: high }), pen = canvas.getContext("2d", { willReadFrequently: true });
+    pen.drawImage(image, left, top, wide, high, 0, 0, wide, high);
+    const data = pen.getImageData(0, 0, wide, high).data;
+    const jump = (a, b) => Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2]);
+    const edges = (at, across, length) => { // lines near `at` where the color changes along most of the side, best first
+      const found = [{ p: at, cost: 0.5 }];
+      for (let p = Math.max(1, Math.round(at) - pad); p <= Math.min((across ? wide : high) - 1, Math.round(at) + pad); p += 1) {
+        let hits = 0, n = 0;
+        for (let q = Math.round(length * 0.1); q < length * 0.9; q += 2) {
+          const i = across ? (q * wide + p) * 4 : (p * wide + q) * 4;
+          hits += jump(i, i - (across ? 4 : wide * 4)) > 24;
+          n += 1;
+        }
+        if (hits / n > 0.6) found.push({ p, cost: 0.2 * (1 - hits / n) + (0.1 * Math.abs(p - at)) / pad });
+      }
+      return found.sort((a, b) => a.cost - b.cost).slice(0, 8);
+    };
+    // A bar inside the screen has clear edges too: the four sides that have the shape of the display win.
+    const shape = shapeOf(design), ratio = shape && shape[0] / shape[1];
+    const rights = edges((x + w) * k - left, true, high), tops = edges(y * k - top, false, wide), bottoms = edges((y + h) * k - top, false, wide);
+    let best = null;
+    for (const l of edges(x * k - left, true, high)) for (const r of rights) for (const u of tops) for (const d of bottoms) {
+      if (r.p <= l.p || d.p <= u.p) continue;
+      const cost = l.cost + r.cost + u.cost + d.cost + (ratio ? 10 * Math.abs((r.p - l.p) / (d.p - u.p) / ratio - 1) : 0);
+      if (!best || cost < best.cost) best = { cost, box: [(left + l.p) / k, (top + u.p) / k, (r.p - l.p) / k, (d.p - u.p) / k] };
+    }
+    return best ? best.box : box;
+  };
+  const titleOf = (design, [x, y, w, h]) => {
+    const above = JSON.parse(design.dataset.guides).texts.map(([text, tx, ty, tw, th]) => ({ text, gap: y - ty - th, beside: tx > x + w || tx + tw < x }))
+      .filter((t) => !t.beside && t.gap >= -2 && t.gap <= h / 4).sort((a, b) => a.gap - b.gap)[0];
+    return above ? above.text : `${design.dataset.name} ${$$(".mark.drawn", design).length + 1}`;
+  };
+  const addDrawn = (design, box) => {
+    const form = design.closest("form"), shape = shapeOf(design), whole = [design.dataset.w, design.dataset.h].map(Number);
+    const round = (v) => Math.round(v * 100) / 100;
+    const x = round(Math.max(0, box[0])), y = round(Math.max(0, box[1])), w = round(Math.min(box[2], whole[0] - x)), h = round(Math.min(box[3], whole[1] - y));
+    const id = `${design.dataset.design}@${x},${y},${w},${h}${shape ? `=${shape.join("x")}` : ""}`;
+    if (document.getElementById(`take-${id}`)) return;
+    const title = titleOf(design, [x, y, w, h]), row = $("[data-drawn-row]", form).content.firstElementChild.cloneNode(true);
+    const plain = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+    const start = /^[a-z]/.test(plain) ? plain : `screen_${plain}`.replace(/_$/, ""), used = new Set($$("[name^=screen_]", form).map((el) => el.value));
+    let name = start;
+    for (let n = 2; used.has(name); n += 1) name = `${start}_${n}`;
+    const take = $("[name=node]", row);
+    take.id = `take-${id}`;
+    take.value = id;
+    take.setAttribute("aria-label", title);
+    for (const el of $$("[data-of]", row)) el.name = `${el.dataset.of}_${id}`;
+    $("[data-of=name]", row).value = title;
+    $("[data-of=screen]", row).value = name;
+    if ($("[data-of=part]", row)) $("[data-of=part]", row).checked = !shape;
+    $("[data-title]", row).textContent = title;
+    $("[data-size]", row).textContent = (shape || [Math.round(w), Math.round(h)]).join(" × ");
+    const top = document.getElementById(`take-${design.dataset.design}`).closest("tr");
+    top.before(row);
+    if (tick(top).name === "node") tick(top).checked = false; // its screens instead of all of it
+    const mark = Object.assign(document.createElement("label"), { className: "mark drawn", title });
+    mark.htmlFor = take.id;
+    mark.dataset.mark = id;
+    mark.style.cssText = `left:${(x / whole[0]) * 100}%;top:${(y / whole[1]) * 100}%;width:${(w / whole[0]) * 100}%;height:${(h / whole[1]) * 100}%`;
+    mark.append(Object.assign(document.createElement("span"), { textContent: title }));
+    $(".design-paper", design).append(mark);
+    markGroups();
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const paper = e.target.closest(".design-paper");
+    drawing.done = false;
+    if (!paper || e.button || e.pointerType === "touch") return; // a finger scrolls
+    drawing.from = { paper, x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener("dragstart", (e) => { if (e.target.closest(".design-paper")) e.preventDefault(); });
+  document.addEventListener("pointermove", (e) => {
+    const from = drawing.from;
+    if (!from || (!drawing.box && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8)) return;
+    e.preventDefault();
+    const design = from.paper.closest("[data-design]"), shape = shapeOf(design), all = from.paper.getBoundingClientRect();
+    let w = e.clientX - from.x, h = e.clientY - from.y;
+    if (shape) {
+      const k = Math.max(Math.abs(w) / shape[0], Math.abs(h) / shape[1]);
+      w = Math.sign(w || 1) * k * shape[0];
+      h = Math.sign(h || 1) * k * shape[1];
+    }
+    if (!drawing.box) {
+      drawing.box = Object.assign(document.createElement("div"), { className: "drawing" });
+      from.paper.append(drawing.box);
+    }
+    const k = design.dataset.w / all.width;
+    drawing.at = [(Math.min(from.x, from.x + w) - all.left) * k, (Math.min(from.y, from.y + h) - all.top) * k, Math.abs(w) * k, Math.abs(h) * k];
+    drawing.box.style.cssText = `left:${(drawing.at[0] / design.dataset.w) * 100}%;top:${(drawing.at[1] / design.dataset.h) * 100}%;width:${(drawing.at[2] / design.dataset.w) * 100}%;height:${(drawing.at[3] / design.dataset.h) * 100}%`;
+  });
+  const stopDrawing = (keep) => {
+    const { from, box, at } = drawing;
+    drawing.from = drawing.box = null;
+    if (!box) return;
+    box.remove();
+    drawing.done = true; // the click that follows is not a choice
+    const design = from.paper.closest("[data-design]"), k = design.dataset.w / from.paper.getBoundingClientRect().width;
+    if (keep && at[2] >= 12 * k && at[3] >= 12 * k) addDrawn(design, snapped(design, at, 24 * k));
+  };
+  document.addEventListener("pointerup", () => stopDrawing(true));
+  document.addEventListener("pointercancel", () => stopDrawing(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") stopDrawing(false); });
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-undraw]");
+    if (!button) return;
+    const row = button.closest("tr"), id = $("[name=node]", row).value;
+    for (const mark of $$(".mark.drawn")) if (mark.dataset.mark === id) mark.remove();
+    row.remove();
+    markGroups();
+  });
   document.addEventListener("click", (e) => { // a label would also scroll the page to its checkbox in the list
     const mark = e.target.closest("[data-mark]");
     if (!mark) return;
     e.preventDefault();
+    if (drawing.done) return;
     const box = document.getElementById(`take-${mark.dataset.mark}`);
     box.checked = !box.checked;
     if (box.checked) box.closest("tr").hidden = false;

@@ -325,6 +325,8 @@ def do_frames(a, tools):
     key, node = figma.parse_link(a.link)
     frames = client.frames(key, node)
     start.arrange(frames, sizes_of(a))
+    for f in frames:
+        f.pop("guides", None)
     return ({"schema_version": 1, "figma_file": key, "linked_node": node, "frames": frames},
             [f"{'  ' if f.get('parent') else ''}{f['node_id']:<12}{f['w']} × {f['h']:<8}{f['name']}" for f in frames
              if not f.get("parent") or f.get("screen")], 0)
@@ -343,6 +345,10 @@ def do_cases(a, tools):
     config, ids = made["config"], made["ids"]
     for f in skipped:
         note(f"Bỏ qua frame “{f['name']}” ({f['w']} × {f['h']}) vì khác cỡ các màn hình. Muốn lấy thì thêm --frame {f['node_id']}.")
+    unclear = {f["node_id"] for f in start.designs(listed, sizes_of(a)) if not f.get("board")}
+    for f in frames:
+        if f["node_id"] in unclear:
+            note(f"Frame “{f['name']}” ({f['w']} × {f['h']}) lớn hơn một màn hình. Nếu nó chứa nhiều màn hình, hãy chọn trên ảnh ở trang Thiết kế của web app.")
     for h in made["hints"]:
         note(h)
     rows = [{"screen_id": i, "frame": f["name"], "case": f"ui-match/cases/{i}.md", "image": f"ui-match/specs/{i}.png",

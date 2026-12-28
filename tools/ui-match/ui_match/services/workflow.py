@@ -90,8 +90,7 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
     if not chosen:
         raise UserError("Chưa chọn frame nào.")
     nodes = list(dict.fromkeys(chosen.values()))
-    frames = client.nodes(key, nodes)
-    images = client.images(key, nodes, capture_scale(store, s, project))
+    frames, images = client.screens(key, nodes, capture_scale(store, s, project))
     config = config_of(project)
     parts = {x.id: x.background for x in config.screens if x.component} if config else {}
     specs = {name: figma.to_spec(frames[node], name, key, project.frame_unit, project.density_dpi, background=parts.get(name))

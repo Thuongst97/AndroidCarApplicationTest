@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from . import progress
+from . import progress, region
 from .elements import COMPONENT, Node, flatten
 
 API = "https://api.figma.com/v1"
@@ -18,6 +18,7 @@ MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of 
 # Layers in a large frame that can be a screen, and the smallest size to look at.
 INNER, INNER_W, INNER_H = ("FRAME", "GROUP", "INSTANCE", "COMPONENT", "SECTION"), 200, 120
 OVERVIEW = 4096  # pixels of the longest side of the picture of a large frame
+READ, DEPTH, LARGE = 5, 12, 2_500_000  # how far to look into a frame that is larger than nearly every display
 GROUP_W, GROUP_H = 480, 240  # a group on the page itself: smaller ones are arrows and icons
 TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
 
@@ -69,50 +70,92 @@ class FigmaClient:
 
     def frames(self, file_key: str, node: str | None = None, deep: bool = False) -> list[dict]:
         """Top-level frames, also inside sections, each followed by what is in it and may be a screen (with `parent`).
-        One call, which also proves the token works. One more for a linked `node` that is further inside, or with `deep`
-        to look further into it."""
-        found = []
+        One call, which also proves the token works. One more to look further into the linked `node`, or without one into
+        the large frames, and further still with `deep`. A large frame also gets `guides`: what helps a person to draw on its picture."""
+        found, more = [], set()  # `more`: frames that reach further down than this call
 
-        def walk(node: dict, page: str) -> None:
+        def walk(node: dict, page: str, level: int = 2) -> None:
             for child in node.get("children", []):
                 if child["type"] == "SECTION":
-                    walk(child, page)
+                    walk(child, page, level + 1)
                 elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
-                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page)
+                    walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page, level + 1)
                 elif (child["type"] in ("FRAME", "COMPONENT", "GROUP", "INSTANCE") or _picture(child)) and (box := child.get("absoluteBoundingBox")):
                     if child["type"] not in ("FRAME", "COMPONENT") and (box["width"] < GROUP_W or box["height"] < GROUP_H or not child.get("visible", True)):
                         continue
                     found.append({"node_id": child["id"], "name": child["name"], "type": child["type"], "page": page, **_place(box)})
+                    if box["width"] * box["height"] >= LARGE:
+                        found[-1]["guides"] = guides(child)
+                        if _ends(child, level):
+                            more.add(child["id"])
                     found.extend(inner_frames(child, page))
 
         progress.report("read")
-        for page in self._get(f"/files/{file_key}", depth=5)["document"]["children"]:
+        for page in self._get(f"/files/{file_key}", depth=READ)["document"]["children"]:
             walk(page, page["id"])
+        if node in {f["page"] for f in found}:
+            node, first = None, [f for f in found if f["page"] == node]
+        else:
+            first = found
         listed = next((f for f in found if f["node_id"] == node), None)
-        if node and node not in {f["page"] for f in found} and (deep or not listed):
-            data = self._get(f"/files/{file_key}/nodes", ids=node, depth=8)["nodes"].get(node)
-            layer = data and data["document"]
+        large = [f["node_id"] for f in ([listed] if listed else [] if node else first) if f["node_id"] in more and not f.get("parent") and f["type"] != "COMPONENT"]
+        wanted = [node] if node and (deep or not listed) else large[:20]
+        data = self._get(f"/files/{file_key}/nodes", ids=",".join(wanted), depth=40 if deep else DEPTH)["nodes"] if wanted else {}
+        for node in wanted:
+            listed = next((f for f in found if f["node_id"] == node), None)
+            layer = data.get(node) and data[node]["document"]
             if layer and (layer["type"] in INNER or _picture(layer)) and layer.get("absoluteBoundingBox"):
                 box, page = layer["absoluteBoundingBox"], listed["page"] if listed else ""
                 inside = inner_frames(layer, page)
                 again = {node, *(f["node_id"] for f in inside)}
                 name = listed["name"] if listed else layer["name"]
-                found = [{"node_id": node, "name": name, "type": layer["type"], "page": page, **_place(box)},
-                         *inside, *(f for f in found if f["node_id"] not in again and f.get("parent") != node)]
+                new = [{"node_id": node, "name": name, "type": layer["type"], "page": page, **_place(box), "guides": guides(layer)}, *inside]
+                at = next((i for i, f in enumerate(found) if f["node_id"] == node), 0) if len(wanted) > 1 else 0
+                rest = [f if f["node_id"] not in again and f.get("parent") != node else None for f in found]
+                found = [*(f for f in rest[:at] if f), *new, *(f for f in rest[at:] if f)]
         return found
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
         progress.report("read")
-        data = self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids))["nodes"]
+        data = self._get(f"/files/{file_key}/nodes", ids=",".join(dict.fromkeys(node_ids)))["nodes"]
         missing = [n for n in node_ids if not data.get(n)]
         if missing:
             raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
         return {n: data[n]["document"] for n in node_ids}
 
-    def images(self, file_key: str, node_ids: list[str], scale: float) -> dict[str, bytes]:
+    def screens(self, file_key: str, node_ids: list[str], scale: float) -> tuple[dict[str, dict], dict[str, bytes]]:
+        """The layers and the picture of each. A node id can be a region that a person drew, see region.py."""
+        tops = self.nodes(file_key, [region.base(n) for n in node_ids])
+        cuts = {n: region.cut(tops[region.base(n)], n) for n in node_ids if region.parse(n)}
+        if gone := next((n for n, c in cuts.items() if c is None), None):
+            raise FigmaError(f"Khung đã kéo không còn nằm trong design “{tops[region.base(gone)]['name']}”.", "Design đã đổi. Mở trang Thiết kế và kéo lại khung.")
+        plain = [n for n in node_ids if n not in cuts]
+        images = self.images(file_key, plain, scale) if plain else {}
+        by_scale: dict[float, dict[str, None]] = {}
+        parts = {}
+        for n, c in cuts.items():
+            wanted = by_scale.setdefault(region.scale_of(c, scale), {})
+            wanted[c.source] = None
+            parts[n] = [i for i, _ in c.parts if i != c.source] if region.too_large(c, scale) and len(c.parts) <= region.PARTS else []
+            wanted |= dict.fromkeys(parts[n])
+        ready = {}
+        for k, wanted in by_scale.items():  # several screens of one design share its picture
+            needed = {c.source for c in cuts.values()}
+            ready[k] = self.images(file_key, list(wanted), k, bounds=True, needed=needed)
+        for n, c in cuts.items():
+            have = ready[region.scale_of(c, scale)]
+            images[n] = region.picture(c, have[c.source], scale, {i: have[i] for i in parts[n] if i in have})
+        return {n: cuts[n].frame if n in cuts else tops[n] for n in node_ids}, images
+
+    def images(self, file_key: str, node_ids: list[str], scale: float, bounds: bool = False, needed: set[str] | None = None) -> dict[str, bytes]:
+        """`bounds`: without the shadow around a layer. `needed`: the others may be missing, Figma has no picture of an empty layer."""
         scale = min(4.0, max(0.01, scale))
         progress.report("render")
-        links = self._get(f"/images/{file_key}", ids=",".join(node_ids), format="png", scale=f"{scale:g}")["images"]
+        links = {}
+        for i in range(0, len(node_ids), 100):
+            links |= self._get(f"/images/{file_key}", ids=",".join(node_ids[i:i + 100]), format="png", scale=f"{scale:g}", **({"use_absolute_bounds": "true"} if bounds else {}))["images"]
+        if needed is not None:
+            node_ids = [n for n in node_ids if links.get(n) or n in needed]
         if missing := next((n for n in node_ids if not links.get(n)), None):
             raise FigmaError(f"Figma không xuất được ảnh của frame {missing}.", "Kiểm tra frame có đang bị ẩn không.")
         images = {}
@@ -191,6 +234,35 @@ def inner_frames(top: dict, page: str) -> list[dict]:
             name = f"{own} / {above(box) or n}" if times[own] > 1 else own
         found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"], **_place(box)})
     return found
+
+
+def _ends(layer: dict, level: int) -> bool:
+    """Whether the first call may have left something out: a frame at its last level looks empty."""
+    if level >= READ:
+        return layer["type"] in INNER and not layer.get("children")
+    return any(_ends(c, level + 1) for c in layer.get("children", []))
+
+
+def guides(top: dict) -> dict:
+    """Boxes that a drawn frame can snap to and the titles to name it after, relative to the frame."""
+    boxes, texts, origin = {}, [], top["absoluteBoundingBox"]
+
+    def walk(node: dict) -> None:
+        for child in node.get("children", []):
+            box = child.get("absoluteBoundingBox")
+            if not child.get("visible", True) or not box:
+                continue
+            place = [round(box["x"] - origin["x"], 2), round(box["y"] - origin["y"], 2), round(box["width"], 2), round(box["height"], 2)]
+            if child["type"] == "TEXT":
+                text = " ".join(child.get("characters", "").split())
+                if 0 < len(text) <= 60:
+                    texts.append([text, *place])
+            elif min(place[2:]) >= 40:
+                boxes[tuple(place)] = None
+            walk(child)
+
+    walk(top)
+    return {"boxes": sorted(map(list, boxes), key=lambda b: -b[2] * b[3])[:1500], "texts": texts[:1500]}
 
 
 def _seconds(value: str | None) -> int:

@@ -11,7 +11,7 @@ import yaml
 from sqlmodel import Session
 
 from ..store import PROJECT_NAME, Store, UserError
-from . import figma, pipeline, workflow
+from . import figma, pipeline, region, workflow
 from .repo import QUALIFIED, SETTINGS, RepoConfig, find_repo, load_config, write_if_changed
 
 KEYWORDS = set("as break class continue do else false for fun if in interface is null object package return super this throw "
@@ -107,7 +107,8 @@ def designs(frames: list[dict], sizes=()) -> list[dict]:
     """The large frames that a person should look at to choose what to take, after `arrange`. Also the ones where no screen
     was recognised."""
     inside = Counter(f.get("parent") for f in frames)
-    return [f for f in frames if not f.get("parent") and (f.get("board") or f["type"] != "COMPONENT" and inside[f["node_id"]] > 1 and f["w"] * f["h"] >= DESIGN_AREA
+    alike = Counter((f["w"], f["h"]) for f in frames if not f.get("parent"))  # several of one size are screens themselves
+    return [f for f in frames if not f.get("parent") and (f.get("board") or f["type"] != "COMPONENT" and (inside[f["node_id"]] > 1 or alike[f["w"], f["h"]] == 1) and f["w"] * f["h"] >= DESIGN_AREA
                                                          and (f["w"], f["h"]) not in DISPLAYS and not _is(f, sizes))]
 
 
@@ -119,6 +120,9 @@ def choose(frames: list[dict], linked: str | None, wanted: list[str], everything
         frames, linked = [f for f in frames if f["page"] == linked] if not wanted and not everything else frames, None
     by_node = {f["node_id"]: f for f in frames}
     nodes = [w.replace("-", ":") for w in wanted] or ([linked] if linked and not everything else [])
+    for n in nodes:  # drawn by a person on the picture of a frame
+        if (drawn := region.parse(n)) and drawn.node in by_node:
+            by_node[n] = {**by_node[drawn.node], "node_id": n, "name": f"{by_node[drawn.node]['name']} {len(by_node)}", "w": round(drawn.width), "h": round(drawn.height)}
     if nodes:
         if (missing := [n for n in nodes if n not in by_node]) and not wanted:
             raise UserError("Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, "

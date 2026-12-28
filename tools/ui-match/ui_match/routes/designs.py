@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from ..models import Capture, Design, Project
-from ..services import cases, pipeline, progress, start, token, workflow
+from ..services import cases, pipeline, progress, region, start, token, workflow
 from ..services import devices as book
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_link
@@ -108,6 +108,13 @@ def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo
             suggested |= {f["node_id"] for f in start.choose(frames, node, [], False, sizes)[0]}
     large, used = start.designs(frames, sizes), set(known.values())
     unclear = {f["node_id"] for f in large if not f.get("board")}  # no screen recognised: show everything
+    if not inside:
+        suggested -= unclear  # a title, a table and many screens in one: a person says what is a screen
+    by_node = {f["node_id"]: f for f in frames}
+    for node, name in known.items():  # what a person drew before
+        if (drawn := region.parse(node)) and (top := by_node.get(drawn.node)):
+            frames.insert(frames.index(top) + 1, {**{k: top[k] for k in ("page",)}, "node_id": node, "name": name, "type": "REGION", "parent": top["node_id"], "screen": True, "drawn": True,
+                                                  "x": top["x"] + drawn.x, "y": top["y"] + drawn.y, "w": round(drawn.width), "h": round(drawn.height), "on": (drawn.w, drawn.h)})
     for f in frames:
         f["screen_id"] = known.get(f["node_id"]) or (start.screen_id(f["name"], used) if in_repo else unused(start.slug(f["name"]) or "screen", used))
         used.add(f["screen_id"])
@@ -121,16 +128,19 @@ def frame_choice(frames: list[dict], linked: str | None, inside: str, *, in_repo
     counts = Counter((f["w"], f["h"]) for f in frames if f["type"] != "COMPONENT" and max(f["w"], f["h"]) >= start.SCREEN_LONG)
     checked = {(f["w"], f["h"]) for f in frames if f["checked"]}
     pictures = []
+    display = (round(sizes[0][0]), round(sizes[0][1])) if sizes else None
     for f in large:
         items = sorted((x for x in frames if x.get("parent") == f["node_id"]), key=lambda x: -x["w"] * x["h"])  # the small ones on top
         screen = max((x["w"] for x in items if x.get("screen")), default=f["w"] / 3)
         screens = [x for x in items if x.get("screen")]
         for x in items:  # popups and buttons beside the screens can be chosen on the picture at once
             x["beside"] = bool(screens) and not x.get("screen") and not any(_holds(a, b) for y in screens for a, b in ((x, y), (y, x)))
-        pictures.append({"frame": f, "part": round(f["w"] / screen, 3), "longest": max(f["w"], f["h"]),
+        pictures.append({"frame": f, "part": round(max(1, f["w"] / screen), 3), "longest": max(f["w"], f["h"]), "guides": f.pop("guides", None) or {"boxes": [], "texts": []},
+                         "drawn_as": display or (max(((x["w"], x["h"]) for x in screens if not x.get("drawn")), default=None)) or (1920, 720),
                          "marks": [{"frame": x, "left": round((x["x"] - f["x"]) / f["w"] * 100, 3), "top": round((x["y"] - f["y"]) / f["h"] * 100, 3),
-                                    "width": round(x["w"] / f["w"] * 100, 3), "height": round(x["h"] / f["h"] * 100, 3)} for x in items]})
-    return {"frames": frames, "known": known, "in_repo": in_repo, "pictures": pictures, "unclear": unclear, "stamp": time.time_ns() // 1_000_000,
+                                    "width": round(x.get("on", (x["w"], 0))[0] / f["w"] * 100, 3), "height": round(x.get("on", (0, x["h"]))[1] / f["h"] * 100, 3)} for x in items]})
+    shown = {x for p in pictures for x in [p["drawn_as"]]} | start.DISPLAYS
+    return {"displays": sorted(shown), "frames": frames, "known": known, "in_repo": in_repo, "pictures": pictures, "unclear": unclear, "stamp": time.time_ns() // 1_000_000,
             "sizes": [{"w": w, "h": h, "n": n, "on": checked == {(w, h)}} for (w, h), n in counts.most_common(12)]}
 
 

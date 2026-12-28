@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from ..store import SCREEN_ID, UserError, text_of
+from . import region
 
 QUALIFIED = re.compile(r"[a-z]\w*(\.[A-Za-z_]\w*)+")
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -163,7 +164,7 @@ def load_config(root: Path) -> RepoConfig:
         component = x.get("component", False)
         if not isinstance(component, bool):
             raise UserError(f"screens.yaml: {where}component phải là true hoặc false.")
-        screens.append(ScreenSpec(sid, need(x, "figma_node", re.compile(r"[\w:;-]+"), where=where).replace("-", ":"),
+        screens.append(ScreenSpec(sid, need(x, "figma_node", re.compile(rf"[\w:;-]+({region.SUFFIX})?"), where=where).replace("-", ":"),
                                   need(x, "composable", QUALIFIED, where=where),
                                   *(need(x, k, QUALIFIED, optional=True, where=where) for k in ("fixture", "render", "prepare")),
                                   component, need(x, "background", COLOR, optional=True, where=where) or ("#000000" if android.get("night") is True else "#FFFFFF")))
