@@ -261,7 +261,7 @@ Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều 
 
 Bạn làm hai việc:
 
-1. **Duyệt test case một lần.** Agent viết case hành vi rồi dừng, chưa viết code UI. Chạy `ui-match serve`, duyệt ở trang **Test case**, rồi nhắn agent làm tiếp. Có góp ý thì agent sửa case và gửi lại.
+1. **Duyệt test case một lần.** Agent xuất ảnh màn hình và icon từ Figma, viết case hành vi, rồi chạy `ui-match review`: lệnh này tự mở web app ở trang **Test case** và chờ. Bạn duyệt, ghi góp ý hoặc bỏ màn hình thừa. Có góp ý thì agent sửa và hỏi lại. Duyệt xong thì agent tự viết test, implement và chạy, bạn không phải nhắn gì. Nếu bạn duyệt trễ quá khoảng 30 phút, agent dừng: nhắn "continue" sau khi duyệt.
 2. **Duyệt ở cuối.** Agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:

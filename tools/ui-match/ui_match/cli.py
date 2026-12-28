@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
 import re
 import socket
 import sys
@@ -19,7 +20,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .i18n import t
-from .services import assets, codegen, design, device, exported, figma, pick, pipeline, region, report, robolectric, runner, setup, start, token, workflow
+from .services import assets, codegen, design, device, exported, figma, pick, pipeline, region, report, review, robolectric, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
@@ -96,6 +97,10 @@ def parser() -> argparse.ArgumentParser:
     command("sync", "tải thiết kế từ Figma và ghi spec vào repo")
     command("gen", "sinh file tag và Compose test từ spec")
     command("status", "trạng thái và bước tiếp theo của từng screen")
+    c = command("review", "mở trang để người dùng duyệt test case và ảnh, rồi chờ duyệt xong")
+    c.add_argument("--wait", type=float, default=9, metavar="MINUTES", help=t("chờ tối đa bao nhiêu phút, 0 là chỉ mở trang"))
+    c.add_argument("--port", type=int, default=8000, help=t("port của web app; đang bận thì dùng port trống kế tiếp"))
+    c.add_argument("--no-open", action="store_true", help=t("không mở trình duyệt, chỉ in địa chỉ"))
     c = commands.add_parser("updates", help=t("so design mới trong Figma với bản đang dùng: màn hình nào cần viết test, sửa test hay sửa UI"))
     c.add_argument("link", nargs="?", help=t("link chứa các màn hình, mặc định là link đã dùng với ui-match pick"))
     c.add_argument("--apply", nargs="+", metavar="screen[=node]", help=t("lấy design mới cho các screen này; =node khi màn hình nằm ở frame khác"))
@@ -181,6 +186,26 @@ def do_status(a, store, s, project, tools):
             note(f"{r['screen_id']}: {problem}")
     lines = [f"{r['screen_id']:<28}{r['state']:<13}{r['next_step']:<16}{', '.join(r['missing_tags'])}" for r in rows]
     return {"schema_version": 1, "screens": rows}, lines
+
+
+def do_review(a, store, s, project, tools):
+    if not workflow.config_of(project):
+        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+    names, pid = [x.name for x in chosen(s, project, a.screen)], project.id
+    s.commit()  # the web app writes while this waits
+    found = review.look(store, pid, names)
+    if found["done"]:
+        return {"schema_version": 1, "url": None, **found}, ["Không có màn hình nào chờ duyệt."]
+    port, _ = review.server(store, pid, a.port, tools.get("server") or review.start_server)
+    page = review.path_for(store, pid, names)
+    url = f"{report.BASE_URL}{page}" if "UI_MATCH_URL" in os.environ else f"http://127.0.0.1:{port}{page}"
+    urls = [url, *(f"http://{x}:{port}{page}" for x in own_addresses())]
+    note(f"Duyệt tại: {url}")
+    if not a.no_open and review.can_open_browser() and not (review.ask(store, port, pid) or {}).get("watched"):
+        webbrowser.open(url)
+    found = review.wait(store, pid, names, port, a.wait * 60)
+    lines = [f"Còn {len(found['waiting'])} màn hình chờ duyệt: {url}"] if found["waiting"] else ["Đã duyệt xong."]
+    return {"schema_version": 1, "url": url, "other_urls": urls[1:], **found}, lines
 
 
 DO_TEXT = {"write_tests": "viết test", "implement": "implement", "update_tests": "sửa test", "update_implementation": "sửa UI", "ask_person": "hỏi người dùng"}
@@ -479,7 +504,7 @@ def do_install_skill(a, tools):
 
 # These work without a project.
 SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "cases": do_cases, "pick": do_pick, "install-skill": do_install_skill}
-DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "updates": do_updates, "assets": do_assets, "run": do_run, "verify": do_run}
+DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "review": do_review, "updates": do_updates, "assets": do_assets, "run": do_run, "verify": do_run}
 
 
 def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, serials=device.list_serials, execution: dict | None = None) -> int:

@@ -1106,3 +1106,30 @@ def test_removing_a_screen_that_is_not_needed(site, tab, tmp_path):
     question.locator("button.danger").click()
     expect(tab.locator(".case-names tbody tr")).to_have_count(1)
     expect(tab.locator("[data-open=drop-screen]")).to_have_count(0)  # the last one stays
+
+
+def test_the_page_follows_the_agent(site, tab, tmp_path):
+    from test_exported import file_of, new_app
+    root = new_app(tmp_path)
+    (tmp_path / "x.uimatch.json").write_bytes(file_of(figma_frame(node_id="8:1"), figma_frame(node_id="8:2"), names={"8:2": "Follow me"}))
+    tab.goto("/projects/new")
+    form = tab.locator("form.for-repo")
+    form.locator("[name=repo_dir]").fill(str(root))
+    form.locator("[name=design]").set_input_files(tmp_path / "x.uimatch.json")
+    form.locator("button.primary").click()
+    tab.wait_for_url("**/cases")
+    tab.locator(".case-names a", has_text="follow").click()
+    name = tab.locator(".case-names [aria-current]").inner_text()
+    behaviour = root / "ui-match/behaviour" / f"{name}.yaml"
+    behaviour.parent.mkdir(exist_ok=True)
+    case = '- {{id: {0}, action: "Press {0}", expected: "It works", source: assumed}}\n'
+    behaviour.write_text(case.format("fan"))
+    expect(tab.locator("[data-cases]")).to_contain_text("Press fan", timeout=9000)
+    assert tab.locator(".case-names [aria-current]").inner_text() == name
+    tab.locator("[name=note_fan]").fill("Not like this")
+    behaviour.write_text(case.format("fan") + case.format("heat"))
+    notice = tab.locator("[data-follow]")
+    expect(notice).to_be_visible(timeout=9000)  # what was typed stays
+    assert tab.locator("[name=note_fan]").input_value() == "Not like this"
+    notice.locator("button").click()
+    expect(tab.locator("[data-cases]")).to_contain_text("Press heat")

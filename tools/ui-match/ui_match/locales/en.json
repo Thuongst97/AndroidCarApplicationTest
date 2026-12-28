@@ -473,7 +473,12 @@
   "Lấy design mới</button>": "Take the new design</button>",
   "Để agent làm cả test và UI: nhắn “Use the figma-sync-design skill”. Frame mới do agent xem xét và lấy.": "To have the agent do tests and UI, tell it “Use the figma-sync-design skill”. The agent looks at new frames and takes them.",
   "Tình trạng": "Status",
-  "Màn hình</th>": "Screen</th>"
+  "Màn hình</th>": "Screen</th>",
+  "Agent đang chờ. Duyệt xong mọi màn hình thì agent tự viết test, implement và chạy.": "The agent is waiting. When you have reviewed every screen, it writes the tests, implements and runs by itself.",
+  "Agent vừa cập nhật test case. Góp ý bạn đang ghi chưa được gửi.": "The agent just updated the test cases. The note you are writing was not sent yet.",
+  "Tải lại trang</button>": "Reload the page</button>",
+  "Icon và ảnh</b>": "Icons and pictures</b>",
+  "Xuất từ Figma để dùng trong app. Sai thì ghi vào ô góp ý khác.": "Exported from Figma for the app. If one is wrong, write it in the field for other notes."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -914,6 +919,20 @@
   "Repo chưa có screen nào để so với design mới.": "The repository has no screens to compare with the new design.",
   "Link này là của file Figma khác. Mỗi repo dùng một file Figma.": "This link belongs to another Figma file. Each repository uses one Figma file.",
   "{} không còn trong Figma. Chọn frame khác bằng --apply {}=<node id>.": "{} is no longer in Figma. Choose another frame with --apply {}=<node id>.",
-  "Chưa chọn màn hình nào.": "No screen is selected."
+  "Chưa chọn màn hình nào.": "No screen is selected.",
+  "mở trang để người dùng duyệt test case và ảnh, rồi chờ duyệt xong": "open the page where the person reviews test cases and pictures, and wait until that is done",
+  "chờ tối đa bao nhiêu phút, 0 là chỉ mở trang": "how many minutes to wait at most, 0 only opens the page",
+  "port của web app; đang bận thì dùng port trống kế tiếp": "port of the web app; the next free one is used when it is busy",
+  "không mở trình duyệt, chỉ in địa chỉ": "do not open a browser, only print the address",
+  "Không có màn hình nào chờ duyệt.": "No screen waits for a review.",
+  "Duyệt tại: {}": "Review at: {}",
+  "Còn {} màn hình chờ duyệt: {}": "{} screens wait for a review: {}",
+  "Đã duyệt xong.": "The review is done.",
+  "Không còn port trống để mở web app. Chọn port khác bằng --port.": "There is no free port for the web app. Choose another one with --port.",
+  "Web app không khởi động được. Xem {}.": "The web app did not start. See {}.",
+  "Project này đã bị xóa.": "This project was deleted.",
+  "Đã duyệt {}, không còn màn hình nào chờ duyệt. Agent tự làm tiếp.": "Approved {}, no screen is left to review. The agent goes on by itself.",
+  "Đã gửi góp ý cho {}. Duyệt nốt các màn hình còn lại, rồi agent sửa.": "Sent the notes for {}. Review the other screens too, then the agent makes the changes.",
+  "Đã gửi góp ý cho {}. Agent tự sửa rồi hỏi lại.": "Sent the notes for {}. The agent makes the changes and asks again."
  }
 }

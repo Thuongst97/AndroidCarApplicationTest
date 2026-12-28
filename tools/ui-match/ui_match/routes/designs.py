@@ -10,12 +10,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
+from ..i18n import t
 from ..models import Capture, Design, Project
-from ..services import cases, design, exported, pick, pipeline, progress, region, start, token, workflow
+from ..services import assets, cases, design, exported, pick, pipeline, progress, region, review, start, token, workflow
 from ..services import devices as book
+from ..services.approvals import digest
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_links
 from ..services.normalize import background_of, frame_dp, px_to_dp
@@ -332,16 +334,55 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
             case["behaviour"] = behaviour = cases.behaviour(config, current)
             case["review"] = cases.review_of(project, current, behaviour)
             case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
+        case["assets"] = assets.listed(config, current) if config else []
     left = sum(m == "wait" for m in marks.values())
+    agent = agent_waits(request, project.id)
     results = {n: (last := pipeline.latest_result(s, x)) and last[1].status for n, (x, _) in found.items()}
     flash = {}
     result, _, name = (sent or "").partition(":")
     if name in found and result in ("ok", "notes"):
         text = f"Đã duyệt {name}." if result == "ok" else f"Đã gửi góp ý cho {name}. Nhắn agent sửa test case."
         if result == "ok" and not left:
-            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Agent tự làm tiếp." if agent else f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+        elif result == "notes" and agent:
+            text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi agent sửa." if left else f"Đã gửi góp ý cho {name}. Agent tự sửa rồi hỏi lại."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, **flash)
+    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
+
+
+def state_of(store: Store, s, project: Project, config) -> str:
+    """Changes when there is something else to see on the page Test case."""
+    seen = [(x.name, (d := latest_design(s, x.id)) and d.id, project.approved.get(f"cases:{x.name}"), config and cases.content_hash(cases.behaviour(config, x.name))) for x in screens_of(s, project.id)]
+    index = config and config.dir / "assets" / "index.json"
+    return digest([seen, index.read_text(encoding="utf-8") if index and index.is_file() else ""])
+
+
+@router.get("/projects/{project_id}/cases/state")
+def cases_state(request: Request, project_id: int, s: S, store: St):
+    """An open page asks for this every few seconds."""
+    project = find(s, Project, project_id)
+    request.app.state.watched[project_id] = time.monotonic()
+    return {"state": state_of(store, s, project, workflow.config_of(project)), "agent": agent_waits(request, project_id)}
+
+
+@router.get("/projects/{project_id}/assets/{name}")
+def asset_file(project_id: int, name: str, s: S):
+    config = workflow.config_of(find(s, Project, project_id))
+    if not config or not assets.FILE.fullmatch(name) or not (path := config.dir / "assets" / name).is_file():
+        raise HTTPException(404, t("Không tìm thấy."))
+    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
+def agent_waits(request: Request, project_id: int) -> bool:
+    return time.monotonic() - request.app.state.agents.get(project_id, -99) < 8
+
+
+@router.get("/health")
+def health(request: Request, store: St, project: int = 0, waiting: bool = False):
+    """`ui-match review` finds the web app with this, and says that an agent waits."""
+    if waiting:
+        request.app.state.agents[project] = time.monotonic()
+    return {"app": "ui-match", "data": review.mark(store), "watched": time.monotonic() - request.app.state.watched.get(project, -99) < 12}
 
 
 @router.post("/projects/{project_id}/cases/{screen}")

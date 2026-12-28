@@ -42,6 +42,9 @@ def _holds_icon(layer: dict) -> bool:
     return any(c["type"] in ("INSTANCE", "COMPONENT") or _holds_icon(c) for c in inside) or layer["name"].startswith("#") and any(c.get("children") for c in inside)
 
 
+FILE = re.compile(r"[a-z0-9_]+\.(svg|png|jpg|webp|gif)")
+
+
 def find(frame: dict) -> list[dict]:
     """The topmost layers that are one icon or one picture: {node_id, name, kind, look, ref, bounds}"""
     origin, found = frame["absoluteBoundingBox"], []
@@ -146,6 +149,7 @@ def export(store: Store, config: RepoConfig, client, screens: list[str], only: l
                 a["files"].append(f"{a['name']}.{ext}")
             if not a["files"]:
                 a["problem"] = "Figma không xuất được ảnh của layer này."
+    before = {look: [x for x in a.get("screens", []) if only or x not in screens] for look, a in known.items()}  # what is not on these screens any more goes away
     rows = []
     for a in found:
         files_ = a.get("files") if a in todo else a["old"]["files"]
@@ -153,9 +157,21 @@ def export(store: Store, config: RepoConfig, client, screens: list[str], only: l
         row["put_in"] = None if not files_ else "drawable" if f"{a['name']}.xml" in files_ else "drawable-nodpi" if a["kind"] == "background" else f"drawable-{DENSITY.get(scale, 'nodpi')}" if f"{a['name']}.png" in files_ else None
         rows.append(row | {"state": "to_export" if listing and a in todo else "failed" if a.get("problem") else "new" if a in todo else "same"})
     if not listing:
-        merged = {**known, **{r["look"]: {k: r[k] for k in ("name", "kind", "layer", "node_id", "look", "files")} for r in rows if r["files"]}}
+        merged = {k: {**a, "screens": before[k]} for k, a in known.items()}
+        merged |= {r["look"]: {k: r[k] for k in ("name", "kind", "layer", "node_id", "look", "files")} | {"screens": sorted({*before.get(r["look"], []), *(u["screen_id"] for u in r["used_in"])})}
+                   for r in rows if r["files"]}
         write_if_changed(index, text_of({"schema_version": 1, "assets": sorted(merged.values(), key=lambda a: a["name"])}))
     return {"schema_version": 1, "folder": "ui-match/assets", "assets": rows}
+
+
+def listed(config: RepoConfig, screen_id: str) -> list[dict]:
+    """What was exported for a screen, for the page where a person reviews it."""
+    try:
+        rows = json.loads((config.dir / "assets" / "index.json").read_text(encoding="utf-8"))["assets"]
+        found = [{**a, "file": next((f for f in a["files"] if not f.endswith(".xml")), None)} for a in rows if screen_id in a.get("screens", [])]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+    return [a for a in found if a["file"] and FILE.fullmatch(a["file"]) and (config.dir / "assets" / a["file"]).is_file()]
 
 
 def _format(data: bytes) -> str:

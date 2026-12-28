@@ -266,7 +266,7 @@ Say what the buttons do. Figma does not show that.
 
 You have two things to do:
 
-1. **Approve the test cases once.** The agent writes the behaviour cases and stops before any UI code. Run `ui-match serve`, approve them on the **Test case** page, and tell the agent to go on. If you left notes, it changes the cases and asks again.
+1. **Review the test cases once.** The agent exports the pictures of the screens and the icons from Figma, writes the behaviour cases and runs `ui-match review`: that opens the web app on the page **Test case** and waits. Approve, leave notes, or remove a screen you do not need. After notes the agent makes the changes and asks again. After the approval it writes the tests, implements and runs by itself, you do not need to write anything. When you take longer than about 30 minutes the agent stops: write "continue" after the review.
 2. **Approve at the end.** The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
 
 To check an existing screen without code changes:

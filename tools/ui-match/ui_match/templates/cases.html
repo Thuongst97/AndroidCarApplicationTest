@@ -7,6 +7,8 @@
   <div><h1>Test case</h1><p>So từng màn hình với ảnh mẫu, rồi duyệt. Agent chỉ viết UI sau khi bạn duyệt.</p></div>
   {% if left %}<p class="pill">Còn {{ left }} màn hình chờ duyệt</p>{% endif %}
 </div>
+{% if agent %}<p class="notice good" style="margin-bottom:16px">Agent đang chờ. Duyệt xong mọi màn hình thì agent tự viết test, implement và chạy.</p>{% endif %}
+<p class="notice warn" role="status" data-follow="{{ state }}" data-follow-url="/projects/{{ project.id }}/cases/state" data-current="{{ current or '' }}" style="margin-bottom:16px" hidden>Agent vừa cập nhật test case. Góp ý bạn đang ghi chưa được gửi. <button type="button" data-reload>Tải lại trang</button></p>
 {% if not case %}<div class="notice"><p>Chưa có thiết kế nào. <a href="/projects/{{ project.id }}/designs">Thêm thiết kế</a></p></div>
 {% else %}
 <div class="case" data-case>
@@ -49,6 +51,9 @@
       <td class="num">{% if r.color %}<span class="swatch" style="background:{{ r.css }}"></span><span class="mono small">{{ r.color }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div></details>
   {% else %}<p class="notice">Thiết kế này chỉ có ảnh, nên test case chỉ so hình. Sync bằng Figma token để có giá trị của từng thành phần.</p>{% endif %}
+  {% if case.assets %}
+  <details class="panel flush fold" data-fold="group" data-key="case-assets" open><summary><b>Icon và ảnh</b> <span class="count">{{ case.assets|length }}</span> <span class="small muted">Xuất từ Figma để dùng trong app. Sai thì ghi vào ô góp ý khác.</span></summary>
+  <ul class="assets">{% for a in case.assets %}<li><span><img src="/projects/{{ project.id }}/assets/{{ a.file }}" alt="" loading="lazy"></span><b class="mono small">{{ a.name }}</b><small class="muted">{{ a.layer }}</small></li>{% endfor %}</ul></details>{% endif %}
   {% if case.review %}
   <div class="panel row approve"><input type="text" name="by" required maxlength="100" placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer">
     <button class="primary" data-ok="Duyệt màn hình này" data-notes="Gửi góp ý cho agent">Duyệt màn hình này</button>

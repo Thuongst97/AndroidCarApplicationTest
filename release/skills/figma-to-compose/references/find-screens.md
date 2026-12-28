@@ -57,6 +57,8 @@ This writes the same files as `ui-match cases`. Go on with `todo` in SKILL.md.
 
 ## 4. Hand over for review
 
+Export the icons (`ui-match assets --json`) and open the review with `ui-match review --json`, as in step 4 of SKILL.md. Send this first:
+
 One message: how many screens you took, one line each (name, title in the design), then what you left out and why, in groups, for example
 "6 screens of R2.3, replaced by R2.4". Name the ones you were unsure of first. The person looks at each picture on the page **Test case**, approves
 it, leaves a note, or removes it.

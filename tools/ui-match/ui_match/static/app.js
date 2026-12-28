@@ -12,6 +12,25 @@
     });
   }
 
+  // The page Test case follows what the agent writes, but never throws away a note that is being typed.
+  const follow = $("[data-follow]");
+  if (follow) {
+    const again = () => location.replace(`${location.pathname}${follow.dataset.current ? `?screen=${encodeURIComponent(follow.dataset.current)}` : ""}`);
+    $("[data-reload]", follow).addEventListener("click", again);
+    const look = async () => {
+      try {
+        const now = await (await fetch(follow.dataset.followUrl)).json();
+        if (now.state && now.state !== follow.dataset.follow) {
+          const typed = $$("[data-cases] [name^=note_]").some((n) => n.value !== n.defaultValue);
+          if (!typed && !$("dialog[open]")) return again();
+          follow.hidden = false;
+        }
+      } catch { /* the server restarts */ }
+      setTimeout(look, 4000);
+    };
+    look();
+  }
+
   // Menus in the top bar: one open at a time, closed by a click elsewhere or Escape.
   const menus = $$("[data-menu]");
   document.addEventListener("click", (e) => { for (const m of menus) if (!m.contains(e.target)) m.open = false; });

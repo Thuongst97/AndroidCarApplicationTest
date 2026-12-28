@@ -48,7 +48,7 @@ Never delete a screen, its tests or its code because its frame is gone. Ask.
 
 It writes the new specs, PNGs and generated tests, and keeps the tags of elements that have a new id. The answer has:
 
-- `review_again`: screens that got another frame with another look. The person has to approve them on the **Test case** page first;
+- `review_again`: screens that got another frame with another look. Run `ui-match review --json` and wait for the approval;
 - `still_waiting` and `new`: what is left.
 
 When you looked at every frame in `new` and took what is needed, run `ui-match updates --seen --json`, so that notes and tables are not listed again.
