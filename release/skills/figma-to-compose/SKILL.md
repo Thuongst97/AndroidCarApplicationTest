@@ -25,6 +25,19 @@ Figma token with `ui-match token` in their own terminal. Never ask for the token
 write it to a file. `repo: false` is normal before step 2, and a missing
 device is fine until step 7.
 
+### New, already built, or updated?
+
+The person often sends a link without saying which. Find out yourself before you create or change anything:
+
+| What you find | Do |
+|---|---|
+| No `ui-match/screens.yaml` | Go on with step 2. The app can still have these screens: see the last row. |
+| `screens.yaml` has screens | Run `ui-match updates "<link>" --json` first and follow the skill `figma-sync-design`. `same`: the design did not change, so do not touch the UI code. `changed` or `picture`: only those parts. Frames in `new` that are new screens: step 2, only for them. |
+| Another Figma file than `figma_file` in `screens.yaml` | Stop and ask the person: one repository uses one Figma file. |
+| The app has the screen, but `screens.yaml` does not | Step 2 with the existing composable (search the code for its texts and its name), never a second screen. Then add only missing tags, run, and report. Change its UI only after the person agrees. |
+
+Tell the person in one line which case it is, for example "4 screens are built and unchanged, 1 changed, 2 are new".
+
 ## 2. Test cases from Figma
 
 **One link of a whole design, a page or a large frame** is the normal case. You decide which frames are screens and take them, without
