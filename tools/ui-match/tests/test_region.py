@@ -1,6 +1,7 @@
 """Screens that are no layer of their own: a person draws them on the picture of the design."""
 import io
 
+import httpx
 import pytest
 from helpers import YAML, FakeFigma, layer, words
 from PIL import Image, ImageDraw
@@ -117,6 +118,55 @@ def test_large_items_are_read_to_the_bottom():
         start.arrange(frames)
         assert [f["node_id"] for f in frames if f.get("screen")] == ["7:5", "7:6"]
         assert [100, 100, 1920, 720] in frames[0]["guides"]["boxes"]
+
+
+def deep_file(levels, kind="GROUP", top="FRAME"):
+    """Screens below `levels` wrappers. The first call answers like Figma: five levels, and nothing below."""
+    inside = [layer("8:1", "Frame 1", 100, 100, 1920, 720), layer("8:2", "Frame 2", 100, 900, 1920, 720)]
+    for i in range(levels):
+        inside = [layer(f"9:{i}", f"Group {i}", 0, 0, 2600, 2000, *inside, kind=kind)]
+    fake = FakeFigma({"7:1": layer("7:1", "Sheet", 0, 0, 2600, 2000, *inside, kind=top)})
+    handle = fake.handle
+
+    def cut(x, depth):
+        return {**x, "children": [cut(c, depth - 1) for c in x.get("children", [])] if depth else []}
+
+    def answer(r):
+        depth = r.url.params.get("depth")
+        if not depth or not r.url.host == "api.figma.com":
+            return handle(r)
+        data = handle(r).json()
+        if "document" in data:
+            data["document"] = cut(data["document"], int(depth))
+        else:
+            data["nodes"] = {k: {"document": cut(v["document"], int(depth))} for k, v in data["nodes"].items()}
+        return httpx.Response(200, json=data)
+    fake.handle = answer
+    return fake
+
+
+@pytest.mark.parametrize("levels", [1, 3, 11, 30, 100])
+@pytest.mark.parametrize("node", [None, "7:1"])
+def test_screens_are_found_at_any_depth(levels, node):
+    fake = deep_file(levels)
+    frames = fake.client().frames("F", node)
+    start.arrange(frames)
+    assert [f["node_id"] for f in frames if f.get("screen")] == ["8:1", "8:2"]
+    assert len(fake.requests) <= 2
+
+
+def test_sections_in_sections():
+    frames = deep_file(9, "SECTION", "SECTION").client().frames("F")
+    assert [f["node_id"] for f in frames] == ["8:1", "8:2"], "the screens are not inside anything but sections"
+
+
+def test_a_design_that_is_too_much_for_figma_is_read_in_part():
+    fake = deep_file(6)
+    answer = fake.handle
+    fake.handle = lambda r: httpx.Response(400, json={"err": "Request too large"}) if r.url.path.endswith("/nodes") and "depth" not in r.url.params else answer(r)
+    frames = fake.client().frames("F")
+    start.arrange(frames)
+    assert sum(bool(f.get("screen")) for f in frames) == 2
 
 
 def test_an_agent_can_name_a_region():

@@ -18,13 +18,15 @@ MAX_WAIT_S = 60  # Figma can ask for days; longer waits are reported instead of 
 # Layers in a large frame that can be a screen, and the smallest size to look at.
 INNER, INNER_W, INNER_H = ("FRAME", "GROUP", "INSTANCE", "COMPONENT", "SECTION"), 200, 120
 OVERVIEW = 4096  # pixels of the longest side of the picture of a large frame
-READ, DEPTH, LARGE = 5, 12, 2_500_000  # how far to look into a frame that is larger than nearly every display
+READ, DEPTH, LARGE = 5, 12, 2_500_000  # levels of the first call and of a design that is too much for Figma; the area of a frame that is larger than nearly every display
 GROUP_W, GROUP_H = 480, 240  # a group on the page itself: smaller ones are arrows and icons
 TAG_NAME = re.compile(r"[a-z][A-Za-z0-9]*([_-][A-Za-z0-9]+)*")
 
 
 class FigmaError(RuntimeError):
     """`str(error)` is shown to the user. It never contains the token."""
+
+    heavy = False  # whether Figma may answer when it is asked for less
 
     def __init__(self, title: str, help_text: str = ""):
         super().__init__(f"{title} {help_text}".strip())
@@ -54,7 +56,9 @@ class FigmaClient:
             try:
                 r = self._api.get(path, params=params)
             except httpx.HTTPError as e:
-                raise FigmaError("Không kết nối được tới Figma.", f"Kiểm tra mạng hoặc proxy ({type(e).__name__}).") from None
+                error = FigmaError("Không kết nối được tới Figma.", f"Kiểm tra mạng hoặc proxy ({type(e).__name__}).")
+                error.heavy = isinstance(e, (httpx.ReadTimeout, httpx.RemoteProtocolError))
+                raise error from None
             if r.status_code != 429:
                 break
             wait = _seconds(r.headers.get("Retry-After"))
@@ -66,17 +70,23 @@ class FigmaClient:
             progress.waiting(0)
         if r.is_success:
             return r.json()
+        if r.status_code in (400, 413) or r.status_code >= 500:
+            error = _error(r)
+            error.heavy = True
+            raise error
         raise _error(r)
 
     def frames(self, file_key: str, node: str | None = None, deep: bool = False) -> list[dict]:
         """Top-level frames, also inside sections, each followed by what is in it and may be a screen (with `parent`).
-        One call, which also proves the token works. One more to look further into the linked `node`, or without one into
-        the large frames, and further still with `deep`. A large frame also gets `guides`: what helps a person to draw on its picture."""
-        found, more = [], set()  # `more`: frames that reach further down than this call
+        One call for the first levels, which also proves the token works. One more reads the linked `node`, or without one the
+        large frames, down to their last layer; `deep` does that for a frame of any size. A large frame also gets `guides`: what helps a person to draw on its picture."""
+        found, more, cut = [], set(), []  # `more`: frames that reach further down than this call, `cut`: sections that do
 
         def walk(node: dict, page: str, level: int = 2) -> None:
             for child in node.get("children", []):
-                if child["type"] == "SECTION":
+                if child["type"] == "SECTION" and level >= READ and not child.get("children"):
+                    cut.append((child["id"], page))
+                elif child["type"] == "SECTION":
                     walk(child, page, level + 1)
                 elif child["type"] == "COMPONENT_SET":  # the variants of a component: `Button / State=Pressed`
                     walk({"children": [{**c, "name": f"{child['name']} / {c['name']}"} for c in child.get("children", [])]}, page, level + 1)
@@ -93,6 +103,10 @@ class FigmaClient:
         progress.report("read")
         for page in self._get(f"/files/{file_key}", depth=READ)["document"]["children"]:
             walk(page, page["id"])
+        if cut and (not node or node in {page for _, page in cut}):
+            whole = self._whole(file_key, [i for i, _ in cut])
+            for i, page in cut:
+                walk((whole.get(i) or {"document": {}})["document"], page, -10_000)  # nothing is left out here
         if node in {f["page"] for f in found}:
             node, first = None, [f for f in found if f["page"] == node]
         else:
@@ -100,7 +114,7 @@ class FigmaClient:
         listed = next((f for f in found if f["node_id"] == node), None)
         large = [f["node_id"] for f in ([listed] if listed else [] if node else first) if f["node_id"] in more and not f.get("parent") and f["type"] != "COMPONENT"]
         wanted = [node] if node and (deep or not listed) else large[:20]
-        data = self._get(f"/files/{file_key}/nodes", ids=",".join(wanted), depth=40 if deep else DEPTH)["nodes"] if wanted else {}
+        data = self._whole(file_key, wanted) if wanted else {}
         for node in wanted:
             listed = next((f for f in found if f["node_id"] == node), None)
             layer = data.get(node) and data[node]["document"]
@@ -114,6 +128,15 @@ class FigmaClient:
                 rest = [f if f["node_id"] not in again and f.get("parent") != node else None for f in found]
                 found = [*(f for f in rest[:at] if f), *new, *(f for f in rest[at:] if f)]
         return found
+
+    def _whole(self, file_key: str, node_ids: list[str]) -> dict:
+        """With every layer in them. A design that is too much for Figma at once is read as far as is reasonable."""
+        try:
+            return self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids))["nodes"]
+        except FigmaError as e:
+            if not e.heavy:
+                raise
+            return self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids), depth=DEPTH)["nodes"]
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
         progress.report("read")

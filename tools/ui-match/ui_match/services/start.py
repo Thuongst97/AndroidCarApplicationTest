@@ -64,7 +64,8 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
 
 # ---- Which frames ----------------------------------------------------------------------------------------
 
-DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440)}
+DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440),
+            (1280, 768), (1440, 540), (1920, 1280), (2560, 1600), (2880, 1080), (3840, 720), (3840, 1080)}
 WHOLE = ("FRAME", "GROUP", "INSTANCE", "RECTANGLE")  # what a screen can be on the page itself; a rectangle is a picture
 DESIGN_AREA = 2_500_000  # larger than nearly every display
 SCREEN_LONG, SCREEN_SHORT = 480, 240  # the smallest size that can be a display
