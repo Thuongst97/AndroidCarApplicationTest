@@ -404,7 +404,7 @@
       const row = $("#finding-" + id);
       if (row) {
         row.classList.add("focus");
-        row.closest("details").open = true;
+        for (let d = row.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
       }
       lookers.get(viewer).show({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
       viewer.scrollIntoView({ block: "nearest" });

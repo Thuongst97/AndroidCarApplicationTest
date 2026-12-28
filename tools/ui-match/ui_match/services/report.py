@@ -13,7 +13,7 @@ from .. import views
 from ..i18n import environment, language, script
 from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
 from ..store import Store
-from . import runner
+from . import causes, runner
 from .compare_spec import CHECK_TEXT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -53,6 +53,14 @@ def finding_views(findings: list[Finding], rs: RunScreen, like: dict | None) -> 
             v["alike"] = views.number(alike)
         result.append(v)
     return result
+
+
+def cause_views(findings: list[Finding], shown: list[dict]) -> list[dict]:
+    """What is still open, one line for each likely cause. The most serious first."""
+    view = {id(f): v for f, v in zip(findings, shown)}
+    found = [views.cause(c.kind, [view[id(f)] for f in c.findings], c.elements, c.offsets)
+             for c in causes.group([f for f in findings if f.status not in runner.SETTLED])]
+    return sorted(found, key=lambda c: views.SEVERITY_ORDER[c["severity"]])
 
 
 def good_views(rs: RunScreen, like: dict | None, findings: list[Finding]) -> list[dict]:
@@ -96,6 +104,7 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
     has_images = rs.status in ("PASS", "FAIL")
     like = runner.look(store, s, project, rs) if has_images else None
     open_findings = [f for f in findings if f.status not in runner.SETTLED]
+    shown = finding_views(findings, rs, like)
     needs_verify_run = bool(project.repo_dir) and run.kind != "verify"
     verified = screen.verified if screen.verified.get("run_id") == run.id else None
     hint = None
@@ -116,7 +125,7 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
         "device_label": f"{capture.device or 'Device'}, {when(capture.created)}" if capture else "",
         **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
         "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
-        "findings": finding_views(findings, rs, like), "good": good_views(rs, like, findings),
+        "findings": shown, "causes": cause_views(findings, shown), "good": good_views(rs, like, findings),
         "look": like, "alike": like and views.number(like["same"]),
         "not_checked": [{**u, "check_text": CHECK_TEXT[u["check"]]} for u in rs.not_checked],
         "verified": verified, "verify_hint": hint, "can_verify": hint is None and not verified,
@@ -168,12 +177,18 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
 def run_json(s: Session, run: Run, base_url: str = BASE_URL) -> dict:
     """Plan section 9: read by the skill."""
     keys = ("element_id", "check", "severity", "expected", "actual", "unit", "status")
+
+    def causes_of(findings: list[Finding]) -> list[dict]:
+        return [{"kind": c.kind, "elements": c.elements, "checks": sorted({f.check for f in c.findings})}
+                for c in causes.group([f for f in findings if f.status not in runner.SETTLED])]
+
     return {
         "schema_version": 1, "run_id": str(run.id), "result": run.status, "report_url": f"{base_url}/runs/{run.id}/report",
         "screens": [{
             "screen_id": rs.name, "result": rs.status,
             "checks": {"passed": rs.passed, "total": rs.total, "not_checked": not_checked_count(rs)},
             "findings": [{"screen_id": rs.name, **{k: getattr(f, k) for k in keys}} for f in sorted_findings(s, rs)],
+            "causes": causes_of(sorted_findings(s, rs)),
         } for rs in run_screens(s, run.id)],
     }
 

@@ -8,6 +8,8 @@ import numpy as np
 from PIL import Image
 
 SIDES = ("top", "bottom", "left", "right")
+# How far (red, green and blue together) a pixel must be from the background to be seen.
+SEEN = 40
 
 
 class SizeMismatch(ValueError):
@@ -146,6 +148,43 @@ def dominant_color(side: Side, bounds: dict) -> tuple[int, int, int] | None:
     if counts.max() < 0.4 * len(area):
         return None
     return tuple(int(v) for v in np.median(area[keys == values[counts.argmax()]], axis=0))
+
+
+def seen_bounds(side: Side, element: dict) -> dict | None:
+    """The bounds of what the image shows of an element, in dp: everything in its box that has another color than the
+    background. None when the background is not one color, or nothing is on it."""
+    s, box = side.scale, element["bounds_dp"]
+    x0, y0, x1, y1 = (round(v * s) for v in (box["x"], box["y"], box["x"] + box["w"], box["y"] + box["h"]))
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, side.image.shape[1]), min(y1, side.image.shape[0])
+    area = side.image[y0:y1, x0:x1].astype(np.int32)
+    if not area.size:
+        return None
+    if element["text"]:
+        behind = dominant_color(side, box)
+    else:  # what is right around it, because the element itself may have a color
+        top, left = max(y0 - 2, 0), max(x0 - 2, 0)
+        around = side.image[top:y1 + 2, left:x1 + 2].reshape(-1, 3).astype(np.int32)
+        ring = np.ones((min(y1 + 2, side.image.shape[0]) - top, min(x1 + 2, side.image.shape[1]) - left), bool)
+        ring[y0 - top:y1 - top, x0 - left:x1 - left] = False
+        colors = around[ring.ravel()]
+        behind = np.median(colors, axis=0) if len(colors) else None
+        if behind is not None and (np.abs(colors - behind).sum(1) > SEEN).mean() > 0.3:
+            behind = None
+    if behind is None:
+        return None
+    seen = np.abs(area - np.asarray(behind)).sum(2) > SEEN
+    for other in side.elements:  # what lies over it is another element
+        o = other["bounds_dp"]
+        if other["id"] == element["id"] or o["x"] <= box["x"] + 1 and o["x"] + o["w"] >= box["x"] + box["w"] - 1 \
+                and o["y"] <= box["y"] + 1 and o["y"] + o["h"] >= box["y"] + box["h"] - 1:
+            continue
+        seen[max(round((o["y"] - 1) * s) - y0, 0):max(round((o["y"] + o["h"] + 1) * s) - y0, 0),
+             max(round((o["x"] - 1) * s) - x0, 0):max(round((o["x"] + o["w"] + 1) * s) - x0, 0)] = False
+    rows, columns = np.flatnonzero(seen.sum(1) >= 2), np.flatnonzero(seen.any(0))
+    if not len(rows) or not len(columns):
+        return None
+    return {k: round(float(v) / s, 1) for k, v in (("x", x0 + columns[0]), ("y", y0 + rows[0]),
+                                                  ("w", columns[-1] - columns[0] + 1), ("h", rows[-1] - rows[0] + 1))}
 
 
 def corner_radii(side: Side, bounds: dict) -> list[float | None]:

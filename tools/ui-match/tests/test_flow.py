@@ -346,3 +346,14 @@ def test_a_verify_stops_early_after_an_error(flow):
     flow.device.broken = {"climate_default"}
     run = flow.run("verify")
     assert run.status == "ERROR" and run.tests_done is None
+
+
+def test_the_report_has_one_line_for_each_cause(flow):
+    flow.device.layers = [(n, (x + 12 if n.startswith("btn") else x, y, w, h), t, i) for n, (x, y, w, h), t, i in LAYERS]
+    run = flow.ready().run()
+    view = report.run_view(flow.store, flow.s, run, lambda rs, what: "")["screens"][0]
+    assert [(c["kind"], c["elements"], c["severity"]) for c in view["causes"]] == [("together", ["btn_temp_up", "btn_temp_down"], "high")]
+    assert "2 phần tử lệch giống nhau" in report.standalone_html(flow.store, flow.s, run)
+    data = report.run_json(flow.s, run)["screens"][0]
+    assert data["causes"] == [{"kind": "together", "elements": ["btn_temp_up", "btn_temp_down"], "checks": ["x"]}]
+    assert len(data["findings"]) == 2, "the findings themselves are all there"

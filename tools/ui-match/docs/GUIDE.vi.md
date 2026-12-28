@@ -137,6 +137,15 @@ bằng chính phần vẽ của Android. Không cần device hay emulator, và k
 
 ### Duyệt từng lỗi
 
+Các khác biệt có vẻ cùng một nguyên nhân được gom vào **một dòng**. Bấm vào dòng đó để xem từng cái. Có bốn kiểu gom:
+
+- **Lệch giống nhau**: nhiều phần tử lệch cùng một khoảng, thường do khung chứa hoặc khoảng cách chung.
+- **Chữ cùng hẹp hơn hoặc rộng hơn**: có thể Figma và app dùng font khác nhau.
+- **Chữ chỉ khác con số**: có thể là dữ liệu mẫu. Nếu đúng vậy, đánh dấu **Chữ động** trong **Ghép thành phần**.
+- **Chưa gắn testTag**: phần tử có trên màn hình nhưng chưa đo được.
+
+Việc gom chỉ để dễ đọc, không đổi điểm và không đổi PASS hay FAIL.
+
 | Nút | Khi nào | Lần chạy sau |
 |---|---|---|
 | **Lỗi thật** | Code sai | Vẫn báo |
@@ -156,7 +165,7 @@ bằng chính phần vẽ của Android. Không cần device hay emulator, và k
 
 - **Ảnh Figma không nhỏ hơn màn hình device.** Ảnh nhỏ thì icon gần giống nhau và viền mỏng trông như nhau. Trang **Thiết kế** có cảnh báo, bấm sync lại để lấy ảnh rõ hơn.
 - **Dùng cùng một font trong Figma và app.** Khác font thì hầu hết các chữ đều bị báo khác chiều rộng.
-- **Mỗi layer `#tag` trong Figma cần cùng `testTag` trong app.** Thiếu `testTag` thì phần tử bị báo không có, dù vẫn thấy trên màn hình.
+- **Mỗi layer `#tag` trong Figma cần cùng `testTag` trong app.** Thiếu `testTag` thì phần tử không đo được: nút có chữ bị báo chưa gắn testTag, icon bị báo không có.
 - **Lệch từ 2 dp trở xuống không bị báo.** Mức này đổi được trong **Cài đặt**.
 
 ### Verify

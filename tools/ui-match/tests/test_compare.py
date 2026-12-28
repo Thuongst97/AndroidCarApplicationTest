@@ -3,7 +3,8 @@ import pytest
 from helpers import LAYERS, capture, figma_frame, moved, png, without
 from PIL import Image, ImageDraw, ImageFont
 
-from ui_match.services import compare_image, compare_spec, figma, matching, normalize
+from ui_match import i18n, views
+from ui_match.services import causes, compare_image, compare_spec, figma, matching, normalize
 from ui_match.services.compare_spec import DEFAULT_THRESHOLDS
 
 import io
@@ -374,3 +375,143 @@ def test_sizes_that_cannot_be_compared():
         normalize.prepare(rgb(png(size=(400, 480))), None, rgb(png()), capture(), normalize.Insets())
     side = normalize.Side(rgb(png()), 800, 480, [])
     assert normalize.dominant_color(side, {"x": 1, "y": 1, "w": 1, "h": 1}) is None
+
+
+# Boxes that say more about the code than about the picture, and findings with one cause ------------------------------
+
+def picture(*shapes, size=(400, 200)):
+    im = Image.new("RGB", size, (16, 20, 28))
+    draw = ImageDraw.Draw(im)
+    for box, color in shapes:
+        draw.rectangle(box, fill=color)
+    return np.asarray(im)
+
+
+def side(elements, *shapes):
+    return normalize.Side(picture(*shapes), 400, 200, elements)
+
+
+def compare_sides(d, c, **flags):
+    pairs, free = matching.match(d.elements, c.elements)
+    pick = {"design": d, "device": c}
+    return compare_spec.compare(pairs, DEFAULT_THRESHOLDS, {e["id"]: {"required": True, **flags} for e in d.elements},
+                                seen=lambda name, e: normalize.seen_bounds(pick[name], e), free=free)
+
+
+STYLE = {"font_size_sp": 14, "font_weight": 400, "color": "#FFFFFF"}
+
+
+@pytest.mark.parametrize("ink,wrong", [(50, []), (30, [("w", 50, 30)])])
+def test_a_text_that_fills_its_row_is_as_wide_as_its_letters(ink, wrong):
+    white = (255, 255, 255)
+    d = side([element("root/text_1", "Colour", 20, 40, 50, 16, text_style=STYLE)], ((20, 42, 69, 53), white))
+    c = side([element("root/text_1", "Colour", 20, 40, 300, 16, text_style=STYLE)], ((20, 42, 19 + ink, 53), white))
+    assert [(f.check, f.expected, f.actual) for f in compare_sides(d, c).findings] == wrong
+
+
+@pytest.mark.parametrize("knob,wrong", [(30, []), (20, ["h"])])
+def test_a_slider_is_as_high_as_what_is_drawn(knob, wrong):
+    def shapes(size):
+        return ((20, 96, 379, 103), (200, 120, 60)), ((100, 100 - size // 2, 99 + size, 99 + size // 2), (255, 255, 255))
+
+    d = side([element("volume", None, 20, 68, 360, 64)], *shapes(30))
+    c = side([element("volume", None, 20, 100 - knob // 2, 360, knob)], *shapes(knob))
+    checks = [f.check for f in compare_sides(d, c).findings]
+    assert "h" in checks if wrong else checks == []
+
+
+def test_a_small_touch_area_of_an_icon_is_still_a_finding():
+    icon = ((40, 40, 59, 59), (255, 255, 255))
+    d, c = side([element("back", None, 26, 26, 48, 48)], icon), side([element("back", None, 40, 40, 20, 20)], icon)
+    assert {f.check for f in compare_sides(d, c).findings} == {"x", "y", "w", "h"}
+
+
+def test_what_is_seen_leaves_out_other_elements_and_needs_a_plain_background():
+    white = (255, 255, 255)
+    bar, chip = element("bar", None, 20, 60, 300, 40), element("chip", None, 200, 90, 40, 30)
+    s = side([bar, chip, element("page", None, 0, 0, 400, 200)], ((20, 70, 319, 79), white), ((200, 90, 239, 119), white))
+    assert normalize.seen_bounds(s, bar) == {"x": 20, "y": 70, "w": 300, "h": 10}
+    assert normalize.seen_bounds(s, element("nothing", None, 20, 140, 100, 20)) is None
+    assert normalize.seen_bounds(s, element("outside", None, 500, 10, 100, 20)) is None
+    striped = side([bar], *(((x, 0, x + 9, 199), white) for x in range(0, 400, 20)))
+    assert normalize.seen_bounds(striped, bar) is None
+
+
+def test_an_element_without_its_tag_is_not_missing_but_still_fails():
+    d = side([element("save", "Save", 100, 100, 80, 40), element("open", "Open", 200, 100, 80, 40)])
+    c = side([element("root/text_1", "Save", 120, 112, 30, 16), element("root/text_2", "Open", 10, 10, 30, 16), element("root/text_3", "Open", 60, 10, 30, 16)])
+    result = compare_sides(d, c)
+    assert [(f.element_id, f.check, f.severity) for f in result.findings] == [("save", "tag", "high"), ("open", "presence", "high")]
+    assert (result.passed, result.total) == (0, 2)
+    c.elements.append(element("root/text_4", "Open", 220, 112, 30, 16))
+    assert [f.check for f in compare_sides(d, c).findings] == ["tag", "tag"]
+
+
+def test_the_width_of_a_dynamic_text_belongs_to_its_content():
+    d = side([element("root/text_1", "12 guides", 20, 40, 60, 16, text_style=STYLE)])
+    c = side([element("root/text_1", "1 guide", 20, 40, 40, 16, text_style=STYLE)])
+    pairs = [matching.Pair(d.elements[0], c.elements[0], "", "sure")]
+    for dynamic, checks in ((False, {"w", "text"}), (True, set())):
+        found = compare_spec.compare(pairs, DEFAULT_THRESHOLDS, {"root/text_1": {"dynamic": dynamic}}).findings
+        assert {f.check for f in found} == checks
+
+
+def found(element_id, check, expected, actual, label=None, h=16):
+    f = compare_spec.Finding(element_id, check, "low", expected, actual, "dp", {"x": 0, "y": 0, "w": 50, "h": h})
+    f.label = label
+    return f
+
+
+def kinds(*findings):
+    result = causes.group(list(findings))
+    assert sorted(id(f) for c in result for f in c.findings) == sorted(map(id, findings)), "each finding is in one cause"
+    return [(c.kind, c.elements) for c in result]
+
+
+def test_neighbours_that_moved_together_are_one_cause():
+    rail = [found(f"rail_{n}", check, 100, 100 + by) for n in "abc" for check, by in (("y", -5), ("w", -4))]
+    assert kinds(*rail) == [("together", ["rail_a", "rail_b", "rail_c"])]
+    assert causes.group(rail)[0].offsets == [("y", -5, -5, False), ("w", -4, -4, False)]
+    # Another distance, another direction or another place on the screen has another cause.
+    assert len(kinds(found("rail_a", "y", 0, 5), found("rail_b", "y", 0, 12))) == 2
+    assert len(kinds(found("rail_a", "y", 0, 1), found("rail_b", "y", 0, -1))) == 2
+    assert len(kinds(found("rail_a", "y", 0, 5), found("status", "y", 0, 5))) == 2
+
+
+def test_texts_that_moved_with_their_card_and_inside_it():
+    card = found("card_a", "x", 100, 90)
+    assert kinds(card, found("card_a/text_1", "x", 110, 100)) == [("together", ["card_a", "card_a/text_1"])]
+    inside = [found("card_a/text_1", "x", 110, 94), found("card_b/text_1", "x", 210, 204)]
+    result = causes.group([card, *inside])
+    assert [(c.kind, c.elements) for c in result] == [("single", ["card_a"]), ("together", ["card_a/text_1", "card_b/text_1"])]
+    assert result[1].offsets == [("x", -6, -6, True)]
+
+
+def test_font_numbers_tags_and_the_rest():
+    texts = [found(f"root/text_{n}", "w", 100, 93) for n in range(3)]
+    assert kinds(*texts)[0] == ("font", ["root/text_0", "root/text_1", "root/text_2"])
+    assert "font" not in dict(kinds(*texts[:2], found("root/text_2", "w", 100, 107)))
+    assert "font" not in dict(kinds(*texts, found("root/text_2", "font_size", 16, 14)))
+    guides = [f for n, now in (("a", "2 guides"), ("b", "1 guide")) for f in (found(f"card_{n}/text_1", "text", "6 guides", now), found(f"card_{n}/text_1", "w", 50, 44))]
+    assert kinds(*guides) == [("numbers", ["card_a/text_1", "card_b/text_1"])]
+    assert kinds(found("a", "text", "Open", "Close"), found("b", "text", "On", "Off")) == [("single", ["a"]), ("single", ["b"])]
+    assert kinds(found("a", "tag", 1, 0), found("b", "tag", 1, 0)) == [("tag", ["a", "b"])]
+    assert kinds(found("a", "bg_color", "#000000", "#FFFFFF"), found("a", "h", 10, 20)) == [("element", ["a"])]
+    assert kinds(found("region_1", "region", 100, 50), found("region_1", "region", 100, 60)) == [("single", ["region_1"])] * 2
+
+
+@pytest.mark.parametrize("lang,together,font", [("vi", "Lệch phải 4 đến 5,5dp so với khung chứa nó, Hẹp hơn 4dp", "3 chữ cùng hẹp hơn khoảng 7%"),
+                                                ("en", "4 to 5.5dp too far right inside their container, 4dp narrower", "3 texts are all about 7% narrower")])
+def test_one_line_for_a_cause(lang, together, font):
+    token = i18n.current.set(lang)
+    try:
+        view = {"check_text": "", "is_new": False, "id": 7}
+        rows = [{**view, "severity": s, "expected": 100, "actual": 93} for s in ("low", "medium")]
+        line = views.cause("together", rows, ["a", "b"], [("x", 4, 5.5, True), ("w", -4, -4, False)])
+        assert (line["detail"], line["severity"], line["id"]) == (together, "medium", 7)
+        assert views.cause("font", rows, ["a", "b", "c"], [])["title"] == font
+        assert views.cause("tag", rows, ["a", "b"], [])["title"].startswith("2 ")
+        assert views.cause("numbers", rows, ["a", "b"], [])["detail"]
+        assert views.cause("element", rows, ["a"], [])["title"] == "a"
+    finally:
+        i18n.current.reset(token)
