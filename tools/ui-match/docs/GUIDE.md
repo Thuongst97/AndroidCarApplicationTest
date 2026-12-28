@@ -42,9 +42,22 @@ In a terminal, run this inside the repository:
 ui-match cases "https://www.figma.com/design/..." --all
 ```
 
+### One link: the agent generates, you review
+
+The least work for a large design with titles, version tables and many screens in one place. View access to the file is enough.
+
+1. In the repository of the app, give the agent one link, of the page or large frame that holds the screens:
+
+   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+
+2. The agent reads the design once, leaves out titles, version tables, notes and old versions, and names and creates a test case for each screen and popup. It tells you what it took and what it left out.
+3. Run `ui-match serve`, open **Test case** and look at each picture. Approve what is right. For a wrong screen, leave a note and the agent chooses again. For one too many, press **I do not need this screen**.
+
+Reading the design and creating the test cases usually costs 3 Figma calls, and each picture the agent needs to look at one more. A View seat has at most 20 a month, so use the link of a page or large frame, not of the whole file.
+
 ### Pick the screens in Figma
 
-Car makers often put a title, a version table and many screens in one place. Pick the screens in Figma yourself: UI Match takes exactly those.
+To choose yourself, pick the screens in Figma: UI Match takes exactly those.
 
 **The plugin UI Match Export**, when you have a Full or Dev seat and may edit the file. It needs no token.
 

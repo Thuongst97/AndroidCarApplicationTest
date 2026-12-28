@@ -441,7 +441,11 @@
   "Mở file thiết kế, chạy UI Match Export. Chọn các màn hình, bấm Thêm, rồi Export.": "Open the design file and run UI Match Export. Select the screens, click Add, then Export.",
   "Cần seat Full hoặc Dev và quyền sửa file. Chỉ có quyền xem thì dán link.": "Needs a Full or Dev seat and edit access to the file. With view access only, paste links.",
   "Mỗi dòng một link thì mỗi link là một màn hình. Một link của cả file thì UI Match liệt kê các frame.": "With one link per line, each link is one screen. With one link of the whole file, UI Match lists its frames.",
-  "Lấy từ Figma bằng plugin hoặc token để có số đo từng thành phần. Upload ảnh chỉ tìm được vùng khác nhau.": "Take designs from Figma with the plugin or a token to get the measures of every element. Uploaded pictures only show which areas differ."
+  "Lấy từ Figma bằng plugin hoặc token để có số đo từng thành phần. Upload ảnh chỉ tìm được vùng khác nhau.": "Take designs from Figma with the plugin or a token to get the measures of every element. Uploaded pictures only show which areas differ.",
+  "Không cần màn hình này": "I do not need this screen",
+  ">Bỏ màn hình <span class=\"mono\">": ">Remove <span class=\"mono\">",
+  "Bỏ màn hình</button>": "Remove the screen</button>",
+  "Test case, ảnh mẫu và file test của màn hình này bị xóa khỏi repo. Thiết kế trong Figma vẫn còn.": "Its test case, reference picture and test are deleted from the repository. The design in Figma stays."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -837,6 +841,26 @@
   "Mỗi link là một màn hình, tất cả đã được chọn.": "Each link is one screen, all of them are selected.",
   "File này không phải file export của plugin UI Match. Export lại từ Figma.": "This is not a file from the UI Match plugin. Export it again from Figma.",
   "File export lớn hơn 300 MB. Export ít màn hình hơn mỗi lần.": "The exported file is larger than 300 MB. Export fewer screens at a time.",
-  "File export không có màn hình {}.": "The exported file does not have the screen {}."
+  "File export không có màn hình {}.": "The exported file does not have the screen {}.",
+  "Frame {} được chọn cho nhiều screen.": "Frame {} was chosen for several screens.",
+  "Người dùng đã duyệt {}. Muốn đổi frame thì họ phải chọn lại ở trang Thiết kế.": "A person approved {}. To use another frame, they have to choose it on the page Designs.",
+  "Frame {} đã là screen {}.": "Frame {} is already the screen {}.",
+  "Không đổi được figma_node trong screens.yaml. Hãy sửa bằng tay rồi chạy lại.": "Could not change figma_node in screens.yaml. Change it by hand and run this again.",
+  "File Figma này quá lớn để đọc một lần.": "This Figma file is too large to read at once.",
+  "Dùng link của trang, section hoặc frame lớn chứa các screen cần lấy.": "Use the link of the page, section or large frame that holds the screens you want.",
+  "từ một link chung: liệt kê các màn hình trong design lớn, và lấy những màn hình đã chọn": "from one link: list the screens in a large design, and take the chosen ones",
+  "link của file, trang hoặc frame lớn chứa các màn hình": "link of the file, page or large frame that holds the screens",
+  "lấy frame này và đặt tên, ví dụ \"Seat / Heating=12:34\". Bỏ trống để xem design có gì": "take this frame and give it a name, for example \"Seat / Heating=12:34\". Leave out to see what the design holds",
+  "cỡ màn hình thật của xe, ví dụ 1920x720. Design vẽ nhỏ hơn được đưa về cỡ này": "real size of the display, for example 1920x720. A design drawn smaller is brought to this size",
+  "tìm frame theo từ, dùng được nhiều lần": "look for frames with these words, can be repeated",
+  "lưu ảnh của một frame để xem": "save the picture of a frame to look at",
+  "đọc lại Figma, khi design đã đổi": "read Figma again, when the design changed",
+  "“{}” phải có dạng tên=node, ví dụ \"Seat / Heating=12:34\".": "“{}” must look like name=node, for example \"Seat / Heating=12:34\".",
+  "Hai màn hình không được cùng tên.": "Two screens must not have the same name.",
+  "Không có frame {} trong design này.": "There is no frame {} in this design.",
+  "Screen này không nằm trong screens.yaml.": "This screen is not in screens.yaml.",
+  "Đây là màn hình cuối cùng của project. Muốn bỏ hết thì xóa project.": "This is the last screen of the project. To remove everything, delete the project.",
+  "Màn hình này đã chạy test nên không bỏ được ở đây.": "This screen has test runs, so it cannot be removed here.",
+  "Không bỏ được screen khỏi screens.yaml. Hãy xóa bằng tay.": "Could not remove the screen from screens.yaml. Delete it by hand."
  }
 }

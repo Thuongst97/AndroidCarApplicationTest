@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -144,6 +145,28 @@ class FigmaClient:
                 found = [*(f for f in rest[:at] if f), *new, *(f for f in rest[at:] if f)]
         return found
 
+    def outline(self, file_key: str, node: str | None = None) -> list[dict]:
+        """Every layer that is large enough to be a screen, at any depth, with the words that say what it is. One call, two when Figma refuses all layers at once."""
+        progress.report("read")
+        if node:
+            top = (self._whole(file_key, [node]).get(node) or {}).get("document")
+            if not top:
+                raise FigmaError(f"Không tìm thấy frame {node} trong file Figma.", "Frame có thể đã bị xóa.")
+            pages = [top]
+        else:
+            try:
+                pages = self._get(f"/files/{file_key}")["document"]["children"]
+            except FigmaError as e:
+                if not e.heavy:
+                    raise
+                raise FigmaError("File Figma này quá lớn để đọc một lần.", "Dùng link của trang, section hoặc frame lớn chứa các screen cần lấy.") from None
+        found = []
+        for page in pages:
+            if (box := page.get("absoluteBoundingBox")) and page["type"] != "SECTION":
+                found.append({"node_id": page["id"], "name": page["name"], "type": page["type"], "page": page["id"], **_place(box), "title": "", "path": [], "texts": texts_in(page)})
+            found.extend(inner_frames(page, page["id"], words=True))
+        return [f for f in found if f["type"] != "SECTION"]
+
     def _whole(self, file_key: str, node_ids: list[str]) -> dict:
         """With every layer in them. A design that is too much for Figma at once is read as far as is reasonable."""
         try:
@@ -259,39 +282,62 @@ def _nameless(name: str) -> bool:
     return bool(re.fullmatch(r"[\d.\s]+", name)) or bool(re.fullmatch(r"(?i)(frame|group|section|instance|component|screen|image|untitled)?[\s_-]*\d*(\s*[x×]\s*\d+)?", name.strip()))
 
 
-def inner_frames(top: dict, page: str) -> list[dict]:
+def inner_frames(top: dict, page: str, words: bool = False) -> list[dict]:
     """What is inside a top-level frame and large enough to be a screen. Designers often draw several screens with notes and
-    arrows on one large frame. A layer without a real name is called after the text above it."""
+    arrows on one large frame. A layer without a real name is called after the text above it.
+    `words`: also the `title` above each, the `path` of names that lead to it, and the `texts` in it."""
     layers, texts = [], []
 
-    def walk(node: dict, outer: dict) -> None:
+    def walk(node: dict, outer: dict | None, path: tuple[str, ...]) -> None:
         for child in node.get("children", []):
             box = child.get("absoluteBoundingBox")
             if not child.get("visible", True) or not box:
                 continue
             if child["type"] == "TEXT":
-                texts.append((child.get("characters", ""), box))
+                texts.append((box["y"] + box["height"], child.get("characters", ""), box))
             large = (child["type"] in INNER or _picture(child)) and box["width"] >= INNER_W and box["height"] >= INNER_H
             if large and box != outer:
-                layers.append((child, box))
-            walk(child, box if large else outer)
+                layers.append((child, box, path))
+            walk(child, box if large else outer, (*path, child["name"].strip()) if large else path)
 
-    walk(top, top["absoluteBoundingBox"])
+    walk(top, top.get("absoluteBoundingBox"), (top.get("name", ""),))
+    texts.sort(key=lambda t: t[0])
+    ends = [t[0] for t in texts]
 
     def above(box: dict) -> str | None:
-        near = [(box["y"] - b["y"] - b["height"], " ".join(text.split())) for text, b in texts
-                if min(b["x"] + b["width"], box["x"] + box["width"]) > max(b["x"], box["x"]) and 0 <= box["y"] - b["y"] - b["height"] <= box["height"] / 4]
+        near = [(box["y"] - end, " ".join(text.split())) for end, text, b in texts[bisect_left(ends, box["y"] - box["height"] / 4):bisect_right(ends, box["y"])]
+                if min(b["x"] + b["width"], box["x"] + box["width"]) > max(b["x"], box["x"])]
         return next((t for _, t in sorted(near) if 0 < len(t) <= 60), None)
 
-    times, found = Counter(layer["name"].strip() for layer, _ in layers), []
-    for n, (layer, box) in enumerate(layers, 1):
+    times, found = Counter(layer["name"].strip() for layer, _, _ in layers), []
+    for n, (layer, box, path) in enumerate(layers, 1):
         own = layer["name"].strip()
         if _nameless(own):
-            name = f"{top['name']} / {above(box) or n}"
+            name = f"{top.get('name', '')} / {above(box) or n}"
         else:
             name = f"{own} / {above(box) or n}" if times[own] > 1 else own
         found.append({"node_id": layer["id"], "name": name, "type": layer["type"], "page": page, "parent": top["id"], **_place(box)})
+        if words:
+            found[-1] |= {"title": above(box) or "", "path": list(path), "texts": texts_in(layer)}
     return found
+
+
+def texts_in(layer: dict, most: int = 40) -> list[str]:
+    """What can be read on it, each once."""
+    found: dict[str, None] = {}
+
+    def walk(node: dict) -> None:
+        for child in node.get("children", []):
+            if len(found) >= most:
+                return
+            if not child.get("visible", True):
+                continue
+            if child["type"] == "TEXT" and 0 < len(text := " ".join(child.get("characters", "").split())) <= 60:
+                found[text] = None
+            walk(child)
+
+    walk(layer)
+    return list(found)
 
 
 def _ends(layer: dict, level: int) -> bool:

@@ -1083,3 +1083,26 @@ def test_the_plugin_makes_a_file_that_the_app_takes(site, chromium, tmp_path, ke
     page.wait_for_url("**/cases")
     expect(page.locator("main")).to_contain_text("seats_heating")
     page.close()
+
+
+def test_removing_a_screen_that_is_not_needed(site, tab, tmp_path):
+    from test_exported import file_of, new_app
+    root = new_app(tmp_path)
+    (tmp_path / "x.uimatch.json").write_bytes(file_of(figma_frame(node_id="7:1"), figma_frame(node_id="7:2"), names={"7:2": "Notes"}))
+    tab.goto("/projects/new")
+    form = tab.locator("form.for-repo")
+    form.locator("[name=repo_dir]").fill(str(root))
+    form.locator("[name=design]").set_input_files(tmp_path / "x.uimatch.json")
+    form.locator("button.primary").click()
+    tab.wait_for_url("**/cases")
+    tab.locator(".case-names a", has_text="notes").click()
+    tab.locator("[data-open=drop-screen]").click()
+    question = tab.locator("#drop-screen")
+    expect(question).to_contain_text("notes")
+    question.locator("[data-close]").click()
+    expect(question).to_be_hidden()
+    tab.locator("[data-open=drop-screen]").click()
+    tab.screenshot(path=str(tmp_path / "drop.png"))
+    question.locator("button.danger").click()
+    expect(tab.locator(".case-names tbody tr")).to_have_count(1)
+    expect(tab.locator("[data-open=drop-screen]")).to_have_count(0)  # the last one stays

@@ -13,7 +13,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
 from ..models import Capture, Design, Project
-from ..services import cases, exported, pipeline, progress, region, start, token, workflow
+from ..services import cases, exported, pick, pipeline, progress, region, start, token, workflow
 from ..services import devices as book
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_links
@@ -327,6 +327,15 @@ async def review_cases(request: Request, project_id: int, screen: str, s: S, sto
         return {"approved": ok}
     # Straight on to the next screen that waits.
     return go(f"/projects/{project.id}/cases?sent={'ok' if ok else 'notes'}:{screen}")
+
+
+@router.post("/projects/{project_id}/cases/{screen}/drop")
+def drop_screen(request: Request, project_id: int, screen: str, s: S, store: St):
+    """A person does not need this screen. An agent often takes one too many from a large design."""
+    project = find(s, Project, project_id)
+    pick.drop(store, s, project, screen_named(s, project.id, screen))
+    url = f"/projects/{project.id}/cases"
+    return {"url": url} if wants_json(request) else go(url)
 
 
 # ---- Capture ---------------------------------------------------------------------------------------------------

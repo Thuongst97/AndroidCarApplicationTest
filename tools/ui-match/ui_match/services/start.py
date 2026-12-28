@@ -21,10 +21,14 @@ BUILD = ("build.gradle.kts", "build.gradle")
 
 # ---- Names -----------------------------------------------------------------------------------------------
 
+def slug_words(text: str) -> list[str]:
+    plain = unicodedata.normalize("NFKD", text.lower().replace("đ", "d")).encode("ascii", "ignore").decode()
+    return re.findall(r"[a-z0-9]+", plain)
+
+
 def slug(name: str) -> str:
     """`Điều hòa / Mặc định` -> `dieu_hoa_mac_dinh`."""
-    plain = unicodedata.normalize("NFKD", name.lower().replace("đ", "d")).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "_", plain).strip("_")[:80].rstrip("_")
+    return "_".join(slug_words(name))[:80].rstrip("_")
 
 
 def _unnumbered(name: str) -> str:
@@ -244,8 +248,8 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
             rows.append({"id": known[f["node_id"]], "figma_node": f["node_id"], "composable": f"{main}.ui.{composable_name(f['name'], bool(f.get('component')))}", "component": bool(f.get("component"))})
     path = root / "ui-match" / "screens.yaml"
     old = path.read_text(encoding="utf-8") if path.is_file() else None
-    if rows:
-        write_if_changed(path, with_screens(text, rows))
+    if rows or old is None:
+        write_if_changed(path, with_screens(text, rows) if rows else text)
     try:
         config = load_config(root)
         if missing := [r["id"] for r in rows if not config.screen(r["id"])]:

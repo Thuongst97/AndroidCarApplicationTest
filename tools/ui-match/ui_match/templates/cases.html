@@ -51,7 +51,11 @@
   {% else %}<p class="notice">Thiết kế này chỉ có ảnh, nên test case chỉ so hình. Sync bằng Figma token để có giá trị của từng thành phần.</p>{% endif %}
   {% if case.review %}
   <div class="panel row approve"><input type="text" name="by" required maxlength="100" placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer">
-    <button class="primary" data-ok="Duyệt màn hình này" data-notes="Gửi góp ý cho agent">Duyệt màn hình này</button></div>{% endif %}
+    <button class="primary" data-ok="Duyệt màn hình này" data-notes="Gửi góp ý cho agent">Duyệt màn hình này</button>
+    {% if marks|length > 1 and not results[current] %}<button type="button" class="link" style="margin-left:auto" data-open="drop-screen">Không cần màn hình này</button>{% endif %}</div>{% endif %}
 </form>
+{% if marks|length > 1 and not results[current] %}<dialog class="working ask" id="drop-screen" aria-labelledby="drop-title"><h2 id="drop-title">Bỏ màn hình <span class="mono">{{ current }}</span>?</h2>
+<p>Test case, ảnh mẫu và file test của màn hình này bị xóa khỏi repo. Thiết kế trong Figma vẫn còn.</p>
+<form method="post" action="/projects/{{ project.id }}/cases/{{ current }}/drop" class="row" style="justify-content:flex-end"><button type="button" data-close>Giữ lại</button><button class="danger solid">Bỏ màn hình</button></form></dialog>{% endif %}
 {% endif %}
 {% endblock %}

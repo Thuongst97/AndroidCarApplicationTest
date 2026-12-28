@@ -26,11 +26,15 @@ write it to a file. `repo: false` is normal before step 2.
 
 ## 2. Test cases from Figma
 
-Best is when the person names the screens. Several links (`ui-match cases "<link 1>" "<link 2>" --json`) take exactly one screen
-each, and `ui-match cases <file>.uimatch.json --json` takes the screens that the person exported with the UI Match plugin in Figma,
-without a token. For a design with many screens, titles and tables, ask for one of these.
+**One link of a whole design, a page or a large frame** is the normal case. You decide which frames are screens and take them, without
+asking: the person reviews the result. Follow [references/find-screens.md](references/find-screens.md) (`ui-match pick "<link>" --json`), then
+go on with the steps below. Do not ask for more links, a list or a choice first.
 
-`ui-match cases "<link>" --json` starts from the design alone. The link of a frame takes that frame, a link
+**The person named the screens already.** Several links (`ui-match cases "<link 1>" "<link 2>" --json`) take exactly one screen
+each, and `ui-match cases <file>.uimatch.json --json` takes the screens that the person exported with the UI Match plugin in Figma,
+without a token.
+
+`ui-match cases "<link>" --json` is for a small file or the link of one frame. The link of a frame takes that frame, a link
 without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. Designers often
 draw many screens with notes on one large frame (`2.1`, `2.2`): then each screen inside becomes its own test case and the notes
 are left out. The link of the large frame takes only its screens. Run `ui-match frames "<link>"` first and compare the list with
@@ -74,7 +78,7 @@ already has), send one message with:
 
 - the request to run `ui-match serve`, open http://127.0.0.1:8000 (or the address it prints, from another computer) and open the project (the language is
   at the top right). For `review_cases`: on the **Test case** page, compare each screen with its picture, leave a note where a
-  case is wrong, and press **Approve this screen**. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
+  case is wrong, and press **Approve this screen**. **I do not need this screen** at the bottom removes one that you took too many. For `confirm_mapping`: check the pairs on the **Match elements** page and confirm;
 - how many behaviour cases there are and which ones you assumed, one line each.
 
 Wait for the answer. Never approve the cases or confirm the mapping yourself. When no screen says one of these, do not

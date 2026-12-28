@@ -40,9 +40,22 @@ Làm bằng terminal thì đứng trong repo và chạy:
 ui-match cases "https://www.figma.com/design/..." --all
 ```
 
+### Một link chung, agent tự gen, bạn review
+
+Cách ít việc nhất cho design lớn có title, bảng version và nhiều màn hình chung một chỗ. Chỉ cần quyền xem file.
+
+1. Trong repo của app, nhắn agent kèm một link của trang hoặc frame lớn chứa các màn hình:
+
+   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+
+2. Agent đọc design một lần, bỏ title, bảng version, ghi chú và version cũ, đặt tên rồi tạo test case cho từng màn hình và popup. Agent báo đã lấy gì và bỏ gì.
+3. Bạn mở `ui-match serve`, trang **Test case**, xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì ghi góp ý để agent chọn lại. Thừa thì bấm **Không cần màn hình này**.
+
+Đọc design rồi tạo test case thường tốn 3 lượt gọi Figma, mỗi ảnh agent cần xem thêm tốn 1 lượt. Seat View chỉ có tối đa 20 lượt mỗi tháng, nên dán link của trang hoặc frame lớn thay vì cả file.
+
 ### Chọn màn hình trong Figma
 
-Design của các hãng xe thường để title, bảng version và nhiều màn hình chung một chỗ. Hãy tự chọn màn hình ngay trong Figma, UI Match lấy đúng những gì bạn chọn.
+Muốn tự chọn thì chọn ngay trong Figma, UI Match lấy đúng những gì bạn chọn.
 
 **Plugin UI Match Export**, khi bạn có seat Full hoặc Dev và quyền sửa file. Không cần token.
 
