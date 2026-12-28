@@ -61,7 +61,7 @@ that the **Test case** page of `ui-match serve` shows them too.
 
 One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
 and work from `ui-match/specs/<id>.json` and the PNG next to it. `ui-match sync` reads it again after the designer
-changed something; run `ui-match gen` after it.
+changed something; run `ui-match gen` after it. For a new version of the design, use the skill `figma-sync-design`: it says what each screen needs.
 
 ## 3. Write the behaviour cases
 
@@ -112,6 +112,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 
 Code rules:
 
+- Icons and pictures come from Figma: `ui-match assets --screen <id> --json`, see the skill `figma-export-assets`. Never redraw them.
 - Use the generated constants (`ClimateTags.BTN_TEMP_UP`), never the string.
 - Use the components, theme and dimensions the project already has. If a value from the spec is not in
   the theme, say so instead of adding a one-off colour.

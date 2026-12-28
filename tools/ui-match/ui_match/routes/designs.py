@@ -6,6 +6,7 @@ import re
 import time
 import zipfile
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -13,13 +14,13 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
 from ..models import Capture, Design, Project
-from ..services import cases, exported, pick, pipeline, progress, region, start, token, workflow
+from ..services import cases, design, exported, pick, pipeline, progress, region, start, token, workflow
 from ..services import devices as book
 from ..services.device import DeviceError
 from ..services.figma import FigmaError, parse_links
 from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
-from ..store import MAX_UPLOAD, UserError, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
+from ..store import MAX_UPLOAD, UserError, Store, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
 from .common import S, St, chosen_frames, devices, find, go, page, project_info, statuses, wants_json
 
@@ -70,7 +71,7 @@ def designs(request: Request, project_id: int, s: S, store: St, tab: str = "figm
     project = find(s, Project, project_id)
     rows = [r for x in screens_of(s, project.id) if (r := design_row(store, s, project, x))]
     link = f"https://www.figma.com/design/{project.figma_file}" if project.figma_file else None
-    return page(request, "designs.html", project=project, page="designs", tab=tab if tab in ("upload", "plugin") else "figma", screens=rows,
+    return page(request, "designs.html", project=project, page="designs", updates=last_check(store, project), tab=tab if tab in ("upload", "plugin") else "figma", screens=rows,
                 link=link, token={"saved": bool(token.get(request.app.state.store)), "where": token.where()})
 
 
@@ -264,6 +265,33 @@ def plugin():
         for path in sorted(exported.PLUGIN.iterdir()):
             z.writestr(f"ui-match-figma-plugin/{path.name}", path.read_bytes())
     return Response(out.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="ui-match-figma-plugin.zip"'})
+
+
+def last_check(store: Store, project: Project) -> dict | None:
+    file = store.dir / "overviews" / f"updates-{project.id}.json"
+    return {**read_json(file), "when": when(datetime.fromtimestamp(file.stat().st_mtime, timezone.utc))} if file.is_file() else None
+
+
+@router.post("/projects/{project_id}/designs/updates")
+def check_updates(request: Request, project_id: int, s: S, store: St, progress_key: Annotated[str, Form(alias="progress")] = ""):
+    """What is different in Figma. Changes nothing."""
+    project = find(s, Project, project_id)
+    with progress.track(progress_key):
+        design.save_report(store, project, design.check(store, project, request.app.state.figma()))
+    url = f"/projects/{project.id}/designs"
+    return {"url": url} if wants_json(request) else go(url)
+
+
+@router.post("/projects/{project_id}/designs/updates/apply")
+def apply_updates(request: Request, project_id: int, s: S, store: St, screen: Annotated[list[str], Form()] = (), progress_key: Annotated[str, Form(alias="progress")] = ""):
+    project = find(s, Project, project_id)
+    if not screen:
+        raise UserError("Chưa chọn màn hình nào.")
+    with progress.track(progress_key):
+        design.update(store, s, project, request.app.state.figma(), dict.fromkeys(screen))
+    s.commit()
+    url = f"/projects/{project.id}/pipeline"
+    return {"url": url} if wants_json(request) else go(url)
 
 
 @router.get("/progress/{key}")

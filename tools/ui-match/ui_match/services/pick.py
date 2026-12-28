@@ -15,7 +15,7 @@ from sqlmodel import Session, delete, select
 
 from ..models import Capture, Design, Project, RunScreen, Screen
 from ..store import Store, UserError
-from . import codegen, figma, region, start, workflow
+from . import codegen, design, figma, region, start, workflow
 from .repo import RepoConfig, load_config, write_if_changed
 
 SIZE = re.compile(r"(\d{2,5})\s*[x×]\s*(\d{2,5})")
@@ -32,14 +32,19 @@ def size_of(text: str) -> tuple[int, int] | None:
 
 # ---- The design, read once -------------------------------------------------------------------------------
 
-def outline(store: Store, client, link: str, fresh: bool = False) -> dict:
-    """{file_key, read, frames}. `client` is a function, because nothing is asked when the design was read before."""
+def outline(store: Store, client, link: str, fresh: bool = False, also: list[str] = ()) -> dict:
+    """{file_key, read, frames}. `client` is a function, because nothing is asked when the design was read before.
+    The layers of what may be a screen, and of `also`, are kept as well: taking them later needs only their pictures."""
     key, node = figma.parse_link(link)
     file = store.overview_file(key, f"outline {node or 'all'}").with_suffix(".json")
     if file.is_file() and not fresh:
         return json.loads(file.read_text(encoding="utf-8"))
-    data = {"file_key": key, "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "frames": client().outline(key, node)}
+    data = {"file_key": key, "version": client().version(key), "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "frames": client().outline(key, node)}
     file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    if not client().partial:
+        screens, beside = split(data["frames"], display_of(data["frames"]))
+        have = client().known(key)
+        design.keep_layers(store, key, {n: have[n] for n in (*(f["node_id"] for f in (*screens, *beside[:150])), *also) if n in have})
     return data
 
 
@@ -124,7 +129,7 @@ def exact_nodes(client, key: str, nodes: list[str], size: tuple[int, int] | None
     return {n: {**f, "component": parts[f["node_id"]]} for n, f in found.items()}
 
 
-def take(store: Store, s: Session, config: RepoConfig, client, key: str, chosen: dict[str, str], size: tuple[int, int] | None) -> dict:
+def take(store: Store, s: Session, config: RepoConfig, client, key: str, chosen: dict[str, str], size: tuple[int, int] | None, link: str) -> dict:
     """`chosen`: name -> node. `Seat / Heating` becomes the screen seat_heating, a state of the composable SeatScreen.
     A screen that has another node gets the new one, as long as no person approved it."""
     project = workflow.open_repo(store, s, config.root)
@@ -136,6 +141,7 @@ def take(store: Store, s: Session, config: RepoConfig, client, key: str, chosen:
     for name in chosen:
         if name in known and approved(project, name):
             raise UserError(f"Người dùng đã duyệt {name}. Muốn đổi frame thì họ phải chọn lại ở trang Thiết kế.")
+    client.know(key, design.kept_layers(store, key))
     frames = exact_nodes(client, key, list(chosen.values()), size)
     rows, moved = [], {}
     for name, node in chosen.items():
@@ -149,7 +155,9 @@ def take(store: Store, s: Session, config: RepoConfig, client, key: str, chosen:
         point_to(config, moved)
         project.approved = {k: v for k, v in project.approved.items() if k not in {f"cases:{n}" for n in moved}}
         workflow.save_approvals(s, project)
-    return start.from_frames(store, s, config.root, client, key, rows)
+    done = start.from_frames(store, s, config.root, client, key, rows)
+    design.seen(store, done["project"], client, link)
+    return done
 
 
 def approved(project: Project, name: str) -> bool:

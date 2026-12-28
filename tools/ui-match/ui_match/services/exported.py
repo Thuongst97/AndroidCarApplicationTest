@@ -48,6 +48,9 @@ class Exported:
         if not re.fullmatch(r"[A-Za-z0-9]{1,100}", self.key) or not self.frames:
             raise UserError(WRONG)
 
+    def know(self, *_) -> None:
+        """Everything is in the file."""
+
     def screens(self, file_key: str, node_ids: list[str], scale: float) -> tuple[dict[str, dict], dict[str, bytes]]:
         """Like FigmaClient.screens."""
         frames, images = {}, {}

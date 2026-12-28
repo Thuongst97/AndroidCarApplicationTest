@@ -268,6 +268,32 @@ Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
 > Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
 
+## 3. Khi design trong Figma thay đổi
+
+> Use the figma-sync-design skill. The design in Figma has changed.
+
+Agent chạy `ui-match updates`, so Figma với bản đang dùng, rồi chỉ làm phần cần làm:
+
+| Kết quả | Việc cần làm |
+|---|---|
+| Không đổi, hoặc chỉ có node id mới | Không sửa code |
+| Có element thêm, bỏ hoặc đổi chữ | Sửa test và UI |
+| Đổi kích thước, vị trí, màu, icon hoặc ảnh | Sửa UI |
+| Frame mới | Viết test và implement |
+| Frame không còn | Bạn quyết định |
+
+Bạn cũng xem được ở trang **Thiết kế**, nút **Kiểm tra Figma**. Nếu token có thêm quyền `file_metadata:read`, UI Match hỏi version của file trước.
+Version không đổi thì dừng luôn, không tốn lượt đọc file nào.
+
+UI Match không dựa vào node id: designer copy hoặc vẽ lại màn hình thì id đổi dù nội dung như cũ, còn sửa trực tiếp thì id có thể giữ nguyên.
+
+## 4. Xuất icon và ảnh từ Figma
+
+> Use the figma-export-assets skill for the screen climate_default.
+
+`ui-match assets --screen climate_default` tìm icon và ảnh của các element rồi xuất vào `ui-match/assets/`: icon thành SVG và Android vector drawable,
+ảnh thành PNG. Icon dùng ở nhiều màn hình chỉ xuất một lần. Icon có gradient hoặc mask chỉ có SVG, vì vector drawable của UI Match không hỗ trợ.
+
 ## Khi gặp lỗi
 
 | Thấy gì | Làm gì |

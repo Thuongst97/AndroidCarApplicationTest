@@ -5,7 +5,9 @@ Everything an app team needs. Nothing here has to be built first.
 | Folder | What it is |
 |---|---|
 | [`ui-match/`](ui-match) | The tool, with its setup |
-| [`skills/figma-to-compose/`](skills/figma-to-compose/SKILL.md) | The skill for GitHub Copilot and other coding agents, to read. The setup installs it for you |
+| [`skills/figma-to-compose/`](skills/figma-to-compose/SKILL.md) | Skill: from a Figma design to tests, Compose UI and report |
+| [`skills/figma-sync-design/`](skills/figma-sync-design/SKILL.md) | Skill: find what changed in Figma, update tests and UI |
+| [`skills/figma-export-assets/`](skills/figma-export-assets/SKILL.md) | Skill: export icons and pictures from Figma |
 
 ## Install
 
@@ -14,7 +16,7 @@ Everything an app team needs. Nothing here has to be built first.
    - Windows: double-click `ui-match\setup.bat`
    - macOS, Linux: `sh ui-match/setup.sh`
 
-The setup installs the tool and the skill (`.github/skills/figma-to-compose`), asks for the Figma token, checks `adb` and Java, and opens
+The setup installs the tool and the skills (`.github/skills/`), asks for the Figma token, checks `adb` and Java, and opens
 the web app. You need Python 3.11 or later, a JDK and the Android SDK.
 
 Then ask Copilot in agent mode: `/figma-to-compose <Figma link> <how the screen should behave>`.

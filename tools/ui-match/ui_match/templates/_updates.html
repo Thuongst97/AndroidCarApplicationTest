@@ -1,0 +1,20 @@
+{# What is different in Figma since the screens were taken. #}
+{% set what = {"write_tests": "Viết test", "implement": "Implement UI", "update_tests": "Sửa test", "update_implementation": "Sửa UI", "ask_person": "Cần bạn quyết định"} %}
+{% set said = {"changed": "Design đã đổi", "picture": "Icon, ảnh hoặc màu đã đổi", "moved": "Frame có id mới, nội dung như cũ", "gone": "Không còn trong Figma", "same": "Không đổi"} %}
+<section class="panel stack" style="gap:14px">
+  <div class="row" style="justify-content:space-between"><div><h2>Design có gì mới?</h2><p class="hint">So Figma hiện tại với bản đang dùng để viết test và UI.{% if updates %} Lần kiểm tra cuối: {{ updates.when }}.{% endif %}</p></div>
+    <form method="post" action="/projects/{{ project.id }}/designs/updates" data-progress><button>Kiểm tra Figma</button></form></div>
+  {% if updates %}
+  {% if not updates.changed %}<p class="notice good">Mọi màn hình đang dùng design mới nhất.</p>
+  {% else %}
+  <form method="post" action="/projects/{{ project.id }}/designs/updates/apply" class="stack" style="gap:12px" data-progress>
+  <div class="scroll"><table><thead><tr><th>Lấy</th><th>Màn hình</th><th>Tình trạng</th><th>Cần làm</th></tr></thead><tbody>
+  {% for r in updates.screens if r.status != "same" %}<tr><td>{% if r.status != "gone" %}<input type="checkbox" name="screen" value="{{ r.screen_id }}" checked aria-label="Lấy design mới của {{ r.screen_id }}">{% endif %}</td>
+    <td><a class="mono" href="/projects/{{ project.id }}/cases?screen={{ r.screen_id }}">{{ r.screen_id }}</a></td>
+    <td>{{ said[r.status] }}{% if r.changes %}<details class="small"><summary>{{ r.changes|length }} thay đổi</summary><ul class="how">{% for c in r.changes[:40] %}<li><span class="mono">{{ c.element_id or "frame" }}</span> {% if c.change == "added" %}thêm mới{% elif c.change == "removed" %}đã bỏ{% else %}{{ c.change }}: {{ c["from"] }} → {{ c.to }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}</td>
+    <td>{% for d in r.do %}<span class="pill">{{ what[d] }}</span> {% else %}<span class="muted">Không cần sửa code</span>{% endfor %}</td></tr>{% endfor %}
+  {% for f in updates.new %}<tr><td></td><td>{{ f.name }} <span class="small muted num">{{ f.size }}</span></td><td>Frame mới{% if f.like %}, giống <span class="mono">{{ f.like }}</span>{% endif %}</td><td>{% for d in f.do %}<span class="pill">{{ what[d] }}</span> {% endfor %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="row">{% if updates.screens|rejectattr("status", "in", ["same", "gone"])|list %}<button class="primary">Lấy design mới</button>{% endif %}<span class="hint">Để agent làm cả test và UI: nhắn “Use the figma-sync-design skill”. Frame mới do agent xem xét và lấy.</span></div>
+  </form>{% endif %}{% endif %}
+</section>

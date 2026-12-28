@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .i18n import t
-from .services import codegen, device, exported, figma, pick, pipeline, region, report, robolectric, runner, setup, start, token, workflow
+from .services import assets, codegen, design, device, exported, figma, pick, pipeline, region, report, robolectric, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
@@ -96,6 +96,18 @@ def parser() -> argparse.ArgumentParser:
     command("sync", "tải thiết kế từ Figma và ghi spec vào repo")
     command("gen", "sinh file tag và Compose test từ spec")
     command("status", "trạng thái và bước tiếp theo của từng screen")
+    c = commands.add_parser("updates", help=t("so design mới trong Figma với bản đang dùng: màn hình nào cần viết test, sửa test hay sửa UI"))
+    c.add_argument("link", nargs="?", help=t("link chứa các màn hình, mặc định là link đã dùng với ui-match pick"))
+    c.add_argument("--apply", nargs="+", metavar="screen[=node]", help=t("lấy design mới cho các screen này; =node khi màn hình nằm ở frame khác"))
+    c.add_argument("--seen", action="store_true", help=t("đã xem hết các frame mới, lần sau không báo lại"))
+    c.add_argument("--project", help=t("tên project, mặc định lấy từ ui-match/screens.yaml của repo hiện tại"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
+    c = command("assets", "xuất icon và ảnh của các element trong Figma vào ui-match/assets")
+    c.add_argument("--only", action="append", default=[], help=t("chỉ lấy icon hay ảnh này: tên, tên layer hoặc node id, dùng được nhiều lần"))
+    c.add_argument("--scale", type=float, choices=tuple(assets.DENSITY), default=2, help=t("độ phân giải của ảnh PNG, 2 là xhdpi"))
+    c.add_argument("--png", action="store_true", help=t("xuất thêm icon thành PNG, cho icon không đổi được thành vector drawable"))
+    c.add_argument("--list", action="store_true", help=t("chỉ liệt kê, không tải về"))
     command("changes", "designer đã đổi gì so với bản đã Verify", many=False)
     for name, text in (("run", "chạy Compose test, so với Figma, tạo report"),
                        ("verify", "build sạch, chạy lại tất cả, kiểm tra không ai sửa file được sinh, ngưỡng hay vùng che")):
@@ -169,6 +181,36 @@ def do_status(a, store, s, project, tools):
             note(f"{r['screen_id']}: {problem}")
     lines = [f"{r['screen_id']:<28}{r['state']:<13}{r['next_step']:<16}{', '.join(r['missing_tags'])}" for r in rows]
     return {"schema_version": 1, "screens": rows}, lines
+
+
+DO_TEXT = {"write_tests": "viết test", "implement": "implement", "update_tests": "sửa test", "update_implementation": "sửa UI", "ask_person": "hỏi người dùng"}
+
+
+def do_updates(a, store, s, project, tools):
+    client = figma_of(store, tools)
+    if a.apply:
+        chosen_ = {name: node.replace("-", ":") if node and "@" not in node else node or None for name, _, node in (x.partition("=") for x in a.apply)}
+        done = design.update(store, s, project, client, chosen_, a.link)
+        s.commit()
+        return done, [f"{n}: ui-match/specs/{n}.png" for n in done["updated"]]
+    if a.seen:
+        waiting = design.seen(store, project, client, a.link)
+        return {"schema_version": 1, "still_waiting": waiting}, waiting or ["Mọi màn hình đang dùng design mới nhất."]
+    report = design.save_report(store, project, design.check(store, project, client, a.link))
+    if not report["quick_check"]:
+        note("Token chưa có quyền file_metadata:read, nên mỗi lần kiểm tra phải đọc cả design và tốn lượt gọi Figma.")
+    lines = [f"{r['screen_id']}: " + ", ".join(t(DO_TEXT[x]) for x in r["do"]) for r in report["screens"] if r["do"]]
+    lines += [f"{f['node_id']} {f['name']}: " + ", ".join(t(DO_TEXT[x]) for x in f["do"]) for f in report["new"]]
+    return report, lines or ["Mọi màn hình đang dùng design mới nhất."]
+
+
+def do_assets(a, store, s, project, tools):
+    config = workflow.config_of(project)
+    if not config:
+        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+    names = [x.name for x in chosen(s, project, a.screen) if config.screen(x.name)]
+    done = assets.export(store, config, figma_of(store, tools), names, a.only, a.scale, a.list, a.png)
+    return done, [f"{x['name']}: {x['state']}, " + ", ".join(dict.fromkeys(u["screen_id"] for u in x["used_in"])) for x in done["assets"]] or ["Không có icon hay ảnh nào trong các screen này."]
 
 
 def do_changes(a, store, s, project, tools):
@@ -275,7 +317,7 @@ def do_setup(a, tools) -> str:
     note(f"Repo: {root}")
     store = Store(a.data)
     if not token.get(store) and person_at_keyboard():
-        note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chỉ chọn quyền file_content:read.")
+        note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chọn quyền file_content:read và file_metadata:read.")
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
         if value:
             token.save(store, value)
@@ -399,7 +441,7 @@ def do_pick(a, tools):
             raise UserError("Hai màn hình không được cùng tên.")
         config, _ = start.declare(Path.cwd(), key, [], a.module)
         with store.session() as s:
-            done = pick.take(store, s, config, client(), key, dict(pairs), size)
+            done = pick.take(store, s, config, client(), key, dict(pairs), size, a.link)
             s.commit()
         for h in done["hints"]:
             note(h)
@@ -436,7 +478,7 @@ def do_install_skill(a, tools):
 
 # These work without a project.
 SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "cases": do_cases, "pick": do_pick, "install-skill": do_install_skill}
-DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "run": do_run, "verify": do_run}
+DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "updates": do_updates, "assets": do_assets, "run": do_run, "verify": do_run}
 
 
 def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, serials=device.list_serials, execution: dict | None = None) -> int:

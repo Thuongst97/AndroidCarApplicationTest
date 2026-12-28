@@ -1,7 +1,7 @@
 {% from "_macros.html" import sign %}
 <div class="stack" style="gap:20px">
 {% if not carry %}<form class="form" hx-post="{{ check_url or '/projects/%s/designs/figma-check' % project.id }}" hx-target="#figma" hx-disabled-elt="find button" data-busy="Đang đọc Figma…">
-  <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Chỉ cần quyền đọc file (file_content:read). {{ token.where|t }} <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer" title="Trong Figma: Security, Personal access tokens">Tạo token trong Figma</a></span></label>
+  <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Cần quyền file_content:read, thêm file_metadata:read để kiểm tra design mới mà không tốn lượt gọi. {{ token.where|t }} <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer" title="Trong Figma: Security, Personal access tokens">Tạo token trong Figma</a></span></label>
   <label class="field">Link Figma<textarea name="link" rows="3" required placeholder="https://www.figma.com/design/…">{{ link or '' }}</textarea><span class="hint">Mỗi dòng một link thì mỗi link là một màn hình. Một link của cả file thì UI Match liệt kê các frame.</span></label>
   <div style="padding-top:26px"><button>Kiểm tra và lấy danh sách frame</button></div>
 </form>{% endif %}

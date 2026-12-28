@@ -65,6 +65,7 @@ class FigmaClient:
         # Image links point to another host, which must not receive the token.
         self._files = httpx.Client(timeout=120, transport=transport, follow_redirects=True)
         self._sleep = sleep
+        self.partial = False  # whether the last design was too much for Figma, and lacks its deepest layers
         self._read: dict[tuple[str, str], dict] = {}  # large designs are slow: read each only once
 
     def _get(self, path: str, **params) -> dict:
@@ -145,9 +146,33 @@ class FigmaClient:
                 found = [*(f for f in rest[:at] if f), *new, *(f for f in rest[at:] if f)]
         return found
 
+    def version(self, file_key: str) -> str | None:
+        """Changes with every edit of the file. Has a limit of its own, per minute. None: the token may not ask for it."""
+        try:
+            return str(self._get(f"/files/{file_key}/meta")["file"]["version"])
+        except (FigmaError, KeyError, TypeError):
+            return None
+
+    def know(self, file_key: str, layers: dict[str, dict]) -> None:
+        """Layers that were read before, so that Figma is not asked again."""
+        for node, layer in layers.items():
+            self._read.setdefault((file_key, node), layer)
+
+    def known(self, file_key: str) -> dict[str, dict]:
+        return {node: layer for (key, node), layer in self._read.items() if key == file_key}
+
+    def layers(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
+        """Like `nodes`, but without the ones that are gone."""
+        if missing := [n for n in dict.fromkeys(node_ids) if (file_key, n) not in self._read]:
+            data = self._get(f"/files/{file_key}/nodes", ids=",".join(missing))["nodes"]
+            self.know(file_key, {n: data[n]["document"] for n in missing if data.get(n)})
+        return {n: self._read[file_key, n] for n in node_ids if (file_key, n) in self._read}
+
     def outline(self, file_key: str, node: str | None = None) -> list[dict]:
-        """Every layer that is large enough to be a screen, at any depth, with the words that say what it is. One call, two when Figma refuses all layers at once."""
+        """Every layer that is large enough to be a screen, at any depth, with the words that say what it is. One call, two when Figma refuses all layers at once.
+        The layers themselves are then known, too."""
         progress.report("read")
+        self.partial = False
         if node:
             top = (self._whole(file_key, [node]).get(node) or {}).get("document")
             if not top:
@@ -160,8 +185,17 @@ class FigmaClient:
                 if not e.heavy:
                     raise
                 raise FigmaError("File Figma này quá lớn để đọc một lần.", "Dùng link của trang, section hoặc frame lớn chứa các screen cần lấy.") from None
+        def remember(layer: dict) -> None:
+            for child in layer.get("children", []):
+                if child["type"] in INNER:
+                    self._read[file_key, child["id"]] = child
+                remember(child)
+
         found = []
         for page in pages:
+            if not self.partial:
+                self._read[file_key, page["id"]] = page
+                remember(page)
             if (box := page.get("absoluteBoundingBox")) and page["type"] != "SECTION":
                 found.append({"node_id": page["id"], "name": page["name"], "type": page["type"], "page": page["id"], **_place(box), "title": "", "path": [], "texts": texts_in(page)})
             found.extend(inner_frames(page, page["id"], words=True))
@@ -174,6 +208,7 @@ class FigmaClient:
         except FigmaError as e:
             if not e.heavy:
                 raise
+            self.partial = True
             return self._get(f"/files/{file_key}/nodes", ids=",".join(node_ids), depth=DEPTH)["nodes"]
 
     def nodes(self, file_key: str, node_ids: list[str]) -> dict[str, dict]:
@@ -261,6 +296,28 @@ class FigmaClient:
             return self._image(links[node])
         except httpx.HTTPError:
             raise FigmaError(f"Không tải được ảnh của frame {node}.", "Kiểm tra mạng rồi Sync lại.") from None
+
+    def pictures(self, file_key: str, node_ids: list[str], kind: str, scale: float) -> dict[str, bytes]:
+        """Single layers as `svg` or `png`. What Figma cannot draw, such as an empty layer, is left out."""
+        progress.report("render")
+        links = {}
+        for i in range(0, len(node_ids), 100):
+            links |= self._get(f"/images/{file_key}", ids=",".join(node_ids[i:i + 100]), format=kind, scale=f"{scale:g}", **({"use_absolute_bounds": "true"} if kind == "png" else {}))["images"]
+        return self._all({n: links[n] for n in node_ids if links.get(n)})
+
+    def fills(self, file_key: str, refs: list[str]) -> dict[str, bytes]:
+        """The pictures that were put into the design, as they are. Does not count against the monthly limit of a View seat."""
+        links = self._get(f"/files/{file_key}/images")["meta"]["images"]
+        return self._all({r: links[r] for r in dict.fromkeys(refs) if links.get(r)})
+
+    def _all(self, links: dict[str, str]) -> dict[str, bytes]:
+        def one(link: str) -> bytes | None:
+            try:
+                return self._image(link)
+            except httpx.HTTPError:
+                return None
+        with ThreadPoolExecutor(4) as pool:
+            return {n: data for n, data in zip(links, pool.map(one, links.values())) if data}
 
     def _image(self, link: str) -> bytes:
         r = self._files.get(link)

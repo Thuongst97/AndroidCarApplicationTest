@@ -34,7 +34,7 @@ ui-match = "ui_match.cli:main"
 include = ["ui_match*"]
 
 [tool.setuptools.package-data]
-ui_match = ["templates/*", "locales/*", "static/*", "static/fonts/*", "kotlin/*", "sample_data/*", "skill/*", "skill/references/*", "vendor/*", "figma_plugin/*"]
+ui_match = ["templates/*", "locales/*", "static/*", "static/fonts/*", "kotlin/*", "sample_data/*", "skills/*/*", "skills/*/references/*", "vendor/*", "figma_plugin/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

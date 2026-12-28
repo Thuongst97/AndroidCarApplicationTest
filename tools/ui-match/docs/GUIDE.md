@@ -140,7 +140,7 @@ Home and Recent apps.
 ### Full check with Compose tests
 
 The repository needs `ui-match/screens.yaml`, which says which Figma frame belongs to which composable
-([format](../ui_match/skill/references/screens-yaml.md)).
+([format](../ui_match/skills/figma-to-compose/references/screens-yaml.md)).
 
 1. **Create project**, then enter the folder of the repository.
 2. **Designs**: paste the Figma token and the link of the file, check them, choose the frames and press **Create test cases**. This also generates the tags and the capture tests.
@@ -272,6 +272,33 @@ You have two things to do:
 To check an existing screen without code changes:
 
 > Use the figma-to-compose skill to check the screen climate_default against Figma. Do not change code.
+
+## 3. When the design in Figma changes
+
+> Use the figma-sync-design skill. The design in Figma has changed.
+
+The agent runs `ui-match updates`, compares Figma with the version in use, and does only what is needed:
+
+| Result | What to do |
+|---|---|
+| No change, or only a new node id | No code change |
+| An element was added or removed, or a text changed | Change the tests and the UI |
+| A size, position, colour, icon or picture changed | Change the UI |
+| New frame | Write tests and implement |
+| The frame is gone | You decide |
+
+The page **Designs** shows the same with the button **Check Figma**. If the token also has `file_metadata:read`, UI Match asks for the version of the
+file first. When it is the same, it stops there and spends no file read.
+
+UI Match does not rely on node ids: a screen that was copied or drawn again gets a new id although it looks the same, and an edited screen can keep its id.
+
+## 4. Export icons and pictures from Figma
+
+> Use the figma-export-assets skill for the screen climate_default.
+
+`ui-match assets --screen climate_default` finds the icons and pictures of the elements and exports them to `ui-match/assets/`: icons as SVG and Android
+vector drawable, pictures as PNG. An icon on many screens is exported once. An icon with a gradient or a mask gets only the SVG, because the
+vector drawable that UI Match writes does not support these.
 
 ## When something goes wrong
 

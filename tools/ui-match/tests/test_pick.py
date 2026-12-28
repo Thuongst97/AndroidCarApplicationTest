@@ -40,7 +40,7 @@ def app(tmp_path, monkeypatch, capsys):
         out = capsys.readouterr()
         return json.loads(out.out) if not code else out.err
     run.root, run.fake, run.data = root, fake, tmp_path / "data"
-    run.calls = lambda: [r.url.path.split("/")[2] + ("/nodes" if r.url.path.endswith("nodes") else "") for r in fake.requests if r.url.host == "api.figma.com"]
+    run.calls = lambda: [r.url.path.split("/")[2] + ("/nodes" if r.url.path.endswith("nodes") else "") for r in fake.requests if r.url.host == "api.figma.com" and not r.url.path.endswith("/meta")]
     return run
 
 
@@ -57,13 +57,13 @@ def test_from_one_link_to_test_cases(app):
     assert app.calls() == ["files/nodes"], "looking many times reads the design once"
     done = app("Seat / Heating=6:1", "Seat / Massage=6-2", "Media=6:3", "Sunroof popup=6:4")
     assert [x["screen_id"] for x in done["cases"]] == ["seat_heating", "seat_massage", "media", "sunroof_popup"]
-    assert app.calls()[1:] == ["files/nodes", "images", "images"], "one more for the design that is drawn smaller"
+    assert app.calls()[1:] == ["images", "images"], "the layers are known; one more for the design that is drawn smaller"
     assert [(x.figma_node, x.name, x.component) for x in repo.load_config(app.root).screens] == [
         ("6:1", "SeatScreen", False), ("6:2", "SeatScreen", False), ("6:3@0,0,960,360=1920x720", "MediaScreen", False), ("6:4", "SunroofPopup", True)]
     assert json.loads((app.root / "ui-match/specs/media.json").read_text())["frame"]["w"] == 1920
     assert [x["screen_id"] for x in app()["screens"]] == ["seat_heating", "seat_massage", "media"]
     app("--fresh")
-    assert len(app.calls()) == 5
+    assert len(app.calls()) == 4
 
 
 def reviewer(app):

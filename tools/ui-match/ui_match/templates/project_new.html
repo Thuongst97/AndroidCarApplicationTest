@@ -6,7 +6,7 @@
 {% include "_plugin.html" %}
 <p class="or small muted"><span>hoặc</span></p>
 <label class="field">Link Figma<textarea name="link" rows="3" placeholder="https://www.figma.com/design/…"></textarea><span class="hint">Dán link từng màn hình, mỗi dòng một link: chuột phải vào frame trong Figma, Copy link to selection. Một link của cả file thì UI Match tự tìm màn hình. {{ empty }}</span></label>
-{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Chỉ cần quyền file_content:read. Token được lưu trong database của UI Match.</span></label>{% endif %}</fieldset>{% endmacro %}
+{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Cần quyền file_content:read, thêm file_metadata:read để kiểm tra design mới mà không tốn lượt gọi. Token được lưu trong database của UI Match.</span></label>{% endif %}</fieldset>{% endmacro %}
 {% block main %}
 <div class="head"><div><h1>Tạo project</h1><p>Bạn muốn làm gì với thiết kế Figma?</p></div></div>
 <div class="stack starts">

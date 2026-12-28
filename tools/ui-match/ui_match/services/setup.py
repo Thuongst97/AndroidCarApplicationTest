@@ -9,8 +9,9 @@ from ..store import Store, UserError
 from . import device, token
 from .repo import find_repo, load_config
 
-SKILL = Path(__file__).resolve().parent.parent / "skill"
-NAME = "figma-to-compose"
+SKILLS = Path(__file__).resolve().parent.parent / "skills"
+NAME = "figma-to-compose"  # the whole flow; the others are single steps of it
+SKILL = SKILLS / NAME
 OLD_NAME = "ui-match"  # until 0.5.2
 OURS = "# UI Match"  # the title of the skill in every version
 # Where each agent looks for skills in a repository. `agents` is the folder that several of them share.
@@ -81,16 +82,19 @@ def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md:
     targets = dict.fromkeys([*(root / AGENTS[a] for a in agents), *(root / f for f in folders)] or [root / AGENTS["copilot"]])
     written = []
     for folder in list(targets):
-        if (folder / NAME / "SKILL.md").exists() and not is_ours(folder / NAME):
-            say(f"Giữ nguyên skill {NAME} có sẵn trong {folder}, vì UI Match không tạo ra nó.")
-            del targets[folder]
-            continue
-        remove_old(folder)
-        for source in sorted(p for p in SKILL.rglob("*") if p.is_file()):
-            path = folder / NAME / source.relative_to(SKILL)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-            written.append(str(path))
+        for skill in sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file()):
+            if (folder / skill.name / "SKILL.md").exists() and not is_ours(folder / skill.name):
+                say(f"Giữ nguyên skill {skill.name} có sẵn trong {folder}, vì UI Match không tạo ra nó.")
+                if skill.name == NAME:
+                    del targets[folder]
+                continue
+            if skill.name == NAME:
+                remove_old(folder)
+            for source in sorted(p for p in skill.rglob("*") if p.is_file()):
+                path = folder / skill.name / source.relative_to(skill)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+                written.append(str(path))
     if agents_md and targets:
         # For an agent that has no skills, but reads the instructions file of the repository.
         path = root / "AGENTS.md"
