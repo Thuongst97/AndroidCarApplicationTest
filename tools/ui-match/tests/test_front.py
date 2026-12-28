@@ -720,8 +720,10 @@ def test_a_run_shows_its_progress_and_every_page_says_so(site, tab):
     tab.goto(run)
     expect(tab.locator("[data-report]")).to_be_visible()
     site.jobs.wait()
-    tab.goto("/")
-    expect(tab.locator("[data-running]")).to_be_empty()
+    tab.goto("/")  # the result stays there for a minute
+    note = tab.locator(f"[data-running] a[href='/runs/{run.rsplit('/', 1)[1]}/report']")
+    expect(note).to_be_visible()
+    expect(note.locator("i")).to_have_count(0)
 
 
 def test_a_run_is_stopped(site, tab):
