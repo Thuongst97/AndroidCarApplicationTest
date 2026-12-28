@@ -318,8 +318,10 @@ def test_screens_are_chosen_on_the_picture(site, tab):
         second.locator('[data-mark="2:3"]').click()
         assert not tab.locator('[id="take-2:2"]').is_checked()
         wide = second.locator(".design-paper").bounding_box()["width"]
-        second.locator("[data-design-size]").fill("1000")
+        second.locator("[data-design-zoom]").last.click()
         assert second.locator(".design-paper").bounding_box()["width"] > wide
+        second.locator("[data-design-zoom]").first.click()
+        assert abs(second.locator(".design-paper").bounding_box()["width"] - wide) < 2
         expect(tab.locator("[data-chosen]")).to_have_text("(2)")
         tab.locator("form[data-progress] button.primary").click()
         tab.wait_for_url("**/cases")

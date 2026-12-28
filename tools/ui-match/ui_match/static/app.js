@@ -322,8 +322,11 @@
     e.target.hidden = true;
     $("[data-design-failed]", e.target.parentElement).hidden = false;
   }, true);
-  document.addEventListener("input", (e) => {
-    if (e.target.matches("[data-design-size]")) $(".design-paper", e.target.closest("[data-design]")).style.setProperty("--screen", `${e.target.value}px`);
+  document.addEventListener("click", (e) => { // only how large the picture is on the page
+    const zoom = e.target.closest("[data-design-zoom]");
+    if (!zoom) return;
+    const paper = $(".design-paper", zoom.closest("[data-design]")), now = parseFloat(getComputedStyle(paper).getPropertyValue("--screen")) || 360;
+    paper.style.setProperty("--screen", `${Math.min(1920, Math.max(120, now * zoom.dataset.designZoom))}px`);
   });
   document.addEventListener("click", (e) => {
     const all = e.target.closest("[data-design-all]");

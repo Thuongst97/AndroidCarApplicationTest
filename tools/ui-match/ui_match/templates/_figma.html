@@ -1,3 +1,4 @@
+{% from "_macros.html" import sign %}
 <div class="stack" style="gap:20px">
 {% if not carry %}<form class="form" hx-post="{{ check_url or '/projects/%s/designs/figma-check' % project.id }}" hx-target="#figma" hx-disabled-elt="find button" data-busy="Đang đọc Figma…">
   <label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if token.saved else 'figd_…' }}"><span class="hint">Chỉ cần quyền đọc file (file_content:read). {{ token.where|t }} <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer" title="Trong Figma: Security, Personal access tokens">Tạo token trong Figma</a></span></label>
@@ -12,7 +13,7 @@
   {% for p in pictures %}<section class="design" data-design="{{ p.frame.node_id }}">
     <div class="row"><b>{{ p.frame.name }}</b><span class="small muted"><span data-design-count></span> item đã chọn</span>
       <span class="row" style="margin-left:auto"><button type="button" data-design-all="1">{{ "Chọn mọi màn hình" if p.frame.board else "Chọn hết" }}</button><button type="button" data-design-all="">Bỏ chọn</button>
-      <label class="small">Cỡ ảnh <input type="range" min="160" max="1200" step="20" value="{{ 360 if p.frame.board else 480 }}" data-design-size></label></span></div>
+      <span class="segments" role="group" aria-label="Phóng to, thu nhỏ"><button type="button" data-design-zoom="0.8" aria-label="Thu nhỏ" title="Thu nhỏ">{{ sign("minus") }}</button><button type="button" data-design-zoom="1.25" aria-label="Phóng to" title="Phóng to">{{ sign("plus") }}</button></span></span></div>
     <p class="hint">{{ "Khung xanh là item sẽ lấy. Bấm vào một item trên ảnh để chọn hoặc bỏ chọn, kể cả popup." if p.frame.board else "Chưa nhận ra màn hình nào trong design này. Bấm vào những item là màn hình." }}</p>
     <div class="design-view"><div class="design-paper" style="--part:{{ p.part }};aspect-ratio:{{ p.frame.w }}/{{ p.frame.h }}">
       <img src="/figma/{{ file_key }}/overview?node={{ p.frame.node_id|urlencode }}&amp;longest={{ p.longest }}&amp;v={{ stamp }}" alt="Design {{ p.frame.name }}" loading="lazy" data-design-image>
