@@ -27,9 +27,9 @@
     {% for r in case.rows if r.box %}<button type="button" class="box ref {{ m.edges(r.box) }}" data-box="{{ r.n }}" style="{{ m.place(r.box) }}" title="{{ r.id }}" aria-label="{{ r.n }}: {{ r.id }}"><i>{{ r.n }}</i></button>{% endfor %}</div></div></div></figure>
 </div>
 </div>
-<form method="post" action="/projects/{{ project.id }}/cases/{{ current }}" class="stack case-detail" style="gap:12px" data-cases data-fold-scope>
+<form method="post" action="/projects/{{ project.id }}/cases/{{ current }}" class="stack case-detail" style="gap:12px" id="cases" data-cases data-fold-scope>
   <div class="row" style="gap:16px"><h2>Chi tiết <span class="mono">{{ current }}</span></h2>{{ m.fold_buttons("group") }}{% if case.mark == "done" %}<span class="verdict PASS">{{ m.icon("PASS") }}Đã duyệt bởi {{ case.review.by }}</span>{% endif %}</div>
-  {% if case.review %}<input type="hidden" name="seen" value="{{ case.seen }}">
+  <input type="hidden" name="seen" value="{{ case.seen }}">
   <details class="panel flush fold" data-fold="group" data-key="case-behaviour" open><summary><b>Hành vi</b> <span class="count">{{ case.behaviour|length }}</span></summary>
   {% if case.behaviour %}<div class="scroll"><table>
     <thead><tr><th>Số</th><th>Thao tác</th><th>Kết quả mong đợi</th><th>Nguồn</th><th>Góp ý</th></tr></thead>
@@ -38,8 +38,8 @@
       <td><span class="source {{ b.source }}">{{ source_text[b.source] }}</span></td>
       <td><input type="text" name="note_{{ b.id }}" aria-label="Góp ý cho: {{ b.action }}" maxlength="1000" value="{{ case.review.notes.get(b.id, '') if case.review.state == 'notes' }}" placeholder="Sai thì ghi góp ý, đúng thì để trống">{% if case.review.state == "waiting" and old %}<div class="hint">Lần trước: {{ old }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>{% else %}<p class="inside muted">Chưa có case hành vi, ví dụ bấm nút thì ra gì. Agent viết phần này. Không cần thì duyệt luôn.</p>{% endif %}
-  <div class="inside case-more"><label class="field">Thiếu case nào, hoặc góp ý khác<textarea name="note_" rows="2" maxlength="1000" placeholder="Để trống nếu đã đủ">{{ case.review.notes.get("", "") if case.review.state == "notes" }}</textarea>{% if case.review.state == "waiting" and case.review.notes.get("") %}<span class="hint">Lần trước: {{ case.review.notes[""] }}</span>{% endif %}</label></div>
-  </details>{% endif %}
+  <div class="inside case-more"><label class="field">Thiếu case nào, hoặc góp ý khác<textarea name="note_" rows="2" maxlength="1000" placeholder="Để trống nếu đã đủ. Không duyệt thì ghi chỗ sai ở đây.">{{ case.review.notes.get("", "") if case.review.state == "notes" }}</textarea>{% if case.review.state == "waiting" and case.review.notes.get("") %}<span class="hint">Lần trước: {{ case.review.notes[""] }}</span>{% endif %}</label></div>
+  </details>
   {% if case.rows %}
   <details class="panel flush fold" data-fold="group" data-key="case-appearance" open><summary><b>Giao diện</b> <span class="count">{{ case.rows|length }}</span> <span class="small muted">UI Match tự đo từ Figma. Bấm một dòng để xem trên ảnh.</span></summary>
   <div class="scroll"><table>
@@ -54,11 +54,13 @@
   {% if case.assets %}
   <details class="panel flush fold" data-fold="group" data-key="case-assets" open><summary><b>Icon và ảnh</b> <span class="count">{{ case.assets|length }}</span> <span class="small muted">Xuất từ Figma để dùng trong app. Sai thì ghi vào ô góp ý khác.</span></summary>
   <ul class="assets">{% for a in case.assets %}<li><span><img src="/projects/{{ project.id }}/assets/{{ a.file }}" alt="" loading="lazy"></span><b class="mono small">{{ a.name }}</b><small class="muted">{{ a.layer }}</small></li>{% endfor %}</ul></details>{% endif %}
-  {% if case.review %}
-  <div class="panel row approve"><input type="text" name="by" required maxlength="100" placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer">
-    <button class="primary" data-ok="Duyệt màn hình này" data-notes="Gửi góp ý cho agent">Duyệt màn hình này</button>
-    {% if marks|length > 1 and not results[current] %}<button type="button" class="link" style="margin-left:auto" data-open="drop-screen">Không cần màn hình này</button>{% endif %}</div>{% endif %}
 </form>
+<div class="panel row approve" data-approve><b class="mono cut">{{ current }}</b>
+  <input type="text" name="by" form="cases" required maxlength="100" placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer">
+  <span class="small" data-noted hidden>Có góp ý nên chưa duyệt được. Bấm Không duyệt để gửi cho agent.</span>
+  {% if marks|length > 1 and not results[current] %}<button type="button" class="link" data-open="drop-screen">Không cần màn hình này</button>{% endif %}
+  <button class="danger" form="cases" name="decision" value="no">Không duyệt</button>
+  <button class="primary" form="cases" name="decision" value="yes" data-ok>{% if case.mark == "done" %}Duyệt lại{% else %}Duyệt{% endif %}</button></div>
 {% if marks|length > 1 and not results[current] %}<dialog class="working ask" id="drop-screen" aria-labelledby="drop-title"><h2 id="drop-title">Bỏ màn hình <span class="mono">{{ current }}</span>?</h2>
 <p>Test case, ảnh mẫu và file test của màn hình này bị xóa khỏi repo. Thiết kế trong Figma vẫn còn.</p>
 <form method="post" action="/projects/{{ project.id }}/cases/{{ current }}/drop" class="row" style="justify-content:flex-end"><button type="button" data-close>Giữ lại</button><button class="danger solid">Bỏ màn hình</button></form></dialog>{% endif %}

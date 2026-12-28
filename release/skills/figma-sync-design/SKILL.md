@@ -65,7 +65,7 @@ When you looked at every frame in `new` and took what is needed, run `ui-match u
   state and strings, if nothing else uses them. Values that come from the theme are changed in the theme only when every screen with
   that value changed, too: otherwise say so and ask.
 
-Then `ui-match run --screen <id> --build --json` for the changed screens, and fix findings as in `figma-to-compose`, "Run and fix". Never change thresholds, masks, findings
+Then `ui-match run --screen <id> --json` for the changed screens, and fix findings as in `figma-to-compose`, "Run and fix". Never change thresholds, masks, findings
 or generated files.
 
 ## 5. Report

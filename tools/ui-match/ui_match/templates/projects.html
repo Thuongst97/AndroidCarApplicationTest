@@ -8,7 +8,7 @@
 <div class="stack" style="gap:16px">
   {% for p in projects %}
   <article class="panel flush project">
-    {% if p.image_url %}<a class="thumb" href="/projects/{{ p.id }}/pipeline" tabindex="-1" aria-hidden="true"><img src="{{ p.image_url }}" alt=""></a>{% endif %}
+    {% if p.image_url %}<a class="thumb" href="/projects/{{ p.id }}/pipeline" tabindex="-1" aria-hidden="true"><img src="{{ p.image_url }}" alt="" loading="lazy"></a>{% endif %}
     <div class="about">
       <h2><a href="/projects/{{ p.id }}/pipeline">{{ p.title }}</a></h2>
       <p class="small muted">{{ p.screens }} screen{% if p.package %}, <code>{{ p.package }}</code>{% endif %}</p>

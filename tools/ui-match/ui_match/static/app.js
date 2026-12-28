@@ -239,19 +239,30 @@
     close.focus();
   });
 
-  // ---- Test cases: one button, which sends notes as soon as there is one ------------------------
+  // ---- Test cases: approve, or say what is wrong -------------------------------------------------
   for (const form of $$("[data-cases]")) {
-    const button = $("[data-ok]", form);
+    const bar = $("[data-approve]");
     const update = () => {
       const noted = $$("[name^=note_]", form).some((el) => el.value.trim());
-      if (button) button.textContent = noted ? button.dataset.notes : button.dataset.ok;
+      $("[data-ok]", bar).disabled = noted;
+      $("[data-noted]", bar).hidden = !noted;
     };
     form.addEventListener("input", update);
     update();
     // What was typed is not lost by a click on another test case.
     const written = () => $$("[name^=note_]", form).some((el) => el.value !== el.defaultValue);
     let sending = false;
-    form.addEventListener("submit", () => { sending = true; });
+    form.addEventListener("submit", (e) => {
+      if (e.submitter?.value === "no" && !$$("[name^=note_]", form).some((el) => el.value.trim())) {
+        e.preventDefault(); // the agent has to know what to change
+        const box = $("[name=note_]", form);
+        box.closest("details").open = true;
+        box.focus();
+        box.classList.add("missing");
+        return;
+      }
+      sending = true;
+    });
     addEventListener("beforeunload", (e) => { if (!sending && written()) e.preventDefault(); });
 
     const picture = $("[data-look]");
@@ -717,7 +728,12 @@
       $("[data-progress-now]").textContent = now;
       $("[data-screens]").innerHTML = rows; // rendered and escaped by the server
     });
-    events.addEventListener("end", () => { events.close(); location.reload(); });
+    events.addEventListener("end", (e) => {
+      events.close();
+      const { next } = JSON.parse(e.data);
+      if (next) location.replace(next);
+      else location.reload();
+    });
   }
 
   // ---- A test runs somewhere: said on every page ---------------------------------------------------

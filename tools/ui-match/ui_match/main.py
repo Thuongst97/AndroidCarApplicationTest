@@ -13,7 +13,7 @@ from .jobs import Jobs
 from .services import device as device_service
 from .services import figma, live, token
 from .services.normalize import SizeMismatch
-from .routes.common import render
+from .routes.common import Shared, render
 from .services.runner import release_stale
 from .store import Store, UserError
 
@@ -28,6 +28,8 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
     app.state.store = store or Store()
     app.state.jobs = Jobs(app.state.store, device_factory=device_factory, **(jobs_options or {}))
     app.state.list_devices, app.state.list_serials, app.state.device_factory = list_devices, list_serials, device_factory
+    app.state.serials = Shared(lambda: app.state.list_serials(), 1.5)
+    app.state.devices = Shared(lambda: app.state.list_devices(), 10)
     app.state.live_screen, app.state.encoders = live_screen, app.state.store.encoders()  # serial -> which of live.ENCODERS works
     app.state.watched, app.state.agents = {}, {}  # project -> when a page was last open, and when an agent last waited for a review
     app.state.figma = lambda value=None: figma_client(value or token.get(app.state.store) or "")

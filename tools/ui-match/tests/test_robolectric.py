@@ -17,13 +17,13 @@ from ui_match.store import UserError, screens_of
 CLASS = "com.example.climate.uimatch.ClimateFigmaTest"
 
 
-def gradle(calls, layers=LAYERS, report="SUCCESS\t", files=True, code=0):
+def gradle(calls, layers=LAYERS, report="SUCCESS\t", files=True, code=0, more=""):
     """Leaves behind what the tests would write."""
     def run(argv, **kw):
         calls.append(argv)
         folder = Path(next(x for x in argv if x.startswith("-DuiMatch.folder=")).partition("=")[2])
         assert not list((folder / "captures").iterdir()), "an older picture must never be judged"
-        (folder / "results.txt").write_text(f"{CLASS}#climate_default\t{report}\n", encoding="utf-8")
+        (folder / "results.txt").write_text(f"{CLASS}#climate_default\t{report}\n{more}", encoding="utf-8")
         if files:
             (folder / "captures/climate_default.png").write_bytes(png(layers))
             (folder / "captures/climate_default.json").write_text(json.dumps(capture(layers)), encoding="utf-8")
@@ -108,8 +108,9 @@ def test_on_the_command_line(ui, monkeypatch):  # noqa: F811
     ui("sync"), ui("gen")
     ui.serials = []
     calls = []
-    code = cli.main(["run", "--robolectric"], serials=lambda: [], execution={"process": gradle(calls)})
-    assert code == 0 and len(calls) == 1
+    code = cli.main(["run"], serials=lambda: [], execution={"process": gradle(calls)})
+    assert code == 0 and len(calls) == 1 and ":app:testDebugUnitTest" in calls[0], "the default, also with --robolectric"
+    assert cli.main(["run", "--robolectric"], serials=lambda: ["fake"], execution={"process": gradle(calls)}) == 0
     assert ui("run", "--robolectric", "--device", "x")[0] == 2 and "--robolectric" in ui.err
 
 
@@ -118,8 +119,92 @@ def test_in_the_web_app(web, tmp_path):  # noqa: F811
     p = web.project(repo_dir=str(make_repo(tmp_path / "repo")))
     web.app.state.list_devices = lambda: []
     text = web.get(f"/projects/{p}/run").text
-    assert 'value="robolectric" checked' in text
+    assert 'name="where" value="here" checked' in text
     web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate_default"})
-    r = web.post(f"/projects/{p}/runs", data={"source": "compose", "serial": "robolectric"})
+    r = web.post(f"/projects/{p}/runs", data={"source": "compose", "where": "here", "serial": "fake"})
     web.jobs.wait()
     assert "data-live" not in web.get(f"/runs/{r.json()['run_ids'][0]}").text
+
+
+DOES = """- id: temp_up
+  action: Tap +
+  expected: 24.0 becomes 24.5
+  source: figma
+  test: com.example.climate.ClimateScreenTest#tapUp
+- id: temp_down
+  action: Tap -
+  expected: 24.0 becomes 23.5
+  source: figma
+  test: com.example.climate.ClimateScreenTest#tapDown
+- id: later
+  action: Hold +
+  expected: Goes on
+  source: assumed
+"""
+
+
+def with_behaviour(flow):
+    flow.sync(), flow.gen()
+    folder = flow.root / "app/src/androidTest/java/com/example/climate"
+    (folder / "robots").mkdir(parents=True)
+    (folder / "ClimateScreenTest.kt").write_text("package com.example.climate\nimport com.example.climate.robots.Robot\nimport org.junit.Test\n", encoding="utf-8")
+    (folder / "robots/Robot.kt").write_text("package com.example.climate.robots\n", encoding="utf-8")
+    file = flow.root / "ui-match/behaviour/climate_default.yaml"
+    file.parent.mkdir()
+    file.write_text(DOES, encoding="utf-8")
+
+
+def test_the_behaviour_tests_run_too(flow):
+    with_behaviour(flow)
+    test = "com.example.climate.ClimateScreenTest"
+    run, calls = preview(flow, more=f"{test}#tapUp\tSUCCESS\t\n{test}#tapDown\tSUCCESS\t\n")
+    assert run.status == "PASS" and not run.violations and "Test hành vi: 2/2 đạt" in said(flow, run)
+    assert f"{test}.tapUp" in calls[0], "the case without a test is no failure"
+    folder = flow.root / "app/build/ui-match-robolectric"
+    assert {"ClimateScreenTest.kt", "Robot.kt"} <= {p.name for p in (folder / "src").rglob("*.kt")}, "with what it imports"
+    assert (folder / "resources/com/example/climate/robolectric.properties").is_file()
+
+    run, _ = preview(flow, more=f"{test}#tapUp\tFAILURE\texpected 24.5\n")
+    assert run.status == "FAIL" and flow.result(run)[0].status == "PASS", "the picture is right, the screen is not"
+    assert len(run.violations) == 2 and "climate_default/temp_up" in run.violations[0] and "expected 24.5" in run.violations[0]
+    from ui_match.services import report
+    assert report.run_json(flow.s, run)["violations"] == run.violations
+    from test_web import Web
+    text = Web(flow.store).get(f"/runs/{run.id}/report").text
+    assert "Có test hành vi chưa đạt" in text and "Verify không đạt" not in text
+
+
+def test_a_broken_build_is_tried_once(flow):
+    with_behaviour(flow)
+    flow.edit("ui-match/screens.yaml", "screens:", "screens:\n  - id: climate_other\n    figma_node: '1:1'\n    composable: com.example.climate.ui.ClimateScreen\n    group: Climate")
+    from ui_match.services import workflow as w
+    w.open_repo(flow.store, flow.s, flow.root)
+    flow.s.commit()
+    run, calls = preview(flow, code=1)
+    assert run.status == "ERROR" and len(calls) == 1 and not run.violations
+
+
+def test_the_overlay_opens_when_the_run_is_done(flow):
+    from test_web import Web
+    flow.sync(), flow.gen()
+    web = Web(flow.store)  # noqa: F811
+    run, _ = preview(flow)
+    page = f"/runs/{run.id}/screens/{flow.result(run)[0].id}"
+    assert json.dumps({"next": page}) in web.get(f"/runs/{run.id}/events").text
+    assert 'data-mode="overlay"' in web.get(page).text
+    run, _ = preview(flow, code=1)
+    assert '{"next": null}' in web.get(f"/runs/{run.id}/events").text, "the log says what went wrong"
+
+
+def test_the_result_is_opened_from_the_command_line(ui, monkeypatch, capsys):  # noqa: F811
+    from ui_match import cli
+    from ui_match.services import review
+    ui("sync"), ui("gen")
+    opened = []
+    monkeypatch.setattr(review, "server", lambda store, project, port, launch: (port + 1, True))
+    monkeypatch.setattr(review, "can_open_browser", lambda: True)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    capsys.readouterr()
+    assert cli.main(["run", "--open", "--port", "8100", "--json"], serials=lambda: [], execution={"process": gradle([])}) == 0
+    assert opened == ["http://127.0.0.1:8101/runs/1/screens/1"]
+    assert json.loads(capsys.readouterr().out)["report_url"] == "http://127.0.0.1:8101/runs/1/report"

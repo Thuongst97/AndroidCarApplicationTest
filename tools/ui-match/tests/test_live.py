@@ -3,6 +3,7 @@ import concurrent.futures
 import contextlib
 import struct
 import time
+from types import SimpleNamespace
 
 import pytest
 from helpers import FakeDevice, make_repo
@@ -242,9 +243,13 @@ def test_a_removed_device_stays_away_until_it_is_added_again(web):
     at = f"/projects/{p}/device"
     web.post(at, data={"serial": "fake"})
     assert 'value="fake" aria-current="true"' in web.get(at).text and "Fake head unit" in web.get(at).text
+    from ui_match.routes.common import forget_devices
+    forget = lambda: forget_devices(SimpleNamespace(app=web.app))  # noqa: E731, as if some seconds passed
     web.app.state.list_devices, web.app.state.list_serials, back = lambda: [], lambda: [], (web.app.state.list_devices, web.app.state.list_serials)
+    forget()
     assert "Fake head unit" in web.get(at).text and "Mất kết nối" in web.get(at).text, "a device that is off is still listed"
     web.app.state.list_devices, web.app.state.list_serials = back
+    forget()
     with web.store.session() as s:
         run = Run(project_id=p, serial="fake", source="compose", status="RUNNING", heartbeat=time.time())
         s.add(run)

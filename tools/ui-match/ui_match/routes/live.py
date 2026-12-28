@@ -20,7 +20,7 @@ from ..services import live, mp4, rtc
 from ..services.device import DeviceError
 from ..services.runner import STALE_S
 from ..store import Store, UserError
-from .common import S, find, go, wants_json
+from .common import S, Sent, find, forget_devices, go, wants_json
 
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
@@ -54,10 +54,10 @@ def running_note(request: Request, s: S, skip: int = 0):
 
 
 @router.post("/projects/{project_id}/device")
-async def choose(request: Request, project_id: int, s: S):
+def choose(request: Request, project_id: int, s: S, form: Sent):
     """The device that runs use when nobody names one, also those of the agent."""
     project = find(s, Project, project_id)
-    project.device = str((await request.form()).get("serial") or "") or None
+    project.device = str(form.get("serial") or "") or None
     s.add(project)
     s.commit()
     return {"device": project.device} if wants_json(request) else go(f"/projects/{project_id}/device")
@@ -76,6 +76,7 @@ async def connect(request: Request, project_id: int, s: S):
     if address not in await asyncio.to_thread(request.app.state.list_serials):
         raise UserError(f"Không nối được {address}: {said or 'device không trả lời'}")
     book.restore(request.app.state.store, address)
+    forget_devices(request)
     project.device = address
     s.add(project)
     s.commit()
@@ -101,6 +102,7 @@ async def remove(request: Request, project_id: int, s: S):
         s.add(project)
     s.commit()
     book.remove(request.app.state.store, serial)
+    forget_devices(request)
     return {"removed": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
 
 
@@ -116,6 +118,7 @@ async def restore(request: Request, project_id: int, s: S):
         except DeviceError as e:  # it is listed as away, and can be connected later
             log.warning("%s: %s", serial, e)
     book.restore(request.app.state.store, serial)
+    forget_devices(request)
     return {"restored": serial} if wants_json(request) else go(f"/projects/{project_id}/device")
 
 

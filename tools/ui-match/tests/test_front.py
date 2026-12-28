@@ -485,16 +485,19 @@ def test_notes_and_approval_of_a_test_case(site, tab):
     site.http.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate_default"}).raise_for_status()
     tab.goto(f"/projects/{p}/cases")
     ok, note = tab.locator("[data-ok]"), tab.locator("textarea[name=note_]")
-    first = ok.inner_text()
+    no = tab.locator("[data-approve] [value=no]")
+    expect(ok).to_be_in_viewport()  # without scrolling
+    tab.locator("input[name=by]").fill("An")
+    no.click()
+    expect(note).to_be_focused()  # what is wrong has to be said
     note.fill("The button is missing")
-    assert ok.inner_text() != first
+    expect(ok).to_be_disabled()
     asked = []
     tab.on("dialog", lambda d: (asked.append(d.type), d.dismiss()))
     tab.locator("nav.pages a").first.click(no_wait_after=True)
     tab.wait_for_timeout(300)
     assert asked == ["beforeunload"], "what was typed is not lost by a click"
-    tab.locator("input[name=by]").fill("An")
-    ok.click()
+    no.click()
     expect(tab.locator("textarea[name=note_]")).to_have_value("The button is missing")
     tab.locator("textarea[name=note_]").fill("")
     expect(tab.locator("input[name=by]")).to_have_value("An")
@@ -708,7 +711,7 @@ def test_a_mask_is_drawn_and_saved(site, tab):
 def test_a_run_shows_its_progress_and_every_page_says_so(site, tab):
     site.phone.hold.clear()
     try:
-        tab.goto(f"/projects/{site.repo}/run")
+        tab.goto(f"/projects/{site.repo}/run?where=device")
         tab.locator("input[name=build]").check()
         tab.locator("form .primary.large").click()
         tab.wait_for_url("**/runs/*")
@@ -731,10 +734,21 @@ def test_a_run_shows_its_progress_and_every_page_says_so(site, tab):
     expect(note.locator("i")).to_have_count(0)
 
 
+def test_where_a_run_works_is_chosen(site, tab):
+    tab.goto(f"/projects/{site.repo}/run")
+    devices = tab.locator(".on-device")
+    expect(devices).to_be_hidden()
+    tab.locator("[name=kind]").check()  # a verify needs a device
+    expect(devices).to_be_visible()
+    tab.locator("[name=kind]").uncheck()
+    tab.locator("[name=where][value=device]").check()
+    expect(devices).to_be_visible()
+
+
 def test_a_run_is_stopped(site, tab):
     site.phone.hold.clear()
     try:
-        tab.goto(f"/projects/{site.repo}/run")
+        tab.goto(f"/projects/{site.repo}/run?where=device")
         tab.locator("form .primary.large").click()
         expect(tab.locator("[data-log]")).to_contain_text("chạy com.example")
         with tab.expect_response("**/cancel"):
@@ -1096,6 +1110,7 @@ def test_removing_a_screen_that_is_not_needed(site, tab, tmp_path):
     form.locator("button.primary").click()
     tab.wait_for_url("**/cases")
     tab.locator(".case-names a", has_text="notes").click()
+    tab.wait_for_url("**/cases?screen=notes")
     tab.locator("[data-open=drop-screen]").click()
     question = tab.locator("#drop-screen")
     expect(question).to_contain_text("notes")

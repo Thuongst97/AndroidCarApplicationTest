@@ -139,13 +139,14 @@ def review_cases(store: Store, s: Session, project: Project, screen: Screen, by:
     """A person read the test cases of a screen. Approving them also confirms the list of elements of a screen that
     was never captured: there is nothing to match it with yet."""
     config = config_of(project)
-    if not config or not config.screen(screen.name):
-        raise UserError("Screen này không nằm trong screens.yaml nên không cần duyệt test case.")
-    rows = cases.behaviour(config, screen.name)
+    rows = cases.behaviour(config, screen.name) if config else []
     if seen != cases.content_hash(rows):
         raise UserError("Test case đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
     approved = cases.review(project, screen.name, rows, by, notes)
     s.add(project)
+    if not config or not config.screen(screen.name):
+        save_approvals(s, project)
+        return approved
     spec, lock = codegen.read_spec(config, screen.name), config.read_lock()
     entry = lock["screens"].get(screen.name)
     if approved and spec and entry and not latest_capture(s, screen.id) and not codegen.removed_nodes(lock, screen.name, spec):

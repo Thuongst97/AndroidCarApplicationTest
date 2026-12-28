@@ -10,14 +10,14 @@
   {{ tile("ERROR", changes.remaining|length, "lỗi còn lại", m.icon("")) }}
   {{ tile("PASS", changes.fixed|length, "lỗi đã hết", m.icon("PASS")) }}
 </div>{% endif %}
-{% if integrity %}<div class="notice bad"><p><b>Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
+{% if integrity %}<div class="notice bad"><p><b>{% if run.kind == "verify" %}Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.{% else %}Có test hành vi chưa đạt.{% endif %}</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
 <dl class="facts panel">
   {% for k, v in facts %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}
 </dl>
 <div class="cards big">
 {% for s in screens %}
 <article class="card {{ s.shape }}">
-  <div class="mat pair">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}">{% endif %}</div>
+  <div class="mat pair">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}" loading="lazy">{% endif %}</div>
   <div class="body">
     <div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b>{{ m.verdict(s.result) }}</div>
     {% if s.error %}<p>{{ s.error|t }}</p>{% else %}<div>{{ m.score_line(s.score) }}</div>

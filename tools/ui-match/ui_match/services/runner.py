@@ -36,7 +36,7 @@ def create_run(s: Session, project: Project, screens: list[Screen], *, kind="com
     if source == "compose" and not serial:
         raise UserError("Chưa chọn device để chạy Compose test.")
     if serial == robolectric.SERIAL and kind == "verify":
-        raise UserError("Verify cần device thật hoặc emulator. Robolectric chỉ để xem nhanh khi đang viết UI.")
+        raise UserError("Verify cần device thật hoặc emulator. Robolectric dùng cho các lần chạy trước đó.")
     if source == "compose":
         config = config_of(project)
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
@@ -194,7 +194,8 @@ class Execution:
         if run.serial == robolectric.SERIAL:
             with self.store.session() as s:
                 tests = [f"{config.test_class(config.screen(s.get(RunScreen, i).name))}#{s.get(RunScreen, i).name}" for i in ids]
-                device = robolectric.Robolectric(config, self._gradle, preview_size(self.store, s, project, config), tests)
+                does = {t: f"{sid}/{r['id']}" for i in ids for sid in [s.get(RunScreen, i).name] for r in cases.behaviour(config, sid) if (t := r["test"])}
+                device = robolectric.Robolectric(config, self._gradle, preview_size(self.store, s, project, config), tests, list(does))
             info = device.info()
             with self.store.session() as s:
                 row = s.get(Run, self.run_id)
@@ -228,6 +229,13 @@ class Execution:
         for rs_id in ids:
             self.tick()
             self._screen(rs_id, project, config, code, device, user)
+
+        if run.serial == robolectric.SERIAL and does and not device.failed:
+            results = device.behaviour_results()
+            self.say(f"Test hành vi: {sum(not why for why in results.values())}/{len(results)} đạt")
+            with self.store.session() as s:
+                if found := [f"Test hành vi chưa đạt: {does[test]}, {test}: {why}" for test, why in results.items() if why]:
+                    self._violation(s, s.get(Run, self.run_id), found)
 
         if run.kind == "verify":
             with self.store.session() as s:

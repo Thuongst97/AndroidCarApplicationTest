@@ -58,11 +58,11 @@ Run it in the root of the app's repository:
 | `gen` | Generates the tag files and the capture tests |
 | `status` | State and next step of each screen |
 | `changes` | What the designer changed since the verified version |
-| `run` | Runs the Compose tests, compares, creates a report |
+| `run` | Draws the screens on this computer with Robolectric, runs their behaviour tests, compares, creates a report |
 | `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
-`run --robolectric` draws the screens on this computer: no device, no emulator, no APK
-([guide](docs/GUIDE.md#without-a-device-robolectric)). `verify` always needs a device.
+`run` needs no device, no emulator and no APK ([guide](docs/GUIDE.md#without-a-device-robolectric)). `run --on-device` uses a device, `run --open` shows
+the result in the web app. `verify` always needs a device.
 
 `--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
 gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.

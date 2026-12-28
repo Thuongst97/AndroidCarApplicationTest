@@ -58,7 +58,7 @@ def test_image_flow_finds_a_missing_button(web):
     run, data = web.compare(p)
     assert data["result"] == "FAIL" and data["screens"][0]["findings"][0]["severity"] == "high"
     events = web.get(f"/runs/{run}/events").text
-    assert "event: log" in events and "event: progress" in events and events.rstrip().endswith("event: end\ndata: {}")
+    assert "event: log" in events and "event: progress" in events and events.rstrip().endswith('event: end\ndata: {"next": null}')
 
 
 def test_every_page_opens(web):

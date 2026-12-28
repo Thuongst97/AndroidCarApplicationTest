@@ -17,9 +17,9 @@
 </div>
 {% if s.error %}<div class="notice bad"><p><b>Không so được screen này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
 {% if s.design_url and s.device_url %}
-<div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="side">
+<div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="{{ s.mode }}">
   <div class="toolbar">
-    {{ m.mode_buttons() }}
+    {{ m.mode_buttons(s.mode) }}
     {{ m.overlay_tools() }}
     {% set shown = findings|rejectattr("same_place")|list %}<div class="row only-side tones" role="group" aria-label="Hiện trên ảnh">{% for tone, label, n in [("high", "Cao", shown|selectattr("severity", "equalto", "high")|list|length), ("medium", "Vừa", shown|selectattr("severity", "equalto", "medium")|list|length), ("low", "Thấp", shown|selectattr("severity", "equalto", "low")|list|length), ("good", "PASS", s.good|length)] if n %}<button type="button" class="tone {{ tone }}" data-tone="{{ tone }}" aria-pressed="true"><i></i>{{ label }} <b class="num">{{ n }}</b></button>{% endfor %}</div>
     {{ m.zoom_tools(s.shape) }}

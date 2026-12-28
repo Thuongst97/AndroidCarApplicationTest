@@ -39,7 +39,8 @@ class Store:
         self.dir = Path(data_dir or default_data_dir()).resolve()
         for sub in ("designs", "captures", "runs", "overviews"):
             (self.dir / sub).mkdir(parents=True, exist_ok=True)
-        self.engine = create_engine(f"sqlite:///{self.dir / 'ui-match.db'}", connect_args={"timeout": 30, "check_same_thread": False})
+        self.engine = create_engine(f"sqlite:///{self.dir / 'ui-match.db'}", connect_args={"timeout": 30, "check_same_thread": False},
+                                    pool_size=20, max_overflow=-1)  # a page holds up to two: with a limit, many clients would wait for each other
 
         @event.listens_for(self.engine, "connect")
         def pragmas(connection, _):

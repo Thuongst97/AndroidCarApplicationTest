@@ -24,7 +24,7 @@ from ..services.normalize import background_of, frame_dp, px_to_dp
 from ..services.report import when
 from ..store import MAX_UPLOAD, UserError, Store, add_capture, add_design, latest_capture, latest_design, parse_spec, read_json, screen_named, screens_of
 from .. import views
-from .common import S, St, chosen_frames, devices, find, go, page, project_info, statuses, wants_json
+from .common import S, Sent, St, chosen_frames, devices, find, go, page, picture, project_info, statuses, wants_json
 
 router = APIRouter()
 
@@ -78,11 +78,11 @@ def designs(request: Request, project_id: int, s: S, store: St, tab: str = "figm
 
 
 @router.post("/projects/{project_id}/designs/upload")
-async def upload(request: Request, project_id: int, s: S, store: St, screen_id: Annotated[str, Form()], image: Annotated[UploadFile, File()],
+def upload(request: Request, project_id: int, s: S, store: St, screen_id: Annotated[str, Form()], image: Annotated[UploadFile, File()],
                  spec: Annotated[UploadFile | None, File()] = None):
     project = find(s, Project, project_id)
-    png = await image.read(MAX_UPLOAD + 1)
-    raw = await spec.read(MAX_UPLOAD + 1) if spec and spec.filename else None
+    png = image.file.read(MAX_UPLOAD + 1)
+    raw = spec.file.read(MAX_UPLOAD + 1) if spec and spec.filename else None
     screen = screen_named(s, project.id, screen_id.strip(), create=True)
     data = parse_spec(raw) if raw else None
     if data and data.get("screen_id") != screen.name:
@@ -216,18 +216,16 @@ def overview(request: Request, store: St, file_key: str, node: str, longest: flo
 
 
 @router.post("/projects/{project_id}/designs/figma-sync")
-async def figma_sync(request: Request, project_id: int, s: S, store: St):
-    from starlette.concurrency import run_in_threadpool
+def figma_sync(request: Request, project_id: int, s: S, store: St, form: Sent):
     project = find(s, Project, project_id)
-    form = await request.form()
     chosen = {f["screen_id"]: f["node_id"] for f in chosen_frames(form)}
     key, client = str(form.get("file_key") or "") or None, request.app.state.figma()
     with progress.track(str(form.get("progress") or "")):
         if project.repo_dir and key and chosen:  # also declares new screens and generates their tests
-            await run_in_threadpool(start.from_frames, store, s, Path(project.repo_dir), client, key, chosen_frames(form))
+            start.from_frames(store, s, Path(project.repo_dir), client, key, chosen_frames(form))
             done = [latest_design(s, screen_named(s, project.id, name).id) for name in chosen]
         else:
-            done = await run_in_threadpool(workflow.sync, store, s, project, client, chosen, key)
+            done = workflow.sync(store, s, project, client, chosen, key)
     s.commit()
     url = f"/projects/{project.id}/cases"
     return {"designs": [d.id for d in done], "url": url} if wants_json(request) else go(url)
@@ -303,8 +301,8 @@ def progress_of(key: str):
 
 
 @router.get("/designs/{design_id}/image")
-def design_image(design_id: int, s: S, store: St):
-    return FileResponse(store.design_file(find(s, Design, design_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})
+def design_image(request: Request, design_id: int, s: S, store: St):
+    return picture(request, store.design_file(find(s, Design, design_id).id))
 
 
 # ---- Test cases ------------------------------------------------------------------------------------------------
@@ -315,9 +313,10 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
     project = find(s, Project, project_id)
     found = {x.name: (x, d) for x in screens_of(s, project.id) if (d := latest_design(s, x.id))}
     config = workflow.config_of(project)
-    steps = {r["screen_id"]: r for r in statuses(store, s, project)}
+    rows = statuses(store, s, project)
+    steps = {r["screen_id"]: r for r in rows}
     marks = {n: "wait" if steps.get(n, {}).get("next_step") == "review_cases" else "notes" if steps.get(n, {}).get("next_step") == "edit_cases"
-             else "done" if n in steps and f"cases:{n}" in project.approved else "" for n in found}
+             else "done" if f"cases:{n}" in project.approved else "wait" for n in found}
     current = screen if screen in found else next((n for n in found if marks[n] == "wait"), next(iter(found), None))
     case = None
     if current:
@@ -330,10 +329,11 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
             case["size"] = f"{w:g} × {h:g} dp"
             case["rows"] = [{**e, "n": n, "box": views.box(e["bounds"], w, h), "css": views.css(e["color"])} for n, e in enumerate(cases.expected(spec), 1)]
         case["shape"] = views.shape(w, h)
-        if marks[current]:  # a screen that the app already has is not reviewed here
-            case["behaviour"] = behaviour = cases.behaviour(config, current)
-            case["review"] = cases.review_of(project, current, behaviour)
-            case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
+        case["behaviour"] = behaviour = cases.behaviour(config, current) if config else []
+        case["review"] = cases.review_of(project, current, behaviour)
+        if case["review"]["state"] == "notes":  # also of a screen that is not in screens.yaml
+            marks[current] = "notes"
+        case["seen"], case["mark"] = cases.content_hash(behaviour), marks[current]
         case["assets"] = assets.listed(config, current) if config else []
     left = sum(m == "wait" for m in marks.values())
     agent = agent_waits(request, project.id)
@@ -347,7 +347,7 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
         elif result == "notes" and agent:
             text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi agent sửa." if left else f"Đã gửi góp ý cho {name}. Agent tự sửa rồi hỏi lại."
         flash = {"flash": {"kind": "good", "text": text}}
-    return page(request, "cases.html", project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
+    return page(request, "cases.html", steps=rows, project=project, page="cases", marks=marks, current=current, case=case, left=left, results=results, agent=agent and left, state=state_of(store, s, project, config), **flash)
 
 
 def state_of(store: Store, s, project: Project, config) -> str:
@@ -366,11 +366,11 @@ def cases_state(request: Request, project_id: int, s: S, store: St):
 
 
 @router.get("/projects/{project_id}/assets/{name}")
-def asset_file(project_id: int, name: str, s: S):
+def asset_file(request: Request, project_id: int, name: str, s: S):
     config = workflow.config_of(find(s, Project, project_id))
     if not config or not assets.FILE.fullmatch(name) or not (path := config.dir / "assets" / name).is_file():
         raise HTTPException(404, t("Không tìm thấy."))
-    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+    return picture(request, path)
 
 
 def agent_waits(request: Request, project_id: int) -> bool:
@@ -386,10 +386,11 @@ def health(request: Request, store: St, project: int = 0, waiting: bool = False)
 
 
 @router.post("/projects/{project_id}/cases/{screen}")
-async def review_cases(request: Request, project_id: int, screen: str, s: S, store: St):
+def review_cases(request: Request, project_id: int, screen: str, s: S, store: St, form: Sent):
     project = find(s, Project, project_id)
-    form = await request.form()
     notes = {k.removeprefix("note_"): str(v) for k, v in form.items() if k.startswith("note_")}
+    if form.get("decision") == "no" and not any(v.strip() for v in notes.values()):
+        raise UserError("Ghi chỗ sai vào ô góp ý, để agent biết cần sửa gì.")
     ok = workflow.review_cases(store, s, project, screen_named(s, project.id, screen), str(form.get("by") or ""), notes, str(form.get("seen") or ""))
     s.commit()
     if wants_json(request):
@@ -436,7 +437,7 @@ def device_page(request: Request, project_id: int, s: S, store: St, screen: str 
 def connected(request: Request) -> list[str]:
     try:
         away = book.removed(request.app.state.store)
-        return [x for x in request.app.state.list_serials() if x not in away]
+        return [x for x in request.app.state.serials() if x not in away]
     except DeviceError:
         return []
 
@@ -448,10 +449,8 @@ def get_devices(request: Request):
 
 
 @router.post("/projects/{project_id}/captures")
-async def capture(request: Request, project_id: int, s: S, store: St):
-    from starlette.concurrency import run_in_threadpool
+def capture(request: Request, project_id: int, s: S, store: St, form: Sent):
     project = find(s, Project, project_id)
-    form = await request.form()
     context = {"project": project_info(project)}
     try:
         serial = str(form.get("serial") or "")
@@ -459,14 +458,10 @@ async def capture(request: Request, project_id: int, s: S, store: St):
             raise UserError("Chưa chọn device.")
         screen = screen_named(s, project.id, str(form.get("screen_id") or ""))
         display = str(form.get(f"display_{serial}") or "") or None
-
-        def take():
-            device = request.app.state.device_factory(serial)
-            info = device.info()
-            first = display is None or not info.displays or display == info.displays[0]["id"]
-            return info, device.capture(screen.name, display if len(info.displays) > 1 else None, first,
-                                        whole=any(project.insets.values()))
-        info, (png, data) = await run_in_threadpool(take)
+        device = request.app.state.device_factory(serial)
+        info = device.info()
+        first = display is None or not info.displays or display == info.displays[0]["id"]
+        png, data = device.capture(screen.name, display if len(info.displays) > 1 else None, first, whole=any(project.insets.values()))
         row = add_capture(store, s, screen, png, data, device=info.model, build=info.build)
         s.commit()
         context["shot"] = shot(store, s, project, screen.name)
@@ -480,5 +475,5 @@ async def capture(request: Request, project_id: int, s: S, store: St):
 
 
 @router.get("/captures/{capture_id}/image")
-def capture_image(capture_id: int, s: S, store: St):
-    return FileResponse(store.capture_file(find(s, Capture, capture_id).id), media_type="image/png", headers={"Cache-Control": "no-cache"})
+def capture_image(request: Request, capture_id: int, s: S, store: St):
+    return picture(request, store.capture_file(find(s, Capture, capture_id).id))

@@ -162,8 +162,8 @@ def test_what_a_sync_needs(flow, store):
     with pytest.raises(UserError, match="chưa gắn với repo"):
         workflow.gen(flow.s, alone)
     screen = screen_named(flow.s, alone.id, "home", create=True)
-    with pytest.raises(UserError, match="không cần duyệt"):
-        workflow.review_cases(flow.store, flow.s, alone, screen, "An", {}, "")
+    from ui_match.services import cases
+    assert workflow.review_cases(flow.store, flow.s, alone, screen, "An", {}, cases.content_hash([])), "also without a repository"
 
 
 @pytest.mark.parametrize("build, words", [

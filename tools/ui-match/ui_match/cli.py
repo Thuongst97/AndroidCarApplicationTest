@@ -122,7 +122,10 @@ def parser() -> argparse.ArgumentParser:
         c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
         if name == "run":
             c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
-            c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; chỉ để xem nhanh, chưa thay được device"))
+            c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; đây là mặc định"))
+            c.add_argument("--on-device", action="store_true", help=t("chạy trên device đang kết nối, thay cho Robolectric"))
+            c.add_argument("--open", action="store_true", help=t("mở kết quả trong web app khi chạy xong"))
+            c.add_argument("--port", type=int, default=8000, help=t("port của web app; đang bận thì dùng port trống kế tiếp"))
             c.add_argument("--source", choices=("compose", "existing"), help=t("existing: dùng ảnh đã chụp, không cần device"))
             c.add_argument("--fix-round", type=int, choices=range(0, 4), default=0, metavar="0..3", help=t("vòng sửa thứ mấy của skill"))
     return p
@@ -297,9 +300,12 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    preview = getattr(a, "robolectric", False)
-    if preview and (source != "compose" or a.device or a.all_devices):
-        raise UserError("--robolectric không dùng chung với --device, --all-devices hoặc ảnh đã chụp.")
+    wants_device = verify or a.on_device or a.device or a.all_devices
+    if not verify and a.robolectric and (source != "compose" or wants_device):
+        raise UserError("--robolectric không dùng chung với --device, --on-device, --all-devices hoặc ảnh đã chụp.")
+    preview = source == "compose" and not wants_device
+    if preview:
+        note("Chạy trên máy này bằng Robolectric. Muốn chạy trên device thì thêm --on-device.")
     serials = [robolectric.SERIAL] if preview else pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
@@ -321,16 +327,29 @@ def do_run(a, store, s, project, tools):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "report.html").write_text(report.standalone_html(store, s, run), encoding="utf-8")
             (folder / "report.json").write_text(text_of(data), encoding="utf-8")
+    address = report.BASE_URL
+    if getattr(a, "open", False):
+        port, _ = review.server(store, project.id, a.port, tools.get("server") or review.start_server)
+        address = report.BASE_URL if "UI_MATCH_URL" in os.environ else f"http://127.0.0.1:{port}"
+        results = [report.run_json(s, run, address) for run in runs]
     data = results[0] if len(runs) == 1 else {
-        "schema_version": 1, "result": status, "report_url": f"{report.BASE_URL}/batches/{runs[0].id}",
+        "schema_version": 1, "result": status, "report_url": f"{address}/batches/{runs[0].id}",
         "runs": [{"device": run.serial, **x} for run, x in zip(runs, results)]}
+    if getattr(a, "open", False):
+        page = data["report_url"]
+        if len(runs) == 1 and len(rows := report.run_screens(s, runs[0].id)) == 1 and rows[0].status in ("PASS", "FAIL") and not runs[0].violations:
+            page = f"{address}/runs/{runs[0].id}/screens/{rows[0].id}"
+        note(f"Kết quả: {page}")
+        if review.can_open_browser():
+            webbrowser.open(page)
+    lines += [t(v) for run in runs for v in run.violations]
     return data, [*lines, f"Kết quả: {status}", f"Report: {data['report_url']}"], EXIT.get(status, 2)
 
 
 def do_doctor(a, tools):
     rows = setup.doctor(Path.cwd(), tools["serials"], kept(a))
     rows = [{**r, "detail": t(r["detail"])} for r in rows]
-    ok = all(r["ok"] for r in rows)
+    ok = all(r["ok"] for r in rows if r["check"] != "device")  # only verify needs one
     return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
 
 
