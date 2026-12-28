@@ -81,7 +81,7 @@ def post_project(request: Request, s: S, store: St, name: Annotated[str, Form()]
             raise figma.FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
         key, node = figma.parse_link(link)
         client = request.app.state.figma(value or None)
-        frames, _ = start.choose(client.frames(key), node, [], False)
+        frames, _ = start.choose(client.frames(key, node), node, [], False)
         if value:
             token.save(store, value)  # only a token that works
         return client, key, frames

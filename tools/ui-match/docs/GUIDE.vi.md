@@ -40,6 +40,12 @@ Làm bằng terminal thì đứng trong repo và chạy:
 ui-match cases "https://www.figma.com/design/..." --all
 ```
 
+**Nhiều màn hình nằm trong một frame lớn.** Một frame như `2.1` thường chứa cả chục màn hình, xung quanh có chú thích và mũi tên. Mỗi màn hình bên trong
+thành một test case riêng, phần nằm ngoài màn hình được bỏ qua. Dán link của `2.1` thì chỉ lấy các màn hình trong đó. Trang **Thiết kế** hiện frame lớn và các màn hình
+của nó ngay bên dưới: đánh dấu frame lớn để lấy tất cả, đánh dấu từng màn hình, hoặc chọn **Cỡ màn hình**. Trong terminal, `ui-match frames <link>` cho xem đã tìm được gì,
+và `--size 1920x720` để nói rõ cỡ màn hình khi công cụ đoán sai. Chú thích vẽ đè lên màn hình, nằm bên trong frame của nó, vẫn bị tính là
+một phần của màn hình: hãy bỏ qua nó ở **Ghép thành phần**.
+
 Repo có nhiều app thì thêm `--module app`. Các file được tạo:
 
 | File | Là gì |
@@ -82,7 +88,8 @@ Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạ
 
 - **Chọn device** trong ô chọn ở phía trên để hiện màn hình của nó. Coding agent cũng chạy test trên device đó.
 - **Quản lý device** cho xem thông tin từng device và xóa device khỏi danh sách. Device đã xóa không tự hiện lại, bấm **Thêm lại** khi cần.
-- **Mượt / Nét**: Mượt cho video nhỏ và nhanh, hợp với device yếu. Nét cho hình rõ hơn.
+- **Mượt / Nét**: Nét gửi đúng cỡ màn hình của device, đủ số hình mỗi giây mà màn hình đó hiện. Mượt cho video nhỏ hơn, hợp với device hoặc mạng yếu.
+  Trang báo đang xem bằng ảnh nghĩa là mạng hoặc firewall chặn video: xem [máy test dùng chung](#một-máy-test-dùng-chung).
 - **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
 - **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
 - **Device reboot xong** thì trang tự nối lại.
@@ -187,14 +194,14 @@ chuyển thành **CHANGED** và cần kiểm tra lại.
 
 UI Match và device ở một PC, những người khác mở web app bằng trình duyệt.
 
-1. Trên máy test, chạy `ui-match serve --share`. Lệnh in ra địa chỉ cho máy khác, ví dụ `http://192.168.1.20:8000`.
+1. Trên máy test, chạy `ui-match serve`. Lệnh in ra địa chỉ cho máy khác, ví dụ `http://192.168.1.20:8000`.
 2. Ở trang **Device**, mở **Nối device qua mạng** và nhập địa chỉ của device, ví dụ `192.168.1.50:5555`. Việc này giống `adb connect`.
 3. Trên máy khác trong cùng mạng, mở địa chỉ ở bước 1.
 
 Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép, cả với mạng Public. Nếu Windows không hỏi nữa: mở **Windows Security**,
 **Firewall & network protection**, **Allow an app through firewall**, rồi đánh dấu cả hai cột ở dòng Python. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
 
-Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả.
+Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả. Muốn chỉ máy đó mở được thì chạy `ui-match serve --local`.
 
 ## 2. Dùng agent để implement (full workflow)
 

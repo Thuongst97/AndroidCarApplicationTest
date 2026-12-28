@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 import uvicorn
-from helpers import LAYERS, FakeFigma, fake_process, figma_frame, make_repo, png, without
+from helpers import LAYERS, FakeFigma, fake_process, figma_frame, group, make_repo, png, without
 from test_live import FakeScreen, Phone
 
 from ui_match.main import create_app
@@ -249,6 +249,42 @@ def test_figma_makes_us_wait(site, tab):
     expect(tab.locator("[data-working-wait]")).to_contain_text("1:15")
     expect(tab.locator("li.now [data-count]")).to_have_text("1/3")
     expect(tab.locator("li.done")).to_have_count(2)
+
+
+def test_screens_inside_a_large_frame_are_chosen(site, tab):
+    """A tick on the large frame takes its screens, a size takes every frame of that size."""
+    before = site.figma.frames
+    site.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2), "2:2": group("2:2", "2.2", "Media", 3, x=4000)}
+    try:
+        token.save(site.store, "figd_test")
+        p = site.http.post("/projects", data={"name": "large_frames"}).json()["id"]
+        tab.goto(f"/projects/{p}/designs?tab=figma")
+        tab.locator("#figma [name=link]").fill("https://www.figma.com/design/FILE/x")
+        tab.locator("form[data-busy] button").click()
+        screens, groups = tab.locator("[data-screen] [name=node]"), tab.locator("[data-all]")
+        expect(screens).to_have_count(5)
+        expect(tab.locator("[name=node]:checked")).to_have_count(5)
+        expect(groups.nth(1)).to_be_checked()
+        groups.nth(1).uncheck()
+        expect(tab.locator("[name=node]:checked")).to_have_count(2)
+        screens.nth(2).check()
+        assert groups.nth(1).evaluate("x => x.indeterminate")
+        notes = tab.locator('[data-inside="2:1"]')
+        notes.click()
+        expect(tab.locator('tr[data-parent="2:1"]:visible')).to_have_count(6)
+        notes.click()
+        expect(tab.locator('tr[data-parent="2:1"]:visible')).to_have_count(2)
+        tab.locator("[data-frame-size]").select_option("2700x1900")
+        expect(tab.locator("[name=node]:checked")).to_have_count(1)
+        tab.locator("[data-frame-size]").select_option("1920x720")
+        expect(tab.locator("[name=node]:checked")).to_have_count(5)
+        tab.get_by_role("button", name="Tìm sâu hơn").or_(tab.get_by_role("button", name="Look deeper")).first.click()
+        expect(tab.locator("[name=node]:checked")).to_have_count(5)
+        expect(tab.locator("[data-frame-size]")).to_have_value("1920x720")
+        if shot := os.environ.get("UI_MATCH_SHOT"):
+            tab.screenshot(path=shot, full_page=True)
+    finally:
+        site.figma.frames = before
 
 
 def test_a_design_is_uploaded(site, tab):
@@ -701,6 +737,7 @@ def test_the_choice_of_quality_is_remembered(site, tab):
     box = live(site, tab)
     sharp, smooth = box.locator("[data-live-quality=sharp]"), box.locator("[data-live-quality=smooth]")
     other = smooth if pressed(sharp) else sharp
+    expect(box.locator("[data-live-text]")).to_contain_text("ảnh")  # pictures instead of video are slow, and the page says why
     other.click()
     expect(other).to_have_attribute("aria-pressed", "true")
     tab.reload()

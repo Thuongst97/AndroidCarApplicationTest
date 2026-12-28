@@ -8,13 +8,14 @@
 {% if frames %}
 <form method="post" action="/projects/{{ project.id }}/designs/figma-sync" class="stack" style="gap:16px" data-progress>
   <input type="hidden" name="file_key" value="{{ file_key }}">
+  {% if sizes|length > 1 %}<label class="field" style="max-width:320px">Cỡ màn hình<select data-frame-size><option value="">Tự chọn từng frame</option>{% for z in sizes %}<option value="{{ z.w }}x{{ z.h }}" {{ "selected" if z.on }}>{{ z.w }} × {{ z.h }} ({{ z.n }} frame)</option>{% endfor %}</select><span class="hint">Chọn một cỡ để lấy mọi frame có cỡ đó, kể cả frame nằm trong frame lớn. Chú thích bên ngoài màn hình không được lấy.</span></label>{% endif %}
   <div class="scroll"><table>
     <thead><tr><th>Lấy</th><th>Frame</th><th>Kích thước</th><th>Tên screen</th>{% if in_repo %}<th>Component</th>{% endif %}</tr></thead>
-    <tbody>{% for f in frames %}<tr>
-      <td><input type="checkbox" name="node" value="{{ f.node_id }}" {{ "checked" if f.checked }} aria-label="Lấy frame {{ f.name }}"><input type="hidden" name="name_{{ f.node_id }}" value="{{ f.name }}"></td>
-      <td>{{ f.name }} <span class="small muted mono">{{ f.node_id }}</span></td>
+    <tbody>{% for f in frames %}<tr data-size="{{ f.w }}x{{ f.h }}"{% if f.parent %} class="inner" data-parent="{{ f.parent }}"{% if f.screen %} data-screen{% endif %}{% if not f.shown %} hidden{% endif %}{% endif %}>
+      <td><input type="checkbox" {% if f.board %}data-all{% else %}name="node"{% endif %} value="{{ f.node_id }}" {{ "checked" if f.checked }} aria-label="Lấy frame {{ f.name }}"><input type="hidden" name="name_{{ f.node_id }}" value="{{ f.name }}"></td>
+      <td>{{ f.name }} <span class="small muted mono">{{ f.node_id }}</span>{% if f.board %}<div class="small">Có {{ f.screens }} màn hình bên trong, đánh dấu để lấy tất cả</div>{% endif %}{% if f.inside and f.inside > f.screens %}<button type="button" class="link small" data-inside="{{ f.node_id }}" aria-expanded="false">Hiện {{ f.inside - f.screens }} frame khác bên trong</button>{% endif %}{% if not f.parent and f.type != "COMPONENT" %} <button type="button" class="link small" hx-post="/projects/{{ project.id }}/designs/figma-check" hx-target="#figma" hx-vals='{{ {"link": link, "inside": f.node_id}|tojson }}' data-busy="Đang đọc Figma…">Tìm sâu hơn</button>{% endif %}</td>
       <td class="num">{{ f.w }} × {{ f.h }}{% if f.warning %}<div class="small" style="color:var(--error)">{{ f.warning|t }}</div>{% endif %}</td>
-      <td><input type="text" name="screen_{{ f.node_id }}" value="{{ f.screen_id }}" pattern="[A-Za-z0-9_\-]{1,80}" aria-label="Tên screen của {{ f.name }}"></td>
+      <td><input type="text" name="screen_{{ f.node_id }}"{% if f.board %} hidden{% endif %} value="{{ f.screen_id }}" pattern="[A-Za-z0-9_\-]{1,80}" aria-label="Tên screen của {{ f.name }}"></td>
       {% if in_repo %}<td><input type="checkbox" name="part_{{ f.node_id }}" {{ "checked" if f.component }} {{ "disabled" if f.node_id in known }} aria-label="{{ f.name }} là component"></td>{% endif %}
     </tr>{% endfor %}</tbody></table></div>
   <div class="row"><button class="primary">Tạo test case từ các frame đã chọn</button><span class="hint">Tạo version mới cho mỗi screen. App không tự tải lại từ Figma.{% if in_repo %} Component là một phần nhỏ như button hay popup: test dựng riêng phần đó đúng cỡ frame.{% endif %}</span></div>

@@ -291,6 +291,44 @@
 
   document.addEventListener("change", (e) => { if (e.target.closest("[data-autosubmit]")) e.target.form.submit(); });
 
+  // ---- Designs: screens that are inside a large frame. The list comes from the server later, so the page listens ------
+  const tick = (row) => $("[name=node], [data-all]", row);
+  const inner = (all) => $$(`tr[data-parent="${all.value}"]`, all.closest("table"));
+  const markGroups = () => {
+    for (const all of $$("[data-all]")) {
+      const shown = inner(all).filter((row) => !row.hidden), on = shown.filter((row) => tick(row).checked).length;
+      all.checked = on > 0 && on === shown.length;
+      all.indeterminate = on > 0 && on < shown.length;
+    }
+  };
+  document.addEventListener("htmx:afterSettle", markGroups);
+  document.addEventListener("change", (e) => {
+    const table = e.target.closest("form")?.querySelector("tr[data-size]")?.closest("table");
+    if (!table) return;
+    const size = e.target.closest("[data-frame-size]")?.value;
+    if (size) for (const row of $$("tr[data-size]", table)) {
+      const box = tick(row), on = row.dataset.size === size;
+      if (on && "all" in box.dataset) { // someone says that the large frame itself is the screen
+        box.removeAttribute("data-all");
+        box.name = "node";
+        $("[type=text]", row).hidden = false;
+        box.indeterminate = false;
+      }
+      box.checked = on;
+      if (row.dataset.parent) row.hidden = !on;
+    }
+    if (e.target.matches("[data-all]")) for (const row of inner(e.target)) if (!row.hidden) tick(row).checked = e.target.checked;
+    markGroups();
+  });
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-inside]");
+    if (!button) return;
+    const open = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", open);
+    for (const row of $$(`tr[data-parent="${button.dataset.inside}"]`, button.closest("table"))) row.hidden = !open && !("screen" in row.dataset) && !tick(row).checked;
+    markGroups();
+  });
+
   // ---- Report: groups that open and close ------------------------------------------------------
   const folds = $$("details[data-fold]");
   for (const d of folds) {
@@ -533,14 +571,14 @@
     const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
     const say = (state, text) => {
       box.dataset.state = state;
-      $("[data-live-text]", box).textContent = state === "live" ? "Trực tiếp" : text;
+      $("[data-live-text]", box).textContent = state !== "live" ? text : noVideo ? "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video" : "Trực tiếp";
       $("[data-live-veil]", box).textContent = text || "";
       for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
     };
 
     const waiting = (state) => (locked?.run && state !== "booting" ? BUSY : WAITING[state]);
 
-    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); };
+    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); if (box.dataset.state === "live") say("live"); };
     const call = async () => {
       // The device sends H.264; the others are helpers, such as repeated packets.
       const codecs = window.RTCRtpReceiver?.getCapabilities("video").codecs.filter((c) => /h264|rtx$/i.test(c.mimeType)) || [];

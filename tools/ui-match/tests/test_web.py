@@ -4,13 +4,14 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, make_repo, png, without
+from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, group, make_repo, png, without
 
 from sqlmodel import select
 
 from ui_match.main import create_app
 from ui_match.models import Finding, Run
 from ui_match.services import compare_spec, figma, token
+from ui_match.store import screens_of
 
 
 class Web(TestClient):
@@ -301,3 +302,19 @@ def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
     with web.store.session() as s:
         assert {f.project_id for f in s.exec(select(Finding))} <= {keep}
     assert web.project(name="gone")  # the name is free again
+
+
+def test_screens_inside_a_large_frame_become_test_cases(web, store):
+    p = web.project(name="car")
+    web.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2), "2:2": group("2:2", "2.2", "Media", 3, x=4000)}
+    link = "https://www.figma.com/design/FILE/x"
+    r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "figd_x", "link": link})
+    assert r.text.count("data-screen") == 5 and r.text.count("data-all") == 2 and "1920 × 720 (5 frame)" in r.text
+    assert not re.search(r'name="node" value="2:1"', r.text)
+    r = web.post(f"/projects/{p}/designs/figma-check", data={"link": link, "inside": "2:2"})
+    assert len(re.findall(r'name="node" value="2:2\d0" checked', r.text)) == 3
+    nodes = ["2:100", "2:110", "2:200"]
+    r = web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": nodes, **{f"screen_{n}": f"s{i}" for i, n in enumerate(nodes)}})
+    assert r.status_code == 200
+    with store.session() as s:
+        assert [x.figma_node for x in screens_of(s, p)] == nodes

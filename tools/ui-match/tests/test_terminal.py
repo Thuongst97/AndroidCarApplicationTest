@@ -107,15 +107,17 @@ def started(monkeypatch):
     return seen
 
 
-def test_the_server_is_only_for_this_computer(ui, started):
-    assert ui("serve", "--port", "8123")[0] == 0
+def test_the_server_can_be_only_for_this_computer(ui, started):
+    assert ui("serve", "--local", "--port", "8123")[0] == 0
     assert (started["host"], started["port"]) == ("127.0.0.1", 8123) and "url" not in started
 
 
-def test_a_shared_server_says_where_it_is(ui, started, monkeypatch):
+def test_the_server_is_open_to_the_network_and_says_where(ui, started, monkeypatch):
     monkeypatch.setattr(cli, "own_addresses", lambda: ["10.0.0.7"])
     monkeypatch.setattr(sys, "platform", "win32")
-    assert ui("serve", "--share")[0] == 0
+    assert ui("serve", "--share")[0] == 0  # what older guides say
+    assert started["host"] == "0.0.0.0"
+    assert ui("serve")[0] == 0
     assert started["host"] == "0.0.0.0" and "http://10.0.0.7:8000" in ui.err and "Firewall" in ui.err
 
 

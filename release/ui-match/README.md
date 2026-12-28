@@ -20,7 +20,7 @@ Commit this folder and the skill folder. Your colleagues then only run the setup
 | | Windows | macOS, Linux |
 |---|---|---|
 | Open the web app | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
-| Let other computers open it, too | add `--share` | add `--share` |
+| Only this computer may open it | add `--local` | add `--local` |
 | Other commands | `ui-match\ui-match.bat --help` | `sh ui-match/ui-match.sh --help` |
 
 **Update:** replace the `.whl` file in this folder, delete the old one, and run the setup again.

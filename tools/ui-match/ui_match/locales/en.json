@@ -404,7 +404,14 @@
   "Vẽ màn hình ngay trên máy này để xem nhanh khi đang viết UI. Không dùng để Verify được. Lần đầu tải thư viện mất vài phút.": "Draws the screens on this computer, for a quick look while you write the UI. It cannot be used to verify. The first time it downloads libraries for a few minutes.",
   "{{ findings|length }} khác biệt": "Differences: {{ findings|length }}",
   "{{ c.findings|length }} khác biệt": "Differences: {{ c.findings|length }}",
-  ", từ {{ s.causes|length }} nguyên nhân": ", likely causes: {{ s.causes|length }}"
+  ", từ {{ s.causes|length }} nguyên nhân": ", likely causes: {{ s.causes|length }}",
+  "Cỡ màn hình": "Screen size",
+  "Tự chọn từng frame": "Choose each frame",
+  "Chọn một cỡ để lấy mọi frame có cỡ đó, kể cả frame nằm trong frame lớn. Chú thích bên ngoài màn hình không được lấy.": "Choose a size to take every frame of that size, also those inside a large frame. Notes outside the screens are left out.",
+  "Có {{ f.screens }} màn hình bên trong, đánh dấu để lấy tất cả": "Holds {{ f.screens }} screens, tick to take all of them",
+  "Hiện {{ f.inside - f.screens }} frame khác bên trong": "Show {{ f.inside - f.screens }} other frames inside",
+  "Tìm sâu hơn": "Look deeper",
+  "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video": "Slow pictures: the network or a firewall blocks the video"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -412,7 +419,6 @@
   "trạng thái và bước tiếp theo của từng screen": "state and next step of each screen",
   "designer đã đổi gì so với bản đã Verify": "what the designer changed since the verified version",
   "So UI của app Android với thiết kế Figma.": "Compares the UI of an Android app with its Figma design.",
-  "mở web app ở 127.0.0.1": "open the web app on 127.0.0.1",
   "chạy Compose test, so với Figma, tạo report": "run the Compose tests, compare with Figma, create a report",
   "build sạch, chạy lại tất cả, kiểm tra không ai sửa file được sinh, ngưỡng hay vùng che": "clean build, run everything again, check that generated files, thresholds and masks were not changed",
   "Không có screen “{}” trong project {}.": "There is no screen “{}” in project {}.",
@@ -676,7 +682,6 @@
   "Bản debug có applicationIdSuffix: thêm phần đuôi đó vào android.package trong screens.yaml.": "The debug build has an applicationIdSuffix: add that suffix to android.package in screens.yaml.",
   "{} cùng dùng {}: thêm fixture cho từng screen trong screens.yaml để hiện đúng trạng thái.": "{} all use {}: add a fixture to each screen in screens.yaml, so that it shows the right state.",
   "sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI": "generate test cases with reference pictures from a Figma link, before there is any UI",
-  "link file Figma; link của một frame thì chỉ lấy frame đó": "Figma file link; the link of a frame takes only that frame",
   "lấy mọi màn hình trong file": "take every screen of the file",
   "node id của frame cần lấy, dùng được nhiều lần": "node id of a frame to take, can be repeated",
   "module của app, cần khi repo có nhiều app": "module of the app, needed when the repository has several apps",
@@ -708,7 +713,6 @@
   "Không chép được file xem màn hình sang device: {}": "Cannot copy the screen viewer to the device: {}",
   "Device không gửi được hình trực tiếp: {}": "The device cannot send its live screen: {}",
   "không có phản hồi": "no answer",
-  "cho máy khác trong mạng mở web app; ai trong mạng cũng xem và điều khiển được": "let other computers on the network open the web app; everyone there can watch and control devices",
   "Máy khác trong mạng mở: {}": "Other computers on the network open: {}",
   "Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.": "Everyone on the network can watch and control devices, change settings and approve screens.",
   "cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app": "set up a repository: checks the PC, the token and the agent skill, then opens the web app",
@@ -784,6 +788,11 @@
   "Có thể là dữ liệu mẫu. Nếu đúng vậy, đánh dấu chữ động trong Ghép thành phần.": "This may be sample data. If so, mark them as dynamic text in Match elements.",
   "{} phần tử lệch giống nhau": "{} elements are off in the same way",
   "{} đến {}dp": "{} to {}dp",
-  "{} so với khung chứa nó": "{} inside their container"
+  "{} so với khung chứa nó": "{} inside their container",
+  "--size phải có dạng 1920x720.": "--size must look like 1920x720.",
+  "cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn": "size of a screen in Figma, for example 1920x720, when several screens are inside one large frame",
+  "link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó": "link to the Figma file; the link of a frame takes only that frame, or the screens inside it",
+  "mở web app, máy khác trong mạng cũng mở được": "open the web app, also for other computers on the network",
+  "chỉ cho máy này mở web app": "only this computer can open the web app"
  }
 }

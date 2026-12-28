@@ -43,11 +43,11 @@ class Phone(FakeDevice):
 
 class FakeScreen:
     """Plays one connection per entry of `script`: packets, then the way it ends."""
-    script, used, sizes, sent, released, after_picture = [], [], [], [], 0, None
+    script, used, qualities, sent, released, after_picture = [], [], [], [], 0, None
 
-    def __init__(self, device, display, wake, encoder, size):
+    def __init__(self, device, display, wake, encoder, quality):
         FakeScreen.used.append(encoder)
-        FakeScreen.sizes.append(size)
+        FakeScreen.qualities.append(quality)
 
     async def __aenter__(self):
         return self
@@ -76,7 +76,7 @@ class FakeScreen:
 @pytest.fixture
 def web(store):
     phone = Phone()
-    FakeScreen.script, FakeScreen.used, FakeScreen.sizes, FakeScreen.sent, FakeScreen.released = [], [], [], [], 0
+    FakeScreen.script, FakeScreen.used, FakeScreen.qualities, FakeScreen.sent, FakeScreen.released = [], [], [], [], 0
     app = create_app(store, list_devices=lambda: [phone.info()], list_serials=lambda: ["fake"], device_factory=phone, live_screen=FakeScreen)
     client = TestClient(app, base_url="http://127.0.0.1:8000", headers={"accept": "application/json"})
     client.phone, client.store = phone, store
@@ -119,7 +119,7 @@ def test_a_device_that_encodes_with_its_cpu_sends_a_smaller_picture(web):
         assert {"quality": "smooth"} in until(socket, live_now)
     with page(web, "sharp") as socket:  # the person decides
         until(socket, live_now)
-    assert FakeScreen.sizes == [1920, 960, 1920]
+    assert FakeScreen.qualities == ["sharp", "smooth", "sharp"]
 
 
 def test_nobody_touches_the_device_while_a_test_runs(web):

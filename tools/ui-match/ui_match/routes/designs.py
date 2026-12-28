@@ -1,6 +1,7 @@
 """Designs and quick captures, and the images of both."""
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 from typing import Annotated
 
@@ -29,6 +30,14 @@ def size_warning(project: Project, w: float, h: float, capture: Capture | None) 
     if abs(w - insets["left"] - insets["right"] - cw) <= 1 and abs(h - insets["top"] - insets["bottom"] - ch) <= 1:
         return None
     return f"Frame {w:g} × {h:g} dp không khớp màn hình device {cw:g} × {ch:g} dp."
+
+
+def unused(name: str, used: set[str]) -> str:
+    """Several frames often have the same name."""
+    found, n = name, 2
+    while found in used:
+        found, n = f"{name[:76]}_{n}", n + 1
+    return found
 
 
 def design_row(store, s, project: Project, screen) -> dict | None:
@@ -80,7 +89,9 @@ async def upload(request: Request, project_id: int, s: S, store: St, screen_id: 
 
 
 @router.post("/projects/{project_id}/designs/figma-check")
-def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Form()], new_token: Annotated[str, Form(alias="token")] = ""):
+def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Form()], new_token: Annotated[str, Form(alias="token")] = "",
+                inside: Annotated[str, Form()] = ""):
+    """`inside`: the id of a frame to look further into."""
     project = find(s, Project, project_id)
     context = {"project": project_info(project), "link": link}
     value = new_token.strip()
@@ -88,7 +99,7 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         if not value and not token.get(request.app.state.store):
             raise FigmaError("Chưa có token.", "Dán token Figma vào ô bên trên.")
         key, node = parse_link(link)
-        frames = request.app.state.figma(value or None).frames(key)
+        frames = request.app.state.figma(value or None).frames(key, inside or node, deep=bool(inside))
         if value:
             token.save(request.app.state.store, value)  # only a token that works
         project.figma_file = key
@@ -99,13 +110,28 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         parts = {x.id for x in config.screens if x.component} if config else set()
         capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
         scale = (project.density_dpi or 160) / 160 if project.frame_unit == "px" else 1
-        suggested = {f["node_id"] for f in start.choose(frames, node, [], False)[0]} if frames and not known and node in (None, *(f["node_id"] for f in frames), *(f["page"] for f in frames)) else set()
+        sizes = [(capture.width_px / capture.density_dpi * 160 * scale, capture.height_px / capture.density_dpi * 160 * scale), (capture.width_px, capture.height_px)] if capture else []
+        nodes, suggested = {None, *(f["node_id"] for f in frames), *(f["page"] for f in frames)}, set()
+        start.arrange(frames, sizes)
+        # Looking further into one frame leaves the choice for the others as it was.
+        for linked in [*([] if known else [node]), *([inside] if inside else [])]:
+            if linked in nodes and any(f["type"] == "FRAME" or f["node_id"] == linked for f in frames):
+                suggested |= {f["node_id"] for f in start.choose(frames, linked, [], False, sizes)[0]}
+        used = set(known.values())
         for f in frames:
-            f["screen_id"] = known.get(f["node_id"]) or start.slug(f["name"]) or "screen"
-            f["checked"] = f["node_id"] in known if known else f["node_id"] in suggested
+            f["screen_id"] = known.get(f["node_id"]) or (start.screen_id(f["name"], used) if config else unused(start.slug(f["name"]) or "screen", used))
+            used.add(f["screen_id"])
+            # A large frame that was taken as one screen before: its screens instead.
+            f["checked"] = f["node_id"] in known and not f.get("board") or f["node_id"] in suggested or bool(f.get("screen")) and f["parent"] in known
+            f["shown"] = not f.get("parent") or f["checked"] or bool(f.get("screen"))
+            f["inside"] = sum(x.get("parent") == f["node_id"] for x in frames)
+            f["screens"] = sum(x.get("parent") == f["node_id"] and bool(x.get("screen")) for x in frames)
             f["component"] = known[f["node_id"]] in parts if f["node_id"] in known else start.is_component(f, frames)
             f["warning"] = None if f["component"] and config else size_warning(project, f["w"] / scale, f["h"] / scale, capture)
-        context |= {"frames": frames, "known": known, "in_repo": bool(config), "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {len(frames)} frame.",
+        counts = Counter((f["w"], f["h"]) for f in frames if f["type"] != "COMPONENT" and max(f["w"], f["h"]) >= start.SCREEN_LONG)
+        checked = {(f["w"], f["h"]) for f in frames if f["checked"]}
+        context |= {"sizes": [{"w": w, "h": h, "n": n, "on": checked == {(w, h)}} for (w, h), n in counts.most_common(12)]}
+        context |= {"frames": frames, "known": known, "in_repo": bool(config), "file_key": key, "check": {"kind": "good", "title": f"Đọc được file, có {sum(not f.get('parent') for f in frames)} frame.",
                     "text": "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}

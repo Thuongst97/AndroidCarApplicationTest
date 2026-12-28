@@ -213,12 +213,12 @@ def test_video_from_the_device_and_touches_to_it():
         await screen.send({**touch, "id": 2})
         await screen.reset()
         await screen.release()
-    seen, end = watch(scrcpy, play, display=1, wake=True, encoder="c2.android.avc.encoder", size=960)
+    seen, end = watch(scrcpy, play, display=1, wake=True, encoder="c2.android.avc.encoder", quality="smooth")
     assert seen == [("size", struct.pack(">ii", 800, 480)), ("config", b"config"), ("key", b"key"), ("delta", b"delta")]
     assert isinstance(end, live.NotReady), "it went away without a word"
     assert len(scrcpy.heard) == 5 * 32 + 1 and scrcpy.heard.count(b"\x11") >= 1
     started = scrcpy.calls[2]
-    assert {"max_size=960", "display_id=1", "power_on=true", "video_encoder=c2.android.avc.encoder"} <= set(started)
+    assert {"max_size=960", "video_bit_rate=8000000", "display_id=1", "power_on=true", "video_encoder=c2.android.avc.encoder"} <= set(started)
     assert scrcpy.calls[-1][:2] == ("forward", "--remove")
 
 

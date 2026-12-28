@@ -28,8 +28,8 @@ def slug(name: str) -> str:
 
 
 def _unnumbered(name: str) -> str:
-    """Designers number their frames to sort them: `05 Climate`."""
-    return re.sub(r"^\s*\d+[\s._-]+(?=\S)", "", name)
+    """Designers number their frames to sort them: `05 Climate`, `2.1 Climate`."""
+    return re.sub(r"^\s*\d+(\.\d+)*[\s._-]+(?=[^\s/])", "", name)
 
 
 def screen_id(name: str, used: set[str]) -> str:
@@ -45,14 +45,17 @@ def screen_id(name: str, used: set[str]) -> str:
 
 def composable_name(name: str, component: bool = False) -> str:
     """Frames named `Climate / Default` and `Climate / Off` are two states of ClimateScreen. A component is only `Climate`."""
-    words = slug(_unnumbered(name).split("/")[0]).split("_")
+    parts = _unnumbered(name).split("/")
+    words = slug(next((p for p in parts if re.search(r"[^\W\d_]", p)), parts[0])).split("_")  # `2.1 / Climate` is Climate
     pascal = "".join(w[:1].upper() + w[1:] for w in words).removesuffix("Screen")
     return f"{'Figma' if not pascal or pascal[0].isdigit() else ''}{pascal}{'' if component and pascal else 'Screen'}"
 
 
 def is_component(frame: dict, frames: list[dict]) -> bool:
     """A button or a popup on its own: a Figma component, or a frame clearly smaller than the screens of the file."""
-    screens = [(f["w"], f["h"]) for f in frames if f["type"] == "FRAME"]
+    if frame.get("screen"):
+        return False
+    screens = [(f["w"], f["h"]) for f in frames if f.get("screen") or f["type"] == "FRAME" and not f.get("parent") and not f.get("board")]
     if frame["type"] == "COMPONENT" or not screens:
         return frame["type"] == "COMPONENT"
     w, h = max(screens, key=lambda s: s[0] * s[1])
@@ -61,9 +64,47 @@ def is_component(frame: dict, frames: list[dict]) -> bool:
 
 # ---- Which frames ----------------------------------------------------------------------------------------
 
-def choose(frames: list[dict], linked: str | None, wanted: list[str], everything: bool) -> tuple[list[dict], list[dict]]:
+DISPLAYS = {(800, 480), (1024, 600), (1280, 480), (1280, 720), (1280, 800), (1920, 720), (1920, 1080), (1920, 1200), (2400, 900), (2560, 720), (2560, 1440)}
+SCREEN_LONG, SCREEN_SHORT = 480, 240  # the smallest size that can be a display
+
+
+def _is(frame: dict, sizes) -> bool:
+    return any(abs(frame["w"] - w) <= 2 and abs(frame["h"] - h) <= 2 for w, h in sizes)
+
+
+def arrange(frames: list[dict], sizes=()) -> set[tuple[int, int]]:
+    """Finds the large frames that only hold screens and notes: they get `board`, the screens in them get `screen`.
+    `sizes`: how large a screen is, when that is known, from the device or a person. Returns the sizes of the screens in boards."""
+    inside: dict[str, list[dict]] = {}
+    for f in frames:
+        f.pop("board", None), f.pop("screen", None)
+        if f.get("parent"):
+            inside.setdefault(f["parent"], []).append(f)
+    tops = [f for f in frames if f["node_id"] in inside and not f.get("parent")]
+    known = {s for s in sizes if any(_is(f, [s]) for f in frames)}
+    if not known:
+        for top in tops:
+            counts = Counter((f["w"], f["h"]) for f in inside[top["node_id"]] if max(f["w"], f["h"]) >= SCREEN_LONG and min(f["w"], f["h"]) >= SCREEN_SHORT
+                             and f["w"] * f["h"] * 1.3 <= top["w"] * top["h"])
+            display = (top["w"], top["h"]) in DISPLAYS
+            likely = [s for s, n in counts.items() if (s in DISPLAYS or s[::-1] in DISPLAYS) and (n > 1 or not display) or n > 1 and not display]
+            if likely:  # a panel in a screen can come more often than the screen, but is smaller
+                known.add(max(likely, key=lambda s: (s in DISPLAYS or s[::-1] in DISPLAYS, s[0] * s[1])))
+    found = set()
+    for top in tops:
+        if _is(top, known):
+            continue
+        for f in inside[top["node_id"]]:
+            if _is(f, known):
+                f["screen"] = top["board"] = True
+                found.add((f["w"], f["h"]))
+    return found
+
+
+def choose(frames: list[dict], linked: str | None, wanted: list[str], everything: bool, sizes=()) -> tuple[list[dict], list[dict]]:
     """The frames to use and the ones left out. Without a choice: every frame that has the size of a screen,
-    which is the size most frames have. Icons and notes on the same page have another one."""
+    which is the size most frames have. Icons and notes on the same page have another one. Of a large frame with
+    several screens, the screens."""
     if linked in {f["page"] for f in frames}:  # Figma puts the page into the link when nothing is selected
         frames, linked = [f for f in frames if f["page"] == linked] if not wanted and not everything else frames, None
     by_node = {f["node_id"]: f for f in frames}
@@ -75,13 +116,19 @@ def choose(frames: list[dict], linked: str | None, wanted: list[str], everything
         if missing:
             raise UserError(f"“{missing[0]}” không phải frame màn hình trong file này. Dùng --all để lấy mọi màn hình, "
                             "hoặc chọn bằng --frame. Xem danh sách bằng ui-match frames.")
-        return [by_node[n] for n in dict.fromkeys(nodes)], []
-    screens = [f for f in frames if f["type"] == "FRAME"]
+        arrange(frames, sizes)
+        picked = [by_node[n] for n in dict.fromkeys(nodes)]
+        if not wanted and picked[0].get("board"):
+            picked = [f for f in frames if f.get("parent") == linked and f.get("screen")]
+        return picked, []
+    arrange(frames, sizes)
+    screens = [f for f in frames if f.get("screen") or f["type"] == "FRAME" and not f.get("parent") and not f.get("board")]
     if not screens:
         raise UserError("File Figma này không có frame nào ở cấp ngoài cùng.")
-    sizes = Counter((f["w"], f["h"]) for f in screens)
-    size = max(sizes, key=lambda s: (sizes[s], s[0] * s[1]))
-    chosen = [f for f in screens if (f["w"], f["h"]) == size]
+    counts = Counter((f["w"], f["h"]) for f in screens)
+    size = max(counts, key=lambda s: (counts[s], s[0] * s[1]))
+    known = [s for s in sizes if any(_is(f, [s]) for f in screens)]
+    chosen = [f for f in screens if (_is(f, known) if known else (f["w"], f["h"]) == size or f.get("screen"))]
     return chosen, [f for f in screens if f not in chosen]
 
 

@@ -20,7 +20,7 @@ Commit thư mục này và thư mục skill. Đồng nghiệp chỉ cần chạy
 | | Windows | macOS, Linux |
 |---|---|---|
 | Mở web app | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
-| Cho máy khác cùng mở | thêm `--share` | thêm `--share` |
+| Chỉ cho máy này mở | thêm `--local` | thêm `--local` |
 | Các lệnh khác | `ui-match\ui-match.bat --help` | `sh ui-match/ui-match.sh --help` |
 
 **Cập nhật:** thay file `.whl` trong thư mục này, xóa file cũ, rồi chạy lại setup.
