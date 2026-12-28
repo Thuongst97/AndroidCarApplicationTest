@@ -410,7 +410,7 @@
       h = Math.sign(h || 1) * k * shape[1];
     }
     if (!drawing.box) {
-      drawing.box = Object.assign(document.createElement("div"), { className: "drawing" });
+      drawing.box = Object.assign(document.createElement("div"), { className: "draw-box" });
       from.paper.append(drawing.box);
     }
     const k = design.dataset.w / all.width;
@@ -731,28 +731,96 @@
 
   // ---- The live screen of a device ------------------------------------------------------------------
   // Video comes over WebRTC, touches go over a WebSocket. Both the page and the server connect again by themselves.
+  // [movie] H.264 in MP4 pieces, played as they come. Used when the network lets no WebRTC through.
+  const movie = (video, failed) => {
+    const Source = window.MediaSource || window.ManagedMediaSource; // an iPhone only has the second one
+    let source = null, buffer = null, type = "", waiting = [];
+    const next = () => {
+      if (!buffer || buffer.updating || source.readyState !== "open") return;
+      const ranges = video.buffered;
+      if (ranges.length) {
+        const end = ranges.end(ranges.length - 1), late = end - video.currentTime;
+        if (late > 0.3 || late < 0) video.currentTime = Math.max(0, end - 0.05);
+        video.playbackRate = late > 0.12 ? 1.25 : 1;
+        if (!waiting.length && ranges.start(0) < video.currentTime - 30) return buffer.remove(0, video.currentTime - 10);
+      }
+      if (!waiting.length) return;
+      const all = new Uint8Array(waiting.reduce((n, x) => n + x.byteLength, 0));
+      let at = 0;
+      for (const x of waiting) { all.set(new Uint8Array(x), at); at += x.byteLength; }
+      waiting = [];
+      try { buffer.appendBuffer(all); } catch { failed(); }
+    };
+    return {
+      start(codec) {
+        const wanted = `video/mp4; codecs="${codec}"`;
+        if (!Source?.isTypeSupported(wanted)) return failed();
+        if (buffer) { if (wanted !== type) buffer.changeType(type = wanted); return; }
+        type = wanted;
+        source = new Source();
+        source.addEventListener("sourceopen", () => {
+          buffer = source.addSourceBuffer(type);
+          buffer.addEventListener("updateend", next);
+          buffer.addEventListener("error", failed);
+          next();
+        }, { once: true });
+        video.disableRemotePlayback = true;
+        video.srcObject = null;
+        video.src = URL.createObjectURL(source);
+        video.play().catch(() => {});
+      },
+      add(data) { waiting.push(data); next(); },
+      stop() { waiting = []; buffer = null; if (video.src) URL.revokeObjectURL(video.src); video.removeAttribute("src"); },
+    };
+  };
+  // [/movie]
   const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
   const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
-    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, quality = "";
+    let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, noDirect = false, film = null, quality = "";
+    const directKey = "ui-match.live-blocked"; // when WebRTC last failed: the page then does not wait for it again for a day
+    try { noDirect = Date.now() - Number(localStorage.getItem(directKey)) < 86_400_000; } catch { /* storage is blocked */ }
     const qualityKey = `ui-match.live-quality.${box.dataset.live}`;
     try { quality = localStorage.getItem(qualityKey) || ""; } catch { /* storage is blocked */ }
     const send = (m) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
     const say = (state, text) => {
       box.dataset.state = state;
-      $("[data-live-text]", box).textContent = state !== "live" ? text : noVideo ? "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video" : "Trực tiếp";
+      $("[data-live-text]", box).textContent = state !== "live" ? text : noVideo ? "Xem bằng ảnh nên chậm: trình duyệt không phát được video H.264" : film ? "Trực tiếp qua WebSocket" : "Trực tiếp";
       $("[data-live-veil]", box).textContent = text || "";
       for (const b of $$("[data-live-key]", box)) b.disabled = state !== "live" || !!locked;
     };
 
     const waiting = (state) => (locked?.run && state !== "booting" ? BUSY : WAITING[state]);
 
-    const pictures = () => { noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); if (box.dataset.state === "live") say("live"); };
+    const pictures = () => { film?.stop(); film = null; noVideo = true; video.hidden = true; image.hidden = false; send({ t: "pictures" }); if (box.dataset.state === "live") say("live"); };
+    const judge = () => { // a browser that cannot play it after all
+      const mine = film;
+      if (mine) setTimeout(() => { if (film === mine && box.dataset.state === "live" && video.readyState < 2) pictures(); }, 6000);
+    };
+    const overSocket = () => { // the connection that the page has already
+      if (noVideo || film) return;
+      if (!(window.MediaSource || window.ManagedMediaSource)?.isTypeSupported('video/mp4; codecs="avc1.42E01E"')) return pictures();
+      const old = peer;
+      peer = null;
+      old?.close();
+      const mine = film = movie(video, () => { if (film === mine) pictures(); });
+      send({ t: "movie" });
+      if (box.dataset.state !== "live") return;
+      say("live");
+      judge();
+    };
+    const blocked = () => {
+      noDirect = true;
+      try { localStorage.setItem(directKey, Date.now()); } catch { /* storage is blocked */ }
+      overSocket();
+    };
     const call = async () => {
+      if (noVideo) return pictures();
+      if (noDirect || !window.RTCPeerConnection) return overSocket();
       // The device sends H.264; the others are helpers, such as repeated packets.
       const codecs = window.RTCRtpReceiver?.getCapabilities("video").codecs.filter((c) => /h264|rtx$/i.test(c.mimeType)) || [];
-      if (noVideo || !codecs.some((c) => /h264/i.test(c.mimeType))) return pictures();
+      if (!codecs.some((c) => /h264/i.test(c.mimeType))) return overSocket();
       const mine = peer = new RTCPeerConnection();
       const line = mine.addTransceiver("video", { direction: "recvonly" });
       line.setCodecPreferences(codecs);
@@ -764,29 +832,37 @@
         setTimeout(done, 1500);
       });
       send({ t: "offer", sdp: mine.localDescription.sdp });
-      // A firewall can block the video. Then pictures go over the connection that the page has already.
-      setTimeout(() => { if (mine === peer && mine.connectionState !== "connected") pictures(); }, 8000);
-      mine.addEventListener("connectionstatechange", () => { if (mine === peer && mine.connectionState === "failed") pictures(); });
+      // A container or a firewall can block UDP.
+      setTimeout(() => { if (mine === peer && mine.connectionState !== "connected") blocked(); }, 2500);
+      mine.addEventListener("connectionstatechange", () => { if (mine === peer && mine.connectionState === "failed") blocked(); });
     };
     const hang = () => {
       const [s, p] = [socket, peer];
       socket = peer = null;
+      film?.stop();
+      film = null;
       s?.close();
       p?.close();
     };
     const connect = () => {
       const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?serial=${encodeURIComponent(box.dataset.live)}&display=${pick.value || 0}&quality=${quality}`);
-      mine.binaryType = "blob";
-      mine.addEventListener("open", () => call().catch(pictures));
+      mine.binaryType = "arraybuffer";
+      mine.addEventListener("open", () => call().catch(overSocket));
       mine.addEventListener("message", async (e) => {
         if (mine !== socket) return;
-        if (e.data instanceof Blob) {
+        if (e.data instanceof ArrayBuffer) {
+          if (film) {
+            send({ t: "got" });
+            return film.add(e.data);
+          }
+          if (!noVideo) return;
           const old = image.src;
-          image.src = URL.createObjectURL(e.data);
+          image.src = URL.createObjectURL(new Blob([e.data], { type: "image/jpeg" }));
           if (old) URL.revokeObjectURL(old);
           return;
         }
         const m = JSON.parse(e.data);
+        if (m.codec) return film?.start(m.codec);
         if (m.answer) return peer?.setRemoteDescription({ type: "answer", sdp: m.answer });
         if (m.quality) for (const b of $$("[data-live-quality]", box)) b.setAttribute("aria-pressed", b.dataset.liveQuality === m.quality);
         if ("locked" in m) {
@@ -806,6 +882,7 @@
           size = m;
           stage.style.setProperty("--ratio", m.w / m.h);
         }
+        if (m.state === "live") judge();
         if (m.state) say(m.state, m.message || (m.state in WAITING ? waiting(m.state) : ""));
       });
       mine.addEventListener("close", () => {

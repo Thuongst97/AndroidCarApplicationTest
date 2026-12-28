@@ -51,6 +51,10 @@ class Video(MediaStreamTrack):
         self._last, self._repeats = time.monotonic(), 0
         self._send(data)
 
+    def shown(self) -> list[bytes]:
+        """What makes up the present picture, from its key frame on."""
+        return list(self._since_key)
+
     def repeat(self) -> bool:
         """Browsers ask for a key frame when nothing comes for some seconds, also when the screen just does not change.
         The same packets again are enough then, and leave the encoder of the device alone. False: only the device can help."""

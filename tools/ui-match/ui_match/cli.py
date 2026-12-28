@@ -297,6 +297,7 @@ def serve(a, first_page: str | None = None) -> int:
         note(f"Web app: {url} (Ctrl+C để dừng)")
         threading.Timer(1.5, webbrowser.open, [url]).start()
     uvicorn.run(create_app(Store(a.data), shared=not a.local), host="127.0.0.1" if a.local else "0.0.0.0", port=a.port,
+                ws_per_message_deflate=False,  # H.264 does not get smaller, only later
                 log_level="warning" if first_page else None)
     return 0
 

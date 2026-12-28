@@ -1,8 +1,6 @@
 """The web app. Everyone on the network can open it, unless someone starts it with --local."""
 from __future__ import annotations
 
-import ipaddress
-import socket
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -23,16 +21,6 @@ HERE = Path(__file__).resolve().parent
 LOCAL = {"127.0.0.1", "localhost", "::1"}
 
 
-def own_address(host: str) -> bool:
-    """An IP address or the name of this computer. A website cannot point either of them here, unlike a domain of its own."""
-    try:
-        ipaddress.ip_address(host)
-        return True
-    except ValueError:
-        name = socket.gethostname().lower()
-        return host.split(".")[0] == name or host == socket.getfqdn().lower()
-
-
 def create_app(store: Store | None = None, *, list_devices=device_service.list_devices, list_serials=device_service.list_serials,
                device_factory=device_service.Device, live_screen=live.Screen, figma_client=figma.FigmaClient,
                jobs_options: dict | None = None, shared: bool = False) -> FastAPI:
@@ -47,12 +35,15 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
 
     def allowed(connection, changes: bool = True) -> bool:
         """Other websites open in the same browser must not read or change anything here."""
+        elsewhere = changes and connection.headers.get("sec-fetch-site") == "cross-site"
+        if shared:  # any name leads here: of the computer, of a container, of a proxy in front of it that changes `host`
+            return not elsewhere
         host = urlparse(f"//{connection.headers.get('host', '')}").hostname or ""
-        if host not in LOCAL and not (shared and own_address(host)):
+        if host not in LOCAL:
             return False
         origin = connection.headers.get("origin")
         foreign = origin and urlparse(origin).netloc != connection.headers.get("host")
-        return not (changes and (foreign or connection.headers.get("sec-fetch-site") == "cross-site"))
+        return not (elsewhere or changes and foreign)
     app.state.allowed = allowed
 
     @app.middleware("http")
@@ -62,7 +53,7 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
         if not allowed(request, request.method not in ("GET", "HEAD")):
             return PlainTextResponse(t("UI Match chỉ nhận yêu cầu từ chính máy này."), 403)
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         return response

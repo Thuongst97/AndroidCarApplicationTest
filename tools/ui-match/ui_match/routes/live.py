@@ -16,7 +16,7 @@ from sqlmodel import select
 from ..i18n import LANGUAGES, current, environment, language, t
 from ..models import Project, Run, RunScreen, now
 from ..services import devices as book
-from ..services import live, rtc
+from ..services import live, mp4, rtc
 from ..services.device import DeviceError
 from ..services.runner import STALE_S
 from ..store import Store, UserError
@@ -26,6 +26,7 @@ router = APIRouter()
 log = logging.getLogger("uvicorn.error")
 CHECK_S = 3
 PATIENCE = 3  # unanswered checks in a row, of up to 20 s each, until the connection counts as lost
+BEHIND = 45  # pictures on their way to the browser over the WebSocket; more, and it starts again at a new key frame
 RECENT_S = 60  # a finished run stays on every page this long
 
 
@@ -145,6 +146,8 @@ class Viewer:
         self.foreign_test, self.last_reset = False, 0.0
         self.worked = False  # whether this connection to the device has shown a picture
         self.video = rtc.Video(self.new_key_frame)
+        self.movie: asyncio.Queue | None = None  # pictures for a browser that gets no WebRTC
+        self.size, self.on_way, self.skipping = (0, 0), 0, False
         self.sending = asyncio.Lock()
         self.background: set[asyncio.Task] = set()
 
@@ -228,11 +231,14 @@ class Viewer:
                 return checks.result()  # only ends with an error: the device does not answer any more
             kind, data = step.result()
             if kind == "size":
-                size = data
+                size, self.size = data, (int.from_bytes(data[:4]), int.from_bytes(data[4:]))
                 continue
-            self.video.feed(kind, data)
+            if self.movie:
+                self.feed_movie(kind, data)
+            elif not self.pictures:
+                self.video.feed(kind, data)
             if size and kind == "key":  # an encoder that fails does so before its first picture
-                await self.tell(state="live", w=int.from_bytes(size[:4]), h=int.from_bytes(size[4:]), locked=self.lock)
+                await self.tell(state="live", w=self.size[0], h=self.size[1], locked=self.lock)
                 size, self.worked = None, True
 
     async def check(self, device) -> None:
@@ -283,7 +289,12 @@ class Viewer:
                 self.peer, sdp = await rtc.answer(str(m.get("sdp")), self.socket.client.host, self.video, self.new_key_frame)
                 await self.tell(answer=sdp)
             elif m.get("t") == "pictures" and not self.pictures:
+                self.movie = None
                 self.pictures = asyncio.create_task(self.send_pictures())
+            elif m.get("t") == "movie" and not self.movie and not self.pictures:
+                self.start_movie()
+            elif m.get("t") == "got":
+                self.on_way = max(0, self.on_way - 1)
             else:
                 await self.touch(m)
 
@@ -303,6 +314,52 @@ class Viewer:
         if self.screen and time.monotonic() - self.last_reset > 1:
             self.last_reset = time.monotonic()
             self.later(self.screen.reset())
+
+    # Video over the WebSocket, for a network that lets no UDP through ------------------------------------
+
+    def start_movie(self) -> None:
+        self.movie, self.config = asyncio.Queue(), b""
+        shown = self.video.shown()  # a screen that does not change sends nothing new
+        for i, data in enumerate(shown):
+            self.feed_movie("delta" if i else "key", data)
+        self.skipping = not shown
+        self.later(self.send_movie(self.movie))
+        if self.peer:
+            self.later(self.peer.close())
+            self.peer = None
+        if not shown and self.screen:
+            self.later(self.screen.reset())
+
+    def feed_movie(self, kind: str, data: bytes) -> None:
+        if kind == "config":
+            self.config = data
+            return
+        if kind == "key":
+            self.skipping, data = False, self.config + data
+        elif self.movie.qsize() + self.on_way > BEHIND:
+            self.skipping = True
+            while not self.movie.empty():
+                self.movie.get_nowait()
+        if self.skipping:
+            if self.screen and time.monotonic() - self.last_reset > 1 and self.on_way < BEHIND / 3:
+                self.last_reset = time.monotonic()
+                self.later(self.screen.reset())
+            return
+        self.movie.put_nowait((kind == "key", data, self.size, time.monotonic()))
+
+    async def send_movie(self, queue: asyncio.Queue) -> None:
+        movie, told = mp4.Movie(), None
+        while self.movie is queue:
+            key, data, size, at = await queue.get()
+            pieces = movie.feed(data, key, size, at)
+            if not pieces:
+                continue
+            self.on_way += 1  # the page answers each of these
+            async with self.sending:
+                if movie.codec != told:
+                    told = movie.codec
+                    await self.socket.send_json({"codec": told})
+                await self.socket.send_bytes(b"".join(pieces))
 
     async def send_pictures(self) -> None:
         """For a network that lets no video through: slower, but it needs only the connection of the page."""

@@ -69,6 +69,9 @@ class FakeScreen:
     async def send(self, m):
         FakeScreen.sent.append((m["t"], live.message(m) and m.get("a")))
 
+    async def reset(self):
+        pass
+
     async def release(self):
         FakeScreen.released += 1
 
@@ -212,10 +215,13 @@ def test_a_device_that_starts_is_not_ready(web):
 
 def test_only_this_computer_unless_shared(store):
     from starlette.websockets import WebSocketDisconnect
-    for shared, host, status in ((False, "192.168.1.9:8000", 403), (True, "192.168.1.9:8000", 200), (True, "evil.example:8000", 403)):
+    for shared, host, status in ((False, "192.168.1.9:8000", 403), (True, "192.168.1.9:8000", 200), (True, "ui-match.team.example", 200)):
         web = TestClient(create_app(store, shared=shared), base_url=f"http://{host}")
         assert web.get("/").status_code == status
-        assert web.post("/projects", headers={"origin": "http://evil.example"}).status_code == 403
+        assert web.post("/projects", headers={"origin": "http://evil.example", "sec-fetch-site": "cross-site"}).status_code == 403
+        if shared:  # a proxy in front of it, such as the ingress of a pod, may change the host
+            assert web.post("/projects", data={"name": "a"}, headers={"origin": "https://ui-match.team.example", "accept": "application/json"}).status_code in (200, 400)
+            continue
         with pytest.raises(WebSocketDisconnect), web.websocket_connect("/live?serial=fake", headers={"host": host, "origin": "http://evil.example"}) as socket:
             socket.receive_json()
 
@@ -264,3 +270,104 @@ def test_adding_a_network_device_again_connects_it(web):
     assert web.post(f"/projects/{p}/device/restore", data={"serial": paired}).json() == {"restored": paired}
     assert web.phone.connected == before
     assert web.post(f"/projects/{p}/device/restore", data={"serial": "10.0.0.9:5555"}).status_code == 400
+
+
+# ---- Video over the WebSocket ----------------------------------------------------------------------------------
+
+CODE = b"\0\0\0\1"
+CONFIG = CODE + b"\x67\x42\xc0\x1e\x01\x02" + CODE + b"\x68\x03\x04"
+
+
+def boxes(data: bytes) -> list[tuple[str, bytes]]:
+    found = []
+    while data:
+        n = int.from_bytes(data[:4])
+        assert 8 <= n <= len(data)
+        found.append((data[4:8].decode(), data[8:n]))
+        data = data[n:]
+    return found
+
+
+def test_h264_becomes_mp4():
+    from ui_match.services import mp4
+    movie = mp4.Movie()
+    assert movie.feed(CODE + b"\x41\x01", False, (1920, 720), 0) == [], "nothing before the first key frame"
+    head, first = movie.feed(CONFIG + CODE + b"\x65\x09\x09", True, (1920, 720), 1)
+    assert movie.codec == "avc1.42c01e"
+    assert [k for k, _ in boxes(head)] == ["ftyp", "moov"] and b"\x67\x42\xc0\x1e\x01\x02" in head and struct.pack(">HH", 1920, 720) in head
+    (moof, _), (mdat, data) = boxes(first)
+    assert (moof, mdat, data) == ("moof", "mdat", struct.pack(">I", 3) + b"\x65\x09\x09"), "the settings are only in the header"
+
+    def at(piece):
+        inner = dict(boxes(dict(boxes(boxes(piece)[0][1]))["traf"]))
+        assert int.from_bytes(inner["trun"][8:12]) == piece.index(b"mdat") + 4, "where the picture begins"
+        return int.from_bytes(inner["tfdt"][4:])
+    times = [at(movie.feed(CODE + b"\x41\x01", False, (1920, 720), t)[0]) for t in (1.016, 1.017, 9)]
+    assert times == [16, 21, 71], "as they came, but a still screen leaves no gap"
+    assert len(movie.feed(CONFIG + CODE + b"\x65\x09", True, (1920, 720), 10)) == 1, "the same header is not sent again"
+    assert len(movie.feed(CONFIG + CODE + b"\x65\x09", True, (720, 1920), 10)) == 2, "the display was turned"
+
+
+def movie_viewer(monkeypatch):
+    from ui_match.routes import live as routes
+
+    class Socket:
+        sent = []
+
+        async def send_json(self, m):
+            self.sent.append(m)
+
+        async def send_bytes(self, b):
+            self.sent.append(b)
+
+    class Screen:
+        resets = 0
+
+        async def reset(self):
+            Screen.resets += 1
+    socket = Socket()
+    socket.app = type("App", (), {"state": type("State", (), {"store": None})})
+    socket.sent = []
+    viewer = routes.Viewer(socket, "fake", 0)
+    viewer.screen, viewer.size = Screen(), (1920, 720)
+    return viewer, socket, Screen
+
+
+def test_a_browser_without_webrtc_gets_the_picture_that_is_shown_now(monkeypatch):
+    async def play():
+        viewer, socket, screen = movie_viewer(monkeypatch)
+        viewer.video.feed("config", CONFIG)
+        viewer.video.feed("key", CODE + b"\x65\x09")
+        viewer.start_movie()
+        await asyncio.sleep(0.05)
+        assert socket.sent[0] == {"codec": "avc1.42c01e"} and len(socket.sent) == 2 and not screen.resets
+        for x in viewer.background:
+            x.cancel()
+    asyncio.run(play())
+
+
+def test_a_slow_connection_skips_to_a_new_key_frame(monkeypatch):
+    from ui_match.routes import live as routes
+
+    async def play():
+        viewer, socket, screen = movie_viewer(monkeypatch)
+        viewer.start_movie()
+        await asyncio.sleep(0.02)
+        assert screen.resets == 1, "nothing was shown yet, so the device is asked"
+        viewer.feed_movie("config", CONFIG)
+        viewer.feed_movie("key", CODE + b"\x65\x09")
+        for _ in range(routes.BEHIND * 2):  # the page answers nothing
+            viewer.feed_movie("delta", CODE + b"\x41\x09")
+            await asyncio.sleep(0)
+        assert viewer.on_way <= routes.BEHIND + 1 and viewer.skipping and screen.resets == 1, "no key frame while the old pictures are on their way"
+        viewer.on_way, viewer.last_reset = 0, 0.0
+        viewer.feed_movie("delta", CODE + b"\x41\x09")
+        await asyncio.sleep(0.02)
+        assert screen.resets == 2
+        before = len(socket.sent)
+        viewer.feed_movie("key", CODE + b"\x65\x09")
+        await asyncio.sleep(0.02)
+        assert len(socket.sent) == before + 1 and not viewer.skipping
+        for x in viewer.background:
+            x.cancel()
+    asyncio.run(play())
