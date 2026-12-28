@@ -334,7 +334,7 @@ def _picture(layer: dict) -> bool:
     return any(f.get("type") == "IMAGE" and f.get("visible", True) for f in layer.get("fills") or [])
 
 
-def _nameless(name: str) -> bool:
+def nameless(name: str) -> bool:
     """`Frame 12`, `Group 3`, `1920x720`, `2.1`: a name that Figma made, or that only says the size or a number."""
     return bool(re.fullmatch(r"[\d.\s]+", name)) or bool(re.fullmatch(r"(?i)(frame|group|section|instance|component|screen|image|untitled)?[\s_-]*\d*(\s*[x×]\s*\d+)?", name.strip()))
 
@@ -369,7 +369,7 @@ def inner_frames(top: dict, page: str, words: bool = False) -> list[dict]:
     times, found = Counter(layer["name"].strip() for layer, _, _ in layers), []
     for n, (layer, box, path) in enumerate(layers, 1):
         own = layer["name"].strip()
-        if _nameless(own):
+        if nameless(own):
             name = f"{top.get('name', '')} / {above(box) or n}"
         else:
             name = f"{own} / {above(box) or n}" if times[own] > 1 else own

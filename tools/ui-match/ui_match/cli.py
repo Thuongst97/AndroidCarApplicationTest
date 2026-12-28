@@ -467,6 +467,7 @@ def do_pick(a, tools):
     else:
         screens, beside = pick.split(frames, size)
         data["screens"], data["beside"] = ([pick.brief(f) | {"screen_id": taken.get(f["node_id"])} for f in x] for x in (screens, beside[:150]))
+        data["parts"] = [pick.brief(f) | {"on_screen": f["on"], "screen_id": taken.get(f["node_id"])} for f in pick.parts(frames, screens, beside)[:150]]
         data["sizes"] = [{"size": f"{w}x{h}", "frames": n} for (w, h), n in Counter((f["w"], f["h"]) for f in frames).most_common(15)]
         shown = data["screens"]
     return data, [f"{f['node_id']:<12}{f['size']:<12}{f['name']}" for f in shown], 0

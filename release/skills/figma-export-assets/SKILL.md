@@ -23,6 +23,9 @@ Run commands from the root of the app's repository, with `UI_MATCH_LANG=en`. If 
 
 Before you export, look for it in the app: an icon that is there already is reused.
 
+The whole popup or widget as one picture, with its texts: that is its test case, not an asset. Take it with `ui-match pick "<link>" "Roof popup=12:99"`
+and use `ui-match/specs/<id>.png` and `<id>.json`. `ui-match assets --screen <id>` then gives the icons in it.
+
 ## 2. Export
 
 `ui-match assets --screen <id> --json`, or `--only <name>` for single ones. Take all screens you work on in one command: icons cost one

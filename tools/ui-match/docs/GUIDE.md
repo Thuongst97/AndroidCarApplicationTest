@@ -300,6 +300,13 @@ UI Match does not rely on node ids: a screen that was copied or drawn again gets
 vector drawable, pictures as PNG. An icon on many screens is exported once. An icon with a gradient or a mask gets only the SVG, because the
 vector drawable that UI Match writes does not support these.
 
+**Popups, buttons, widgets (not a whole screen):** with the link of the whole design, the agent looks for popups itself. For one certain part, select it
+in Figma, right-click, **Copy/Paste as**, **Copy link to selection**, and tell the agent:
+
+> Use the figma-to-compose skill. Take only this popup: LINK.
+
+UI Match keeps the picture and the measures of that part in `ui-match/specs/`, and captures and compares only that composable.
+
 ## When something goes wrong
 
 | What you see | What to do |

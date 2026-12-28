@@ -19,6 +19,7 @@ from . import codegen, design, figma, region, start, workflow
 from .repo import RepoConfig, load_config, write_if_changed
 
 SIZE = re.compile(r"(\d{2,5})\s*[x×]\s*(\d{2,5})")
+POPUP = re.compile(r"(?i)pop[\s_-]?(up|over)|dialog|modal|toast|snack|overlay|tooltip|drop[\s_-]?down|bottom[\s_-]?sheet|(?<![a-z])(alert|menu|osd|hud)(?![a-z])")
 SMALL_PART = 0.6  # of the area of the display: what is smaller is a popup or a button
 
 
@@ -103,6 +104,20 @@ def split(frames: list[dict], size: tuple[int, int] | None) -> tuple[list[dict],
     def place(f):
         return f["page"], round(f["y"] / 50), f["x"]
     return sorted(screens, key=place), sorted(beside, key=place)
+
+
+def parts(frames: list[dict], screens: list[dict], beside: list[dict]) -> list[dict]:
+    """Small UI that `split` does not list: popups drawn on a screen, told by their names, and things without words beside the screens. Each once."""
+    listed = {f["node_id"] for f in (*screens, *beside)}
+    found: dict[tuple, dict] = {}
+    for f in sorted(frames, key=lambda f: -f["w"] * f["h"]):
+        same_page = [x for x in screens if x["page"] == f["page"]]
+        if f["node_id"] in listed or any(_holds(f, x) for x in same_page):
+            continue
+        on = next((x for x in same_page if _holds(x, f)), None)
+        if on and POPUP.search(f["name"]) or not on and not f["texts"] and same_page and not figma.nameless(f["name"]) and not any(x["page"] == f["page"] and _holds(x, f) for x in (*beside, *found.values())):
+            found.setdefault((f["name"], f["w"], f["h"], *f["texts"]), {**f, "on": on and on["node_id"]})
+    return list(found.values())
 
 
 def brief(f: dict) -> dict:

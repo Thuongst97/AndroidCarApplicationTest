@@ -11,6 +11,8 @@ month, so never search with a Figma MCP server, and use `--fresh` only when the 
 - `screens`: frames with the shape of the display, in reading order, each with `name`, the `title` above it, its `path` in the design,
   `size` and the `texts` on it. `screen_id` is set when the repository already has it.
 - `beside`: what lies next to the screens and has words on it: popups, but also notes, tables and headers.
+- `parts`: small UI that is not in the other two lists: popups drawn on top of a screen (`on_screen` is that screen), found by their names, and
+  drawings without words beside the screens, such as a dial or a widget.
 - `display`: the size of a screen, guessed from the design. `sizes`: the most common sizes. When `display` is wrong, or the person told you
   the real display and the design is drawn smaller, run it again with `--size 1920x720` and keep that option in every later command.
 
@@ -20,6 +22,12 @@ Take:
 
 - every frame of `screens` that shows the app, one for each state (default, off, error, pressed);
 - popups and dialogs in `beside`: they have an action or a question on them, such as `OK`, `Cancel`, `Close the sunroof?`.
+- from `parts`: a popup that is drawn on a screen, taken alone, next to the screen that shows it open; and widgets the person asked for.
+
+What is clearly smaller than the display is tested alone, without a screen around it (`component: true` in `screens.yaml`): only that composable is
+drawn, captured and compared. For a button or another small part that no list has, use the node id from its link in Figma ("Copy link to
+selection"): any layer can be taken, `"Climate / Fan button=12:99"`. A popup in a frame called `Frame 12` is not in `parts`: look at the
+pictures, or use `--find` with its text.
 
 Leave out:
 

@@ -145,3 +145,14 @@ def test_a_whole_file():
 def test_no_display_is_known():
     assert pick.display_of([]) is None and pick.split([], None) == ([], [])
     assert pick.fits_display({"w": 1, "h": 1}, None) is None
+
+
+def test_small_ui_that_is_no_screen():
+    def f(node, name, x, y, w, h, *texts):
+        return {"node_id": node, "name": name, "page": "0:1", "x": x, "y": y, "w": w, "h": h, "texts": list(texts), "title": "", "path": []}
+    frames = [f("1", "Sheet", 0, 0, 9000, 3000, "a"), f("2", "Seat", 0, 0, 1920, 720, "Seat", "OK"), f("3", "Popup / Roof", 600, 200, 600, 300, "OK"), f("4", "Left panel", 0, 0, 400, 700, "Seat"),
+              f("5", "Seat 2", 2000, 0, 1920, 720, "Seat", "OK"), f("6", "Popup / Roof", 2600, 200, 600, 300, "OK"), f("7", "Note", 0, 1000, 400, 300, "Read me"), f("8", "Dial", 1000, 1000, 300, 300),
+              f("9", "Dial inner", 1010, 1010, 250, 250), f("10", "Frame 7", 2000, 1000, 300, 300)]
+    screens, beside = pick.split(frames, (1920, 720))
+    assert [x["node_id"] for x in beside] == ["7"]
+    assert [(x["node_id"], x["on"]) for x in pick.parts(frames, screens, beside)] == [("3", "2"), ("8", None)]

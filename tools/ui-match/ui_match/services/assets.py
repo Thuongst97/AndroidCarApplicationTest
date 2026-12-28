@@ -89,7 +89,7 @@ def collect(config: RepoConfig, layers: dict[str, dict], screens: list[str]) -> 
 def name_of(asset: dict, used: set[str]) -> str:
     prefix = "ic" if asset["kind"] == "icon" else "img"
     plain = re.sub(rf"^({prefix}|icon|image|img)_+", "", start.slug(asset["name"].rpartition("/")[2] or asset["name"]))
-    if not plain or figma._nameless(asset["name"]) or re.fullmatch(r"(vector|union|subtract|ellipse|rectangle|mask_group)(_\d+)?", plain):
+    if not plain or figma.nameless(asset["name"]) or re.fullmatch(r"(vector|union|subtract|ellipse|rectangle|mask_group)(_\d+)?", plain):
         plain = f"{asset['used_in'][0]['screen_id']}_{asset['node_id'].replace(':', '_').replace(';', '_').lower()}"
     wanted = found = re.sub(r"[^a-z0-9_]", "_", f"{prefix}_{plain}")[:80]
     n = 2

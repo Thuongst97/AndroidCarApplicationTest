@@ -294,6 +294,13 @@ UI Match không dựa vào node id: designer copy hoặc vẽ lại màn hình t
 `ui-match assets --screen climate_default` tìm icon và ảnh của các element rồi xuất vào `ui-match/assets/`: icon thành SVG và Android vector drawable,
 ảnh thành PNG. Icon dùng ở nhiều màn hình chỉ xuất một lần. Icon có gradient hoặc mask chỉ có SVG, vì vector drawable của UI Match không hỗ trợ.
 
+**Popup, nút, widget (không phải cả màn hình):** đưa link tổng, agent tự tìm popup. Muốn lấy đúng một phần, trong Figma chọn nó, bấm chuột phải,
+**Copy/Paste as**, **Copy link to selection**, rồi nhắn agent:
+
+> Use the figma-to-compose skill. Take only this popup: LINK.
+
+UI Match lưu ảnh và số đo riêng của phần đó trong `ui-match/specs/`, và chỉ chụp, so sánh composable đó.
+
 ## Khi gặp lỗi
 
 | Thấy gì | Làm gì |
