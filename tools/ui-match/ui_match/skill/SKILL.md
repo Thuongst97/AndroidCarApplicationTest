@@ -30,7 +30,9 @@ write it to a file. `repo: false` is normal before step 2.
 without `node-id` or `--all` takes every screen of the file, and `--frame <node-id>` picks more than one. Designers often
 draw many screens with notes on one large frame (`2.1`, `2.2`): then each screen inside becomes its own test case and the notes
 are left out. The link of the large frame takes only its screens. Run `ui-match frames "<link>"` first and compare the list with
-the design. When it is wrong, add the size of a screen, for example `--size 1920x720`. For each frame it
+the design. When it is wrong, add the size of a screen, for example `--size 1920x720`. When one item holds a title, a version table
+and the screens, and no frame is just a screen, ask the person to drag a box around each screen on the page Designs of the web app.
+Never test the whole item as one screen. Such a screen has a `figma_node` like `12:34@200,900,960,360=1920x720`. For each frame it
 
 - declares the screen in `ui-match/screens.yaml`, which it creates when there is none;
 - saves the reference picture and the spec, and writes the test case `ui-match/cases/<id>.md`;

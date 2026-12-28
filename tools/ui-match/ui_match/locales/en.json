@@ -409,10 +409,8 @@
   "Có {{ f.screens }} màn hình bên trong, đánh dấu để lấy tất cả": "Holds {{ f.screens }} screens, tick to take all of them",
   "Hiện {{ f.inside - f.screens }} frame khác bên trong": "Show {{ f.inside - f.screens }} other frames inside",
   "Tìm sâu hơn": "Look deeper",
-  "Xem bằng ảnh nên chậm: mạng hoặc firewall chặn video": "Slow pictures: the network or a firewall blocks the video",
   "Chọn hết": "Select all",
   "Bỏ chọn": "Clear",
-  "Chưa nhận ra màn hình nào trong design này. Bấm vào những item là màn hình.": "No screen was recognised in this design. Click the items that are screens.",
   "Không tải được ảnh của design này. Vẫn chọn được bằng các khung và danh sách bên dưới.": "The picture of this design could not be loaded. The frames and the list below still work.",
   "Chọn màn hình": "Choose the screens",
   "Design này chứa nhiều item. Xem ảnh rồi chọn những item cần tạo test case.": "This design holds many items. Look at the picture and choose the ones that need a test case.",
@@ -420,7 +418,15 @@
   "Khung xanh là item sẽ lấy. Bấm vào một item trên ảnh để chọn hoặc bỏ chọn, kể cả popup.": "Items with a blue frame are taken. Click an item in the picture to add or remove it, also popups.",
   "item đã chọn": "items selected",
   "Chọn nhanh theo cỡ (không bắt buộc)": "Quick choice by size (optional)",
-  "Đánh dấu mọi item có cỡ này và bỏ dấu các item khác.": "Ticks every item of this size and clears the others."
+  "Đánh dấu mọi item có cỡ này và bỏ dấu các item khác.": "Ticks every item of this size and clears the others.",
+  "Chưa nhận ra màn hình nào trong design này. Bấm vào item là màn hình, hoặc kéo chuột quanh từng màn hình.": "No screen was recognised in this design. Click the items that are screens, or drag a box around each screen.",
+  "Kéo chuột trên ảnh để lấy đúng một vùng, làm màn hình": "Drag on the picture to take just one area, as a screen of",
+  "Cỡ tự do (popup, button)": "Any size (popup, button)",
+  "Chọn cỡ màn hình thật của xe. Khung kéo giữ đúng tỷ lệ này, nên design vẽ thu nhỏ vẫn so được.": "Choose the real size of the car's display. The box keeps this shape, so a design drawn smaller can still be compared.",
+  "Xóa khung": "Remove box",
+  "Là component": "Is a component",
+  "Xem bằng ảnh nên chậm: trình duyệt không phát được video H.264": "Shown as pictures, so it is slow: the browser cannot play H.264 video",
+  "Trực tiếp qua WebSocket": "Live over WebSocket"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -803,6 +809,9 @@
   "link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó": "link to the Figma file; the link of a frame takes only that frame, or the screens inside it",
   "mở web app, máy khác trong mạng cũng mở được": "open the web app, also for other computers on the network",
   "chỉ cho máy này mở web app": "only this computer can open the web app",
-  "Link Figma không đúng.": "The Figma link is not correct."
+  "Link Figma không đúng.": "The Figma link is not correct.",
+  "Frame “{}” ({} × {}) lớn hơn một màn hình. Nếu nó chứa nhiều màn hình, hãy chọn trên ảnh ở trang Thiết kế của web app.": "Frame “{}” ({} × {}) is larger than a screen. If it holds several screens, choose them on the picture on the Designs page of the web app.",
+  "Khung đã kéo không còn nằm trong design “{}”.": "The box that was drawn is no longer in the design “{}”.",
+  "Design đã đổi. Mở trang Thiết kế và kéo lại khung.": "The design has changed. Open the Designs page and draw the box again."
  }
 }

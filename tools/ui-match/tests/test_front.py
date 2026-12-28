@@ -2,10 +2,14 @@
 
 Needs `pip install playwright` and `playwright install chromium`; without them these tests are skipped.
 UI_MATCH_CHROMIUM=<path> uses another Chromium. UI_MATCH_JS_COVERAGE=<file> also writes down which parts of app.js ran."""
+import asyncio
+import base64
+import io
 import json
 import os
 import re
 import socket
+import struct
 import threading
 import time
 from types import SimpleNamespace
@@ -13,7 +17,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 import uvicorn
-from helpers import LAYERS, FakeFigma, fake_process, figma_frame, group, layer, make_repo, png, without
+from helpers import LAYERS, FakeFigma, fake_process, figma_frame, group, layer, make_repo, png, without, words
+from PIL import Image, ImageDraw
 from test_live import FakeScreen, Phone
 
 from ui_match.main import create_app
@@ -105,7 +110,7 @@ def tab(site, chromium):
     context = chromium.new_context(viewport=WIDE, base_url=site.url, reduced_motion="reduce")
     context.set_default_timeout(8000)
     # The fake device sends no real video. Without H.264 the page asks for pictures at once, as in a Chromium without codecs.
-    context.add_init_script("RTCRtpReceiver.getCapabilities = () => ({ codecs: [] })")
+    context.add_init_script("RTCRtpReceiver.getCapabilities = () => ({ codecs: [] }); MediaSource.isTypeSupported = () => false")
     page = context.new_page()
     page.problems = []
     page.on("console", lambda m: page.problems.append(m.text) if m.type in ("error", "warning") else None)
@@ -890,8 +895,52 @@ def test_the_downloaded_report_needs_no_server(site, tab, tmp_path):
     assert tab.evaluate("[...document.images].filter(i => i.src && i.complete && !i.naturalWidth && i.offsetParent).length") == 0
 
 
-def test_a_firewall_that_blocks_the_video(site, chromium):
-    """After a while the page asks for pictures, which need no connection of their own."""
+CLIP = base64.b64decode("""
+AAAAAQkQAAAAAWdCwAymEQwv5cBEAAADAAQAAAMAUDxQqEYAAAABaMhCATSyAAABZYiCB/kxQABCRngqB1cQnEAARv/Ig/DXm6rwLEBBEQYFjfZbgSC0WewcdVIE03iJxQAY4BjgACBBPg5PiCUQAC
+Fnh8UaVHsUAAQro4AAhTxwAD08PA4X4glEAAjz6v/n+k40z3rrvAoQEEFxgRDj6SOIC9sS1oTTmFecIwdLgxcGAASTwyL1UIuFoJjf//ugH78GKuW/h/gr6wJIQSQDB/EFSz3/T09PT08zD79hMLAm
+Gnh7Py3fD883os0cMHGiABE/Gpe28LMjf+9/ngXWF25hKxth4iXNdQVxTDHv5rjh/9giCr8aMTTPeZy9ldPM5uyn//EMLYIhreb5eNbm+Xhqeb+NbMzr0xpKf4/H+DAmbNahmDgcBgQ2m3g25ZMy/F
+qEwiUGjhAk9IZ+B7FL4rNgHicJYfBiKWUSl+VnLJmXONUf8MCgOAAagztNuHmFLDkZpfhdEDT37bf+DooRZB/hZl8WqgZxFRdLv+HwBx4cFZ+XAOAIvA9gNI5YdIcvwYlLJcv+AYPD9ffe/viIoYT5
+1/Bs5f6hgH+gVUDOXvMhZl+McZ/8N07UXeuH4DiBkDZyyty/LUKp9sQgH/BZ0oNmEjLq28AONUQ9pm5f4tYHx5TT/iJhQAGNADEQAOdHBwW4hOIAAjYnTP7UwVQyBgkJQBDhp98BLaYqPf5IGUSA8a
+AFDAABAaR1BwvxBKIABC2qmQ8B2YABJgwAAQQ0NACjqDgAR+IC0QAAsDzrYhmOCSZO39/+GADLCRgBEQ+PvAJ3SIK9twXD4OCnB7AwAGizoaUgnXgAAAABCTAAAAFBmhwP8kRVi8//AW3HAJFB5KfP
+oi/gxK5lErn8h2H/A/Z/iKtceCHd4Iw898U5+z9nfqpV+1/9aVeqVepkqHjdUUyvq31aupU8R4qoMA8vViF/l+IiP7EcSIrGVAAAAAEJMAAAAUGaKgP8vASH/CKtwnq+I/P2d4k7496Jf1r3i+8mCb
+rqX9Aoz8qmRV8+pdLv9byqNp4JqvpwwVdj9UyrwVe1Ks/Uqf+CfWDANK1/4JcsAAAAAQkwAAABQZo7A/w8fnw1rtB5Kuq6VfUy/LPMlsu/8Na9ffa+/UYp+vknCVV9c0AAAAABCTAAAAFBmkkA/w9U
+Kz6oFUX58Sr0zby9f+qVdVv+pk/W7oHXVdhkflxJfbHZfqv+lLv19+cUVc2m38nCFX9/fLAAAAABCTAAAAFBmllA/wS4NP4ZDW01AYo23/L3/4c3dzIq82p/BV/UbUfoYZGXBNVKvq3503y6Xf6lT9
+Sp+CTWviaT+EKrkgAAAAEJMAAAAUGaaYD/DJ+N9Amz68HlY56rl+ta8FxVKnhr+kmV4Jv+vz8/ptT/4eq80ob9QhV8kAAAAAEJMAAAAUGaecD/BLg+oFTfqlS8+pdLv/zzJLrf9dhr4e/nt8ut/1Kr
+9Sp+pU1z6+Jpg37hCpO78AAAAAEJMAAAAUGaiIA7wyfjngu6Mdv0HjJQRoGt/IbU2829epUZL16l1qVfPyz/PyyeAAAAAQkwAAABQZqYkDfDx+I9AmoxRN1t4Kq1fqVX6lRfB9WSM3DE8A==
+""")  # ten small pictures of H.264, made with the test pattern of ffmpeg
+
+
+def test_video_over_the_websocket_when_udp_is_blocked(site, chromium, monkeypatch):
+    """As in a container: WebRTC never connects. The same page then plays the video that comes over its WebSocket."""
+    async def packets(self):
+        yield "size", struct.pack(">ii", 192, 72)
+        for i, x in enumerate(CLIP.split(b"\0\0\0\1\x09")[1:]):
+            yield "delta" if i else "key", b"\0\0\0\1\x09" + x
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(60)
+    monkeypatch.setattr(FakeScreen, "packets", packets)
+    page = chromium.new_page()
+    if not page.evaluate("MediaSource.isTypeSupported('video/mp4; codecs=\"avc1.42E01E\"')"):
+        page.close()
+        pytest.skip("This Chromium has no H.264.")
+    problems = []
+    page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
+    page.add_init_script("RTCRtpReceiver.getCapabilities = () => ({ codecs: [{ mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1' }] });"
+                         "RTCRtpTransceiver.prototype.setCodecPreferences = () => {}; RTCPeerConnection.prototype.setRemoteDescription = async () => {};")
+    try:
+        for wait in (8, 2):  # the second time the page knows it, and does not try WebRTC first
+            page.goto(f"{site.url}/projects/{site.repo}/device")
+            expect(page.locator("[data-live-text]")).to_contain_text("WebSocket", timeout=wait * 1000)
+            until(page, "document.querySelector('[data-live] video').videoWidth === 192")
+            until(page, "document.querySelector('[data-live] video').currentTime > 0.045")  # the last picture
+            assert not page.locator("[data-live] img").is_visible()
+        assert problems == []
+    finally:
+        page.close()
+
+
+def test_a_video_that_does_not_play_becomes_pictures(site, chromium):
+    """The fake device sends no real video, so nothing appears."""
     page = chromium.new_page()
     page.add_init_script("RTCRtpReceiver.getCapabilities = () => ({ codecs: [{ mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1' }] });"
                          "RTCRtpTransceiver.prototype.setCodecPreferences = () => {}; RTCPeerConnection.prototype.setRemoteDescription = async () => {};")
@@ -909,3 +958,48 @@ def test_a_device_with_two_displays(site, tab, monkeypatch):
     choice.select_option("2")
     expect(tab.locator("[data-live]")).to_have_attribute("data-state", "live")
     assert choice.input_value() == "2"
+
+
+def test_a_box_is_drawn_around_a_screen(site, tab):
+    """An item with a title and two screens that are no layers: one flat picture."""
+    before, images = site.figma.frames, site.figma.images
+    im = Image.new("RGB", (2600, 2000), "white")
+    pen = ImageDraw.Draw(im)
+    for y in (500, 1200):
+        pen.rectangle((300, y, 1259, y + 359), fill="black")
+        pen.rectangle((300, y, 1259, y + 40), fill="blue")  # a bar inside it has clear edges too
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    site.figma.frames = {"5:0": layer("5:0", "Seat R2.4", 0, 0, 2600, 2000, words("5:1", "Ghế sưởi", 300, 440, 300, 40))}
+    site.figma.images = {"5:0": out.getvalue()}
+    try:
+        token.save(site.store, "figd_test")
+        tab.goto("/projects/new/choose?title=Drawn&link=https://www.figma.com/design/FILE/x")
+        paper = tab.locator(".design-paper")
+        until(tab, "document.querySelector('[data-design-image]')?.naturalWidth > 0")
+        assert not tab.locator('[id="take-5:0"]').is_checked(), "not all of it"
+        for y in (500, 1200):
+            tab.locator(".design-view").evaluate("(e, y) => { const p = e.firstElementChild; e.scrollTop = y / 2000 * p.offsetHeight - 40; }", y)
+            at = paper.bounding_box()
+            k = at["width"] / 2600
+            tab.mouse.move(at["x"] + 300 * k - 4, at["y"] + y * k + 3)
+            tab.mouse.down()
+            tab.mouse.move(at["x"] + 700 * k, at["y"] + (y + 100) * k)
+            tab.mouse.move(at["x"] + 1260 * k + 5, at["y"] + (y + 360) * k - 2)
+            tab.mouse.up()
+        rows = tab.locator("tr[data-drawn]")
+        expect(rows).to_have_count(2)
+        assert rows.first.locator("[data-of=screen]").input_value() == "ghe_suoi"
+        x, y, w, h = map(float, rows.first.locator("[name=node]").input_value().split("@")[1].split("=")[0].split(","))
+        assert abs(x - 300) < 1.5 and abs(y - 500) < 1.5 and abs(w - 960) < 2 and abs(h - 360) < 2, (x, y, w, h)
+        rows.last.locator("[data-undraw]").click()
+        expect(tab.locator(".mark.drawn")).to_have_count(1)
+        tab.locator("form[data-progress] button.primary").click()
+        tab.wait_for_url("**/cases")
+        assert "ghe_suoi" in tab.content() and "1920 × 720" in tab.content()
+        tab.goto(tab.url.replace("/cases", "/designs?tab=figma"))
+        tab.locator("#figma [name=link]").fill("https://www.figma.com/design/FILE/x")
+        tab.locator("#figma form[data-busy] button").click()
+        expect(tab.locator(".mark.drawn.on")).to_have_count(1)  # it is still there the next time
+    finally:
+        site.figma.frames, site.figma.images = before, images

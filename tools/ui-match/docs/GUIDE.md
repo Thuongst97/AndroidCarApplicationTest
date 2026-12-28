@@ -50,6 +50,11 @@ shows what was found, and `--size 1920x720` says how large a screen is when the 
 Notes drawn on top of a screen, inside its
 frame, still count as part of it: ignore them on **Match elements**.
 
+**A sheet with a title, a version table and the screens in one item**, as car makers draw them: choose the real size of the display above the picture, then drag a
+box around each screen. The box keeps the shape of the display and snaps to the edges of the screen, and the title above it becomes the name. The screen is
+brought to the real size, so a design drawn at half size works too. Only what is inside the box is used. **Any size** is for a popup or a button. The box stays at its
+place in the item: draw it again when the designer moves the screens.
+
 With several apps in the repository, add `--module app`. These files are created:
 
 | File | What it is |
@@ -94,7 +99,8 @@ Home and Recent apps.
 - **Choose the device** in the list at the top to see its screen. The coding agent uses the same one for its tests.
 - **Device management** shows the details of every device and deletes one from the list. A deleted device stays away until you press **Add again**.
 - **Smooth / Sharp**: Sharp sends the full size of the display, as many pictures per second as it shows. Smooth sends a smaller video, for slow devices and networks.
-  When the page says that it shows pictures instead of video, the network or a firewall blocks the video: see [the test machine](#a-test-machine-for-the-team).
+  The video comes over WebRTC (UDP). Where UDP is blocked, as in most containers, the page changes to a video over its WebSocket by itself after 2.5 seconds, and says
+  **Live over WebSocket**. Only a browser that cannot play H.264 gets slow pictures.
 - **While a test runs, control is locked**, so that nobody disturbs it. The live screen is also on the page of the run.
 - **When a coding agent runs a test**, a bar at the top of every page says so and links to the run.
 - **After a restart of the device**, the page connects again by itself.
@@ -205,8 +211,11 @@ UI Match and the devices are at one PC, and everyone else opens the web app in a
 3. Open the address of step 1 on any other computer in the same network.
 
 When Windows asks whether Python may use the network, allow it, also for public networks. If it no longer asks: **Windows Security**, **Firewall &
-network protection**, **Allow an app through firewall**, and tick both columns for Python. Without that permission other computers cannot open the page, or they see the
-screen as slow pictures instead of a video.
+network protection**, **Allow an app through firewall**, and tick both columns for Python. Without that permission other computers cannot open the page.
+
+**In a container or pod**, publish the port (`docker run -p 8000:8000 …`, or a Service) and start `ui-match serve --port 8000`. Any name or address works, also
+behind a proxy or an ingress. The proxy must let WebSockets through. The container needs `adb` and must reach the device, for example with `adb connect 192.168.1.50:5555`.
+A page that never loads means that the port is not published; the addresses that `serve` prints are those inside the container.
 
 There is no password. Everyone on the network can control the device, start runs and approve. `ui-match serve --local` keeps the web app to its own computer.
 

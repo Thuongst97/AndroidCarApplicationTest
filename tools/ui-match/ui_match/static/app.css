@@ -476,3 +476,6 @@ button.link { margin-right: 12px; padding: 0; border: 0; background: none; color
 .mark span { position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 16px; background: var(--surface); color: var(--ink); border-radius: 0 4px 0 0; }
 .mark.on span { background: var(--accent); color: #fff; }
 .mark.on span::before { content: "✓ "; }
+.design-paper { cursor: crosshair; user-select: none; }
+.mark.drawn { border-style: solid; }
+.draw-box { position: absolute; border: 2px solid var(--accent); background: rgb(11 111 140 / .15); pointer-events: none; }

@@ -48,6 +48,10 @@ và `--size 1920x720` để nói rõ cỡ màn hình khi công cụ đoán sai. 
 Chú thích vẽ đè lên màn hình, nằm bên trong frame của nó, vẫn bị tính là
 một phần của màn hình: hãy bỏ qua nó ở **Ghép thành phần**.
 
+**Một item gồm cả title, bảng version và các màn hình**, như design của các hãng xe: chọn cỡ màn hình thật của xe ở phía trên ảnh, rồi kéo chuột quanh từng màn hình.
+Khung giữ đúng tỷ lệ màn hình, tự bám vào mép màn hình, và lấy dòng chữ phía trên làm tên. Màn hình được đổi về cỡ thật, nên design vẽ nhỏ còn một nửa vẫn so được.
+Chỉ phần nằm trong khung được dùng. **Cỡ tự do** dành cho popup hoặc button. Khung nằm cố định trong item: designer dời màn hình đi chỗ khác thì kéo lại.
+
 Repo có nhiều app thì thêm `--module app`. Các file được tạo:
 
 | File | Là gì |
@@ -91,7 +95,8 @@ Trang **Device** hiện trực tiếp màn hình của device. Bấm để chạ
 - **Chọn device** trong ô chọn ở phía trên để hiện màn hình của nó. Coding agent cũng chạy test trên device đó.
 - **Quản lý device** cho xem thông tin từng device và xóa device khỏi danh sách. Device đã xóa không tự hiện lại, bấm **Thêm lại** khi cần.
 - **Mượt / Nét**: Nét gửi đúng cỡ màn hình của device, đủ số hình mỗi giây mà màn hình đó hiện. Mượt cho video nhỏ hơn, hợp với device hoặc mạng yếu.
-  Trang báo đang xem bằng ảnh nghĩa là mạng hoặc firewall chặn video: xem [máy test dùng chung](#một-máy-test-dùng-chung).
+  Video đi qua WebRTC (UDP). Nơi chặn UDP, như phần lớn container, trang tự chuyển sang video qua WebSocket sau 2,5 giây và báo
+  **Trực tiếp qua WebSocket**. Chỉ trình duyệt không phát được H.264 mới phải xem bằng ảnh chậm.
 - **Khi test đang chạy thì điều khiển bị khóa** để không ai làm hỏng kết quả. Trang của lần chạy cũng có màn hình trực tiếp.
 - **Khi agent chạy test**, mọi trang đều có thanh báo ở phía trên, kèm link tới lần chạy đó.
 - **Device reboot xong** thì trang tự nối lại.
@@ -201,7 +206,11 @@ UI Match và device ở một PC, những người khác mở web app bằng tr�
 3. Trên máy khác trong cùng mạng, mở địa chỉ ở bước 1.
 
 Khi Windows hỏi có cho Python dùng mạng không, hãy cho phép, cả với mạng Public. Nếu Windows không hỏi nữa: mở **Windows Security**,
-**Firewall & network protection**, **Allow an app through firewall**, rồi đánh dấu cả hai cột ở dòng Python. Nếu không, máy khác không mở được trang, hoặc chỉ thấy ảnh chậm thay vì video.
+**Firewall & network protection**, **Allow an app through firewall**, rồi đánh dấu cả hai cột ở dòng Python. Nếu không, máy khác không mở được trang.
+
+**Chạy trong container hoặc pod**: mở cổng ra ngoài (`docker run -p 8000:8000 …`, hoặc Service) rồi chạy `ui-match serve --port 8000`. Mở bằng tên hay địa chỉ nào cũng
+được, kể cả qua proxy hoặc Ingress, miễn là proxy cho WebSocket đi qua. Container cần có `adb` và nối được tới device, ví dụ `adb connect 192.168.1.50:5555`.
+Trang quay mãi không ra nghĩa là chưa mở cổng. Địa chỉ mà `serve` in ra là địa chỉ bên trong container.
 
 Web app không có mật khẩu. Ai trong mạng cũng điều khiển được device, chạy test và duyệt kết quả. Muốn chỉ máy đó mở được thì chạy `ui-match serve --local`.
 
