@@ -12,7 +12,6 @@ gradle.beforeProject { p ->
         def test = android.sourceSets.getByName("test")
         test.java.srcDir("$folder/src")
         if (test.hasProperty("kotlin")) test.kotlin.srcDir("$folder/src")
-        test.resources.srcDir("$folder/resources")
         // The libraries of the tests on a device, in the versions that the app was built for.
         p.configurations.named("testImplementation") { it.extendsFrom(p.configurations.getByName("androidTestImplementation")) }
         p.dependencies.add("testImplementation", "org.robolectric:robolectric:$version")
@@ -24,6 +23,17 @@ gradle.beforeProject { p ->
             new File("$folder/results.txt").append("${test.className}#${test.name}\t${result.resultType}\t${why.trim().replace('\t', ' ')}\n", "UTF-8")
         }
         outputs.upToDateWhen { false }
+        doFirst {
+            // Android 16 needs Java 21 in Robolectric, Android 15 is content with 17.
+            def java = javaLauncher.orNull?.metadata?.languageVersion?.asInt() ?: JavaVersion.current().majorVersion.toInteger()
+            if (java < 21) new File("$folder/resources").eachFileRecurse { if (it.file) it.text = it.text.replace("sdk=36", "sdk=35") }
+            classpath = p.files("$folder/resources") + classpath
+        }
+        // Robolectric downloads Android by itself, so it has to know the proxy of the company.
+        ["http", "https"].each { s -> ["proxyHost", "proxyPort", "nonProxyHosts"].each { k ->
+            def value = System.getProperty("$s.$k")
+            if (value) systemProperty("$s.$k", value)
+        } }
         systemProperty("ui-match.out", "$folder/captures")
         systemProperty("robolectric.graphicsMode", "NATIVE")
         systemProperty("robolectric.pixelCopyRenderMode", "hardware")

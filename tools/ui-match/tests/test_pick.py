@@ -1,5 +1,6 @@
 """One link of a large design: an agent sees what is in it and takes the screens, a person reviews and removes."""
 import json
+import re
 
 import httpx
 import pytest
@@ -97,7 +98,7 @@ def test_a_person_removes_what_is_not_needed(app):
     app("Seat / Heating=6:1", "Media=6:3", "Seat / Massage=6:2")
     web, review = reviewer(app)
     review("media", note_="?")
-    assert "Không cần màn hình này" in web.get("/projects/1/cases?screen=media", headers={"accept": "text/html"}).text
+    assert "Xóa luôn" in web.get("/projects/1/cases?screen=media", headers={"accept": "text/html"}).text
     ui = app.root / "app/src/main/java/com/example/climate/ui"
     assert (ui / "MediaScreen.kt").is_file()
     assert web.post("/projects/1/cases/media/drop").json()["url"] == "/projects/1/cases"
@@ -110,6 +111,27 @@ def test_a_person_removes_what_is_not_needed(app):
     assert (ui / "SeatScreen.kt").is_file()
     assert "cuối cùng" in web.post("/projects/1/cases/seat_massage/drop").json()["detail"]
     assert app("Seat / Heating=6:1")["cases"][0]["screen_id"] == "seat_heating", "it can be taken again"
+
+
+def test_the_same_decision_for_several_screens(app):
+    app("Seat / Heating=6:1", "Media=6:3", "Seat / Massage=6:2")
+    web, _ = reviewer(app)
+
+    def decide(action, *screens, **more):
+        text = web.get("/projects/1/cases", headers={"accept": "text/html"}).text
+        seen = dict(re.findall(r'name="(seen_\w+)" value="([^"]*)"', text))
+        return web.post("/projects/1/cases", data={"by": "An", "action": action, "screen": list(screens), **seen, **more})
+    kept = lambda: [x.id for x in repo.load_config(app.root).screens]  # noqa: E731
+    assert "Chưa chọn" in decide("approved").json()["detail"]
+    assert "góp ý" in decide("noted", "media").json()["detail"]
+    assert "cuối cùng" in decide("deleted", *kept()).json()["detail"] and len(kept()) == 3, "all or none"
+    assert decide("approved", "media", "seat_heating").json().get("approved") == 2
+    text = (app.root / "ui-match/approvals.json").read_text()
+    assert "media" in text and "seat_heating" in text and "seat_massage" not in text
+    assert decide("noted", "seat_massage", "media", note="Too small").status_code == 200
+    assert (app.root / "ui-match/approvals.json").read_text().count("Too small") == 2
+    page = web.get(decide("deleted", "media", "seat_massage").json()["url"], headers={"accept": "text/html"}).text
+    assert kept() == ["seat_heating"] and "Đã xóa 2 test case." in page
 
 
 def test_what_is_wrong_is_said(app):

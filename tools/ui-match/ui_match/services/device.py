@@ -7,6 +7,7 @@ import re
 import shutil
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from .elements import Node, flatten
 from .normalize import px_to_dp
 from .process import Done, run
 
+LISTED_S = 6  # a page does not wait longer for a device whose connection is gone
 PNG = b"\x89PNG\r\n\x1a\n"
 PACKAGE = re.compile(r"[A-Za-z][\w]*(\.[A-Za-z][\w]*)+")
 
@@ -64,13 +66,14 @@ def list_serials(runner: Runner = run, adb: str | None = None) -> list[str]:
 
 def list_devices(runner: Runner = run, adb: str | None = None) -> list[DeviceInfo]:
     """The devices that answer. One that is still starting must not hide the others."""
-    found = []
-    for serial in list_serials(runner, adb):
+    def ask(serial: str) -> DeviceInfo | None:
         try:
-            found.append(Device(serial, runner, adb).info())
+            return Device(serial, runner, adb).info(timeout=LISTED_S)
         except DeviceError:
-            pass
-    return found
+            return None
+    serials = list_serials(runner, adb)
+    with ThreadPoolExecutor(8) as pool:
+        return [d for d in pool.map(ask, serials) if d]
 
 
 class Device:
@@ -99,19 +102,22 @@ class Device:
     def shell(self, *args: str, timeout: float = 60) -> str:
         return self.adb("shell", *args, timeout=timeout).text.strip()
 
-    def info(self) -> DeviceInfo:
-        size, density = self.shell("wm", "size"), self.shell("wm", "density")
+    def info(self, timeout: float = 60) -> DeviceInfo:
+        def shell(*args: str) -> str:
+            return self.shell(*args, timeout=timeout)
+
+        size, density = shell("wm", "size"), shell("wm", "density")
         sizes = re.findall(r"(\d+)x(\d+)", size)
         densities = re.findall(r"density:\s*(\d+)", density)
         if not sizes or not densities:
             raise DeviceError(f"Không đọc được độ phân giải của {self.serial}. Thử rút cáp và cắm lại.")
         # The last line is the override, when there is one.
         width, height = (int(v) for v in sizes[-1])
-        ids = re.findall(r"^Display (\d+) .*?(?:displayName=\"([^\"]*)\")?\s*$", self.shell("dumpsys", "SurfaceFlinger", "--display-id"), re.M)
-        return DeviceInfo(self.serial, self.shell("getprop", "ro.product.model") or self.serial, width, height, int(densities[-1]),
-                          self.shell("getprop", "ro.build.display.id"),
+        ids = re.findall(r"^Display (\d+) .*?(?:displayName=\"([^\"]*)\")?\s*$", shell("dumpsys", "SurfaceFlinger", "--display-id"), re.M)
+        return DeviceInfo(self.serial, shell("getprop", "ro.product.model") or self.serial, width, height, int(densities[-1]),
+                          shell("getprop", "ro.build.display.id"),
                           [{"id": i, "name": n or f"Màn hình {k + 1}"} for k, (i, n) in enumerate(ids)],
-                          self.shell("getprop", "ro.build.version.release"))
+                          shell("getprop", "ro.build.version.release"))
 
     # Quick capture ------------------------------------------------------------------------------------
 

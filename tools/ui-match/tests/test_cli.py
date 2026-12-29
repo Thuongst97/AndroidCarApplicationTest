@@ -42,17 +42,17 @@ def test_the_whole_flow_and_its_exit_codes(ui, tmp_path):
     assert ui("gen")[0] == 0
     code, status = ui("status", "--json")
     assert code == 0 and status == {"schema_version": 1, "screens": [
-        {"screen_id": "climate_default", "state": "IMPLEMENTED", "missing_tags": [], "needs_confirmation": True, "next_step": "confirm_mapping"}]}
+        {"screen_id": "climate_default", "state": "IMPLEMENTED", "missing_tags": [], "needs_confirmation": True, "next_step": "run"}]}
     confirm(ui)
-    code, data = ui("run", "--build", "--json", "--out", str(tmp_path / "report"))
+    code, data = ui("run", "--on-device", "--build", "--json", "--out", str(tmp_path / "report"))
     assert code == 0 and data["result"] == "PASS" and data["report_url"].startswith("http://127.0.0.1:8000/runs/")
     assert (tmp_path / "report/report.html").is_file() and json.loads((tmp_path / "report/report.json").read_text(encoding="utf-8")) == data
     ui.device.layers = without("btn_temp_up")
-    assert ui("run", "--build", "--fix-round", "1")[0] == 1
-    assert ui("run", "--build", "--fix-round", "2")[0] == 1
+    assert ui("run", "--on-device", "--build", "--fix-round", "1")[0] == 1
+    assert ui("run", "--on-device", "--build", "--fix-round", "2")[0] == 1
     assert "không giảm lỗi" in ui.err
     ui.device.broken = {"climate_default"}
-    assert ui("run", "--build")[0] == 2
+    assert ui("run", "--on-device", "--build")[0] == 2
     ui.device.broken, ui.device.layers = set(), FakeDevice().layers
     assert ui("verify")[0] == 0
 
@@ -62,14 +62,14 @@ def test_mistakes_are_errors(ui):
     assert ui("status", "--screen", "nope")[0] == 2
     assert ui("status", "--project", "unknown")[0] == 2
     with pytest.raises(SystemExit) as e:
-        ui("run", "--build", "--fix-round", "4")
+        ui("run", "--on-device", "--build", "--fix-round", "4")
     assert e.value.code == 2
 
 
 def test_several_devices_share_one_build(ui, tmp_path):
     ui("sync"), ui("gen"), confirm(ui)
     ui.serials = ["A1", "192.168.0.5:5555"]
-    assert ui("run", "--build")[0] == 2, "which device has to be said"
+    assert ui("run", "--on-device", "--build")[0] == 2, "which device has to be said"
     code, data = ui("run", "--build", "--all-devices", "--json", "--out", str(tmp_path / "report"))
     assert (code, data["result"], [r["device"] for r in data["runs"]]) == (0, "PASS", ui.serials)
     assert data["report_url"].endswith(f"/batches/{data['runs'][0]['run_id']}")

@@ -105,8 +105,12 @@ def test_classify(args, state):
 
 
 def test_next_steps_of_an_implemented_screen(flow):
+    flow.sync(), flow.gen()
+    assert flow.status()["next_step"] == "run", "the mapping can wait until there is a picture"
+    flow.run()
     assert flow.status()["next_step"] == "confirm_mapping"
-    flow.ready()
+    flow.confirm()
+    flow.edit(SCREEN, "Box(", "Box( ")
     assert (flow.status()["state"], flow.status()["next_step"]) == ("IMPLEMENTED", "run")
     flow.run()
     assert flow.status()["next_step"] == "review"

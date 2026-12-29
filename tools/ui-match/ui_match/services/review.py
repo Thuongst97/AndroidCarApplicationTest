@@ -80,10 +80,19 @@ def _decisions(store: Store, project_id: int) -> str:
         return repr((project.approved, project.lock_hash, [(x.name, x.mapping) for x in screens_of(s, project_id)]))
 
 
+def _steps(store: Store, s, project: Project) -> dict[str, dict]:
+    """A screen that the app already has needs no approval to go on, but whoever opens the review wants an answer for it."""
+    rows = {r["screen_id"]: r for r in pipeline.status(store, s, project, workflow.config_of(project))}
+    for name, r in rows.items():
+        if f"cases:{name}" not in project.approved and r["next_step"] not in WAITS and not r.get("problem"):
+            r["next_step"] = "review_cases"
+    return rows
+
+
 def look(store: Store, project_id: int, names: list[str]) -> dict:
     with store.session() as s:
         project = s.get(Project, project_id)
-        rows = {r["screen_id"]: r for r in pipeline.status(store, s, project, workflow.config_of(project))}
+        rows = _steps(store, s, project)
     steps = {n: rows[n]["next_step"] for n in names if n in rows}
     return {"done": not any(x in WAITS for x in steps.values()),
             "waiting": [n for n, x in steps.items() if x in WAITS],
@@ -96,7 +105,7 @@ def path_for(store: Store, project_id: int, names: list[str]) -> str:
     """The page of the first screen that waits."""
     with store.session() as s:
         project = s.get(Project, project_id)
-        steps = {r["screen_id"]: r["next_step"] for r in pipeline.status(store, s, project, workflow.config_of(project)) if r["screen_id"] in names}
+        steps = {n: r["next_step"] for n, r in _steps(store, s, project).items() if n in names}
     name = next((n for n in names if steps.get(n) in WAITS), None)
     kind = "mapping" if steps.get(name) == "confirm_mapping" else "cases"
     return f"/projects/{project_id}/{kind}" + (f"?screen={name}" if name else "")

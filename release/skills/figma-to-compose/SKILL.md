@@ -1,13 +1,13 @@
 ---
 name: figma-to-compose
-description: Build or check an Android Jetpack Compose screen from a Figma design, end to end. Reads the Figma frame, generates and writes the Compose tests, implements the UI, runs the tests on a connected device, compares the result with Figma and gives a report. Use when the user gives a Figma link and wants the screen built, tested or checked, or asks to run UI Match.
+description: Build or check an Android Jetpack Compose screen from a Figma design, end to end. Reads the Figma frame, generates and writes the Compose tests, implements the UI, runs the tests, compares the result with Figma and gives a report. Use when the user gives a Figma link and wants the screen built, tested or checked, or asks to run UI Match.
 argument-hint: "[Figma link] [how the screen should behave]"
 ---
 
 # UI Match full workflow: Figma → tests → implementation → test run → report
 
 Do the whole flow yourself with the `ui-match` command. It reads Figma, generates the tags and the
-capture tests, runs them on the device and scores the result. You write the behaviour tests and the UI
+capture tests, runs them on this computer with Robolectric and scores the result. A device is needed only in step 7. You write the behaviour tests and the UI
 code. It is the only source of design data and scores: do not read the frame another way, and do not
 judge by eye whether a screen matches.
 
@@ -20,9 +20,23 @@ repository, then `python -m ui_match`. If nothing works, stop and ask the person
 
 ## 1. Check the machine
 
-`ui-match doctor --json`. Repair what you can. The person has to do these: connect a device, and save the
+`ui-match doctor --json`. Repair what you can. The person has to do this: save the
 Figma token with `ui-match token` in their own terminal. Never ask for the token in chat, print it or
-write it to a file. `repo: false` is normal before step 2.
+write it to a file. `repo: false` is normal before step 2, and a missing
+device is fine until step 7.
+
+### New, already built, or updated?
+
+The person often sends a link without saying which. Find out yourself before you create or change anything:
+
+| What you find | Do |
+|---|---|
+| No `ui-match/screens.yaml` | Go on with step 2. The app can still have these screens: see the last row. |
+| `screens.yaml` has screens | Run `ui-match updates "<link>" --json` first and follow the skill `figma-sync-design`. `same`: the design did not change, so do not touch the UI code. `changed` or `picture`: only those parts. Frames in `new` that are new screens: step 2, only for them. |
+| Another Figma file than `figma_file` in `screens.yaml` | Stop and ask the person: one repository uses one Figma file. |
+| The app has the screen, but `screens.yaml` does not | Step 2 with the existing composable (search the code for its texts and its name), never a second screen. Then add only missing tags, run, and report. Change its UI only after the person agrees. |
+
+Tell the person in one line which case it is, for example "4 screens are built and unchanged, 1 changed, 2 are new".
 
 ## 2. Test cases from Figma
 
@@ -55,8 +69,7 @@ Then:
    [references/screens-yaml.md](references/screens-yaml.md). Frames named `Climate / Default` and `Climate / Off` become two states of
    one screen, so they need different fixtures. Run `ui-match gen --json` again.
 
-When the user only wants test cases, stop here: give the list with the path of each case and picture, and say
-that the **Test case** page of `ui-match serve` shows them too.
+When the user only wants test cases, use the skill `figma-test-cases` instead: it ends after the review.
 
 
 One frame is one state of a screen (default, off, error). Figma calls are limited on some plans, so read the design once
@@ -82,7 +95,7 @@ minutes. Before you run it, tell the person in one message: the address (`http:/
 `other_urls`), how many screens and behaviour cases there are, and which cases you assumed, one line each. When your terminal
 stops commands earlier than that, use `--wait 1` and repeat.
 
-The person compares each screen with its picture and its icons, leaves a note where something is wrong, presses **Approve this screen**, or removes a
+The person compares each screen with its picture and its icons, presses **Approve**, or writes what is wrong and presses **Reject**, or removes a
 screen that you took too many. The page updates by itself when you change something. The answer:
 
 | Field | Do |
@@ -92,7 +105,7 @@ screen that you took too many. The page updates by itself when you change someth
 | `removed` | The person does not want this screen. Do not take it again. |
 | `waiting` | Not decided yet. Run the command again. After three times without a decision, end with the address, and say that you go on when they write to you. |
 
-A screen that the app already has says `confirm_mapping`: there the person checks the pairs on the **Match elements** page and confirms.
+A screen can say `confirm_mapping` after its first run: there the person checks the pairs on the **Match elements** page, which only Verify needs. Do not wait for it.
 Never approve the cases or confirm the mapping yourself, and do not build a screen that is still in `waiting`. When no screen waits, the command
 ends at once: go on.
 
@@ -106,7 +119,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 
 | state | Do |
 |---|---|
-| `NEW` | Run `ui-match run --screen <id> --build --json` once on the empty composable: it must give **FAIL** with `presence` findings, and your behaviour tests must fail on an assertion. ERROR or PASS is wrong: fix that first. Then implement from the spec and the PNG. |
+| `NEW` | Run `ui-match run --screen <id> --json` once on the empty composable: it must give **FAIL** with `presence` findings, and `violations` must list your behaviour tests, each failed on an assertion. ERROR or PASS is wrong: fix that first. Then implement from the spec and the PNG. |
 | `PARTIAL` | For each of the `missing_tags`, look for the component first. If the screen already has it, only add the tag. Write it only when it is not there. |
 | `CHANGED` | `ui-match changes --screen <id> --json` lists what the designer changed. Edit only those parts. |
 | `IMPLEMENTED` | Do not touch UI code. Run, then report. Fix findings only after the person agrees. |
@@ -116,6 +129,7 @@ Act on `state` and `next_step` of `ui-match status --json`:
 | `edit_cases` | The notes of the person (`cases.notes`), step 4. |
 | `implement` | The table above. |
 | `run` | Step 6. |
+| `confirm_mapping` | Go on with your work. Tell the person at the end, before step 7. |
 | `review` | Give the person `report_url`. Continue with other screens. |
 | `done` | Nothing. |
 
@@ -129,17 +143,20 @@ Code rules:
 
 ## 6. Run and fix
 
-`ui-match run --screen <id> --build --json`, and run your behaviour tests. With several devices connected,
-the one chosen on the **Device** page is used; `--device <serial>` or `--all-devices` overrides it.
+`ui-match run --screen <id> --json`. It draws the screen on this computer with Robolectric, without a device or an APK, compares it with
+Figma, and runs the behaviour tests that `ui-match/behaviour/<id>.yaml` names. A behaviour test that did not pass is in `violations`,
+and makes the run **FAIL** although the picture is right.
 
-Without a device, or for quick fix rounds, use `ui-match run --screen <id> --robolectric --json`: it draws the screen on this
-computer and needs no APK. It counts as a fix round like any other run. Your behaviour tests and step 7 still need a device.
+In the last round of a screen add `--open`: the web app then shows the UI on top of the Figma picture.
+
+If Robolectric cannot draw the screen (native code of the car, a map, a video), add `--on-device`. That builds the APK and uses the device chosen
+on the **Device** page; `--device <serial>` or `--all-devices` overrides it. Behaviour tests do not run there, only in Robolectric and in step 7.
 
 | Exit code | Meaning | Do |
 |---|---|---|
 | 0 | PASS | Next screen. |
-| 1 | FAIL: the UI differs | Fix the code, highest severity first. Run again with `--fix-round <1..3>`. |
-| 2 | ERROR: could not compare | Not a fix round. Repair the build, the device or the settings. |
+| 1 | FAIL: the UI differs, or a behaviour test did not pass | Fix the code, highest severity first. Run again with `--fix-round <1..3>`. |
+| 2 | ERROR: could not compare | Not a fix round. Repair the build or the settings. |
 
 `causes` in the JSON puts findings together that most likely have one cause: fix the cause, not each finding.
 `together`: the same offset, look at their shared container or spacing. `font`: another font than in Figma. `numbers`: maybe
@@ -150,7 +167,8 @@ when another screen gets worse. Then keep the report and list what is left.
 
 ## 7. Verify and hand over
 
-When every screen in scope passes: `ui-match verify --json --out ui-match-report`. It builds clean, runs
+When every screen in scope passes, a device or an emulator is needed: `ui-match doctor --json` shows whether one is connected. Without one, end here
+with the report of step 6 and say that Verify is left. With one: `ui-match verify --json --out ui-match-report`. It builds clean, runs
 everything again, checks that nothing generated or confirmed was changed, and runs the tests of the
 repository. Every approved case needs a `test` that passes. Do not commit `ui-match-report`.
 

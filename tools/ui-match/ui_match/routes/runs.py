@@ -4,7 +4,7 @@ import asyncio
 import json
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlmodel import select
 from starlette.concurrency import run_in_threadpool
@@ -15,7 +15,7 @@ from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen,
 from ..services import report, robolectric, runner, workflow
 from ..services.compare_spec import percent
 from ..store import UserError, iso, latest_capture, screens_of
-from .common import S, St, devices, find, go, page, wants_json
+from .common import S, Sent, St, devices, find, go, page, picture, wants_json
 
 router = APIRouter()
 
@@ -30,18 +30,17 @@ def live_serial(run: Run) -> str | None:
 
 
 @router.get("/projects/{project_id}/run")
-def run_page(request: Request, project_id: int, s: S):
+def run_page(request: Request, project_id: int, s: S, where: str = "here"):
     project = find(s, Project, project_id)
     found, problem = devices(request)
-    return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem,
+    return page(request, "run_new.html", project=project, page="run", devices=found, device_error=problem, on_device=where == "device" and bool(found),
                 chosen=project.device if any(d["serial"] == project.device for d in found) else found[0]["serial"] if found else None,
                 screens=[(x.name, bool(latest_capture(s, x.id))) for x in screens_of(s, project.id)])
 
 
 @router.post("/projects/{project_id}/runs")
-async def start(request: Request, project_id: int, s: S, store: St):
+def start(request: Request, project_id: int, s: S, store: St, form: Sent):
     project = find(s, Project, project_id)
-    form = await request.form()
     names = form.getlist("screen")
     screens = [x for x in screens_of(s, project.id) if not names or x.name in names]
     source = "compose" if form.get("source") == "compose" else "existing"
@@ -54,10 +53,12 @@ async def start(request: Request, project_id: int, s: S, store: St):
         screens = [x for x in screens if config and config.screen(x.name)]
     elif missing := [x.name for x in screens if not latest_capture(s, x.id)]:
         raise UserError(f"Chưa có ảnh từ device cho: {', '.join(missing)}. Vào trang Device, chụp các screen này rồi chạy lại.")
-    serials = form.getlist("serial") if source == "compose" else [None]
+    serials = [str(x) for x in form.getlist("serial")] if source == "compose" else [None]
+    if form.get("where") == "here" and source == "compose" and kind != "verify":
+        serials = [robolectric.SERIAL]
     if not serials:
         raise UserError("Chưa chọn device để chạy Compose test.")
-    runs = runner.create_batch(s, project, screens, [x and str(x) for x in dict.fromkeys(serials)], kind=kind, source=source, build=bool(form.get("build")))
+    runs = runner.create_batch(s, project, screens, list(dict.fromkeys(serials)), kind=kind, source=source, build=bool(form.get("build")))
     s.commit()
     for run in runs:
         request.app.state.jobs.start(run.id, run.serial)
@@ -88,6 +89,13 @@ def batch_page(request: Request, batch: int, s: S):
 def rows_of(s, run: Run) -> list[dict]:
     return [{"screen_id": r.name, "result": r.status, "error": r.error,
              "score": views.score(r.kind, r.passed, r.total, report.not_checked_count(r)) if r.kind else None} for r in report.run_screens(s, run.id)]
+
+
+def result_page(run: Run, screen_ids: list[int]) -> str | None:
+    """Where a run with Robolectric leads by itself: to the overlay. After an error the log says more."""
+    if run.serial != robolectric.SERIAL or run.status not in ("PASS", "FAIL"):
+        return None
+    return f"/runs/{run.id}/screens/{screen_ids[0]}" if len(screen_ids) == 1 and not run.violations else f"/runs/{run.id}/report"
 
 
 def done_count(rows: list[dict]) -> int:
@@ -122,17 +130,18 @@ def run_progress(request: Request, run_id: int, s: S):
 
 @router.get("/runs/{run_id}/events")
 async def events(request: Request, run_id: int, store: St, skip: int = 0):
-    def read(after: int) -> tuple[list[RunEvent], Run | None, list[dict], int]:
+    def read(after: int) -> tuple[list[RunEvent], Run | None, list[dict], int, list[int]]:
         with store.session() as s:
             run = s.get(Run, run_id)
             found = s.exec(select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.id > after).order_by(RunEvent.id)).all()
-            return found, run, rows_of(s, run) if run else [], len(s.get(Project, run.project_id).known_tests) if run else 0
+            ids = [r.id for r in report.run_screens(s, run_id)]
+            return found, run, rows_of(s, run) if run else [], len(s.get(Project, run.project_id).known_tests) if run else 0, ids
 
     async def stream():
         after, left, shown = 0, skip, None
         while not await request.is_disconnected():
             # The CLI may be the one running, so progress is read from the shared database.
-            found, run, rows, known_tests = await run_in_threadpool(read, after)
+            found, run, rows, known_tests, ids = await run_in_threadpool(read, after)
             if run is None:
                 break
             for e in found:
@@ -147,7 +156,7 @@ async def events(request: Request, run_id: int, store: St, skip: int = 0):
                 html = environment(language()).get_template("_run_rows.html").render(screens=rows)
                 yield f"event: progress\ndata: {json.dumps({**state, 'rows': html})}\n\n"
             if run.finished:
-                yield "event: end\ndata: {}\n\n"
+                yield f"event: end\ndata: {json.dumps({'next': result_page(run, ids)})}\n\n"
                 break
             await asyncio.sleep(0.5)
 
@@ -182,12 +191,12 @@ def screen_report(request: Request, run_id: int, rs_id: int, s: S, store: St):
 
 
 @router.get("/run-screens/{rs_id}/{what}.png")
-def run_image(rs_id: int, what: str, s: S, store: St):
+def run_image(request: Request, rs_id: int, what: str, s: S, store: St):
     rs = find(s, RunScreen, rs_id)
     path = store.run_file(rs.run_id, rs.id, what) if what in ("design", "device", "diff") else None
     if not path or not path.is_file():
         raise HTTPException(404, t("Không có ảnh."))
-    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-cache"})
+    return picture(request, path)
 
 
 @router.get("/runs/{run_id}/export")
@@ -214,10 +223,39 @@ def review(finding_id: int, body: ReviewIn, s: S):
     return {"status": f.status, "screen_result": rs.status}
 
 
+class ReviewManyIn(ReviewIn):
+    ids: list[int]
+
+
+@router.patch("/findings")
+def review_many(body: ReviewManyIn, s: S):
+    """The same decision for every ticked finding: all of them or none."""
+    for finding_id in dict.fromkeys(body.ids):
+        runner.review(s, find(s, Finding, finding_id), body.status, body.by, body.reason)
+    s.commit()
+    return {"reviewed": len(set(body.ids))}
+
+
+@router.post("/runs/{run_id}/verify")
+def verify_all(run_id: int, s: S, store: St, form: Sent):
+    """Every screen of the run that can be verified."""
+    run = find(s, Run, run_id)
+    for rs in report.run_screens(s, run.id):
+        if report.screen_view(store, s, run, rs, image_url)["can_verify"]:
+            _verify(s, store, rs.id, form)
+    s.commit()
+    return go(f"/runs/{run.id}/report")
+
+
 @router.post("/screen-runs/{rs_id}/verify")
-async def verify_screen(request: Request, rs_id: int, s: S, store: St):
+def verify_screen(rs_id: int, s: S, store: St, form: Sent):
     """The last step belongs to a person: the CLI has no command for it."""
-    form = await request.form()
+    rs = _verify(s, store, rs_id, form)
+    s.commit()
+    return go(f"/runs/{rs.run_id}/screens/{rs.id}")
+
+
+def _verify(s, store, rs_id: int, form) -> RunScreen:
     by = str(form.get("by") or "").strip()
     rs = find(s, RunScreen, rs_id)
     run, project, screen = find(s, Run, rs.run_id), find(s, Project, find(s, Run, rs.run_id).project_id), find(s, Screen, rs.screen_id)
@@ -230,5 +268,4 @@ async def verify_screen(request: Request, rs_id: int, s: S, store: St):
     screen.verified = {"spec_hash": design.spec_hash, "by": by, "at": iso(now()), "build": run.device_build, "version": design.version, "run_id": run.id}
     s.add(screen)
     workflow.save_approvals(s, project)
-    s.commit()
-    return go(f"/runs/{run.id}/screens/{rs.id}")
+    return rs

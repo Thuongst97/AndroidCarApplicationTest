@@ -63,7 +63,7 @@ def test_every_screen_gets_a_case_a_picture_and_a_red_test(ui):
     assert len(data["todo"]) == 1 and "fixture" in data["todo"][0], "two states of one screen"
     code, status = ui("status", "--json")
     assert {(x["state"], x["next_step"]) for x in status["screens"]} == {("NEW", "review_cases")}
-    code, data = ui("run", "--screen", "home", "--build", "--json")
+    code, data = ui("run", "--on-device", "--screen", "home", "--build", "--json")
     assert code == 1 and {f["check"] for f in data["screens"][0]["findings"]} == {"presence"}
 
 
@@ -269,11 +269,34 @@ def test_review_in_the_web_app(new):
     assert web.get(f"/projects/{p}/cases").status_code == 400
 
 
-def test_a_screen_the_app_already_has_is_not_reviewed_here(flow):
+def test_every_screen_can_be_approved_or_rejected(flow):
     from test_web import Web
     flow.sync(), flow.gen()
-    assert flow.status()["next_step"] == "confirm_mapping"
-    assert 'name="by"' not in Web(flow.store).get(f"/projects/{flow.project.id}/cases").text
+    assert flow.status()["next_step"] == "run"
+    from ui_match.services import review
+    web, at, html = Web(flow.store), f"/projects/{flow.project.id}/cases", {"accept": "text/html"}
+    text = web.get(at).text
+    assert 'value="yes"' in text and 'value="no"' in text and "Chờ duyệt" in text, "also of a screen that the app already has"
+    assert review.look(flow.store, flow.project.id, ["climate_default"])["waiting"] == ["climate_default"], "the agent waits for the answer"
+    data = {"by": "An", "seen": re.search('name="seen" value="(.*?)"', text)[1]}
+    r = web.post(f"{at}/climate_default", data={**data, "decision": "no", "note_": " "}, headers=html)
+    assert r.status_code == 400 and "Ghi chỗ sai" in r.text
+    assert "Chờ agent sửa" in web.post(f"{at}/climate_default", data={**data, "decision": "no", "note_": "Wrong frame"}, headers=html).text
+    assert review.look(flow.store, flow.project.id, ["climate_default"])["edit"][0]["notes"] == {"": "Wrong frame"}
+    assert "Đã duyệt bởi An" in web.post(f"{at}/climate_default", data={**data, "decision": "yes", "note_": ""}, headers=html).text
+    assert review.look(flow.store, flow.project.id, ["climate_default"])["done"]
+
+
+def test_a_project_without_a_repository_is_reviewed_too(store):
+    from test_web import Web
+    web = Web(store)
+    p = web.project(name="alone")
+    web.upload(p)
+    at = f"/projects/{p}/cases"
+    seen = re.search('name="seen" value="(.*?)"', web.get(at).text)[1]
+    html = {"accept": "text/html"}
+    assert "Chờ agent sửa" in web.post(f"{at}/climate", data={"by": "An", "seen": seen, "decision": "no", "note_": "Old"}, headers=html).text
+    assert "Đã duyệt bởi An" in web.post(f"{at}/climate", data={"by": "An", "seen": seen, "decision": "yes"}, headers=html).text
 
 
 def test_a_new_app_from_the_web(ui, store):

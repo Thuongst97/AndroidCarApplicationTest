@@ -14,7 +14,7 @@ LINK = "https://www.figma.com/design/FILE/Climate?node-id=1-1"
 
 
 def test_several_devices_at_once(ui, tmp_path):
-    ui("sync"), ui("gen"), ui("run", "--build")
+    ui("sync"), ui("gen"), ui("run", "--on-device", "--build")
     confirm(ui)
     ui.serials = ["10.0.0.5:5555", "B2"]
     code, data = ui("run", "--build", "--all-devices", "--json", "--out", str(tmp_path / "out"))
@@ -34,7 +34,7 @@ def test_which_devices_are_taken():
 
 def test_what_changed_in_the_design(ui):
     assert ui("changes", "--screen", "climate_default")[0] == 2 and "chưa có spec" in ui.err
-    ui("sync"), ui("gen"), ui("run", "--build")
+    ui("sync"), ui("gen"), ui("run", "--on-device", "--build")
     confirm(ui)
     assert ui("verify")[0] == 0
     code, out = ui("changes", "--screen", "climate_default")

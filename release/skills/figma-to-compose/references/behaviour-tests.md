@@ -17,8 +17,8 @@ from Figma. Write in the language the user writes in, short, without code or tag
 ```
 
 - One behaviour in each case. Cover each interactive layer of the spec, and each state that has its own frame.
-- After the review add `test: com.example.climate.ui.ClimateScreenTest#tempUp_tapped_raisesByHalfADegree`. It must be a test that
-  runs on the device. Adding `test` needs no new review, any other change does.
+- After the review add `test: com.example.climate.ui.ClimateScreenTest#tempUp_tapped_raisesByHalfADegree`. It must be a test in
+  `src/androidTest` that runs in Robolectric and on a device. Adding `test` needs no new review, any other change does.
 - `ui-match verify` fails when a case is not approved, has no `test`, or that test does not pass.
 
 ## The tests
@@ -31,6 +31,7 @@ states drawn in Figma. A static frame does not say what a tap does. Test the obv
 disabled button does not) and mark the rest as `assumed`. Do not invent product rules.
 
 ```kotlin
+@RunWith(AndroidJUnit4::class)
 class ClimateScreenTest {
     @get:Rule val rule = createComposeRule()
 
@@ -44,16 +45,12 @@ class ClimateScreenTest {
 }
 ```
 
+- `@RunWith(AndroidJUnit4::class)` is required, or Robolectric does not start.
 - One test for each approved case, named `subject_condition_result`.
 - Expected texts come from the spec or the requirements, never from the code you just wrote.
 - Find nodes by the generated tag constants.
 - For timers and animations use `rule.mainClock`, never `Thread.sleep`.
 - They must fail on the empty composable with an assertion, not with a compile error or a crash.
 
-Run one class:
-
-```
-./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.climate.ui.ClimateScreenTest
-```
-
-(`gradlew.bat` on Windows. With several devices set `ANDROID_SERIAL` first.) `ui-match verify` runs all of them again.
+`ui-match run --screen <id> --json` runs them on this computer, and what did not pass is in `violations`. A test that needs a real device, such as one
+with UI Automator, fails there: `ui-match verify` runs all of them on the device. Tell the person which ones these are.

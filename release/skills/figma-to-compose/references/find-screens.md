@@ -55,7 +55,19 @@ All in one command, because each command costs two or three calls:
 
 This writes the same files as `ui-match cases`. Go on with `todo` in SKILL.md.
 
-## 4. Hand over for review
+## 4. Look at every picture yourself
+
+A wrong picture gives false differences in every later run. The pictures are saved already, so this costs no Figma call. Open each
+`ui-match/specs/<id>.png` and check:
+
+- it shows one screen, or one popup, and nothing else: no title, version table, arrow, note or second screen;
+- it is complete, with nothing cut off, and has the shape of the display (a popup or small part: only itself);
+- it is the state that its name says, and the newest version.
+
+Not right? Run `pick` again with the same name and the right node, the part of a frame (`<node-id>@x,y,w,h=1920x720`), or the popup alone, and
+look again. Still not right after two tries: keep it, and name it first in the message to the person.
+
+## 5. Hand over for review
 
 Export the icons (`ui-match assets --json`) and open the review with `ui-match review --json`, as in step 4 of SKILL.md. Send this first:
 

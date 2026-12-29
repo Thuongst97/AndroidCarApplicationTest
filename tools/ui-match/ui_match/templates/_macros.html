@@ -69,7 +69,7 @@
 {% macro edges(box) %}{{ "edge" if box.x < 2 }} {{ "ceiling" if box.y < 3 }}{% endmacro %}
 
 {# Three ways to look at two pictures: next to each other, one on the other, and what differs. `s`: design_url, device_url, diff_url, look, score. #}
-{% macro mode_buttons() %}<div class="segments" role="group" aria-label="Cách xem"><button type="button" data-set-mode="side" aria-pressed="true">Hai ảnh</button><button type="button" data-set-mode="overlay" aria-pressed="false">Chồng lớp</button><button type="button" data-set-mode="diff" aria-pressed="false">Vùng khác nhau</button></div>{% endmacro %}
+{% macro mode_buttons(mode="side") %}<div class="segments" role="group" aria-label="Cách xem"><button type="button" data-set-mode="side" aria-pressed="{{ (mode == "side")|lower }}">Hai ảnh</button><button type="button" data-set-mode="overlay" aria-pressed="{{ (mode == "overlay")|lower }}">Chồng lớp</button><button type="button" data-set-mode="diff" aria-pressed="false">Vùng khác nhau</button></div>{% endmacro %}
 {% macro overlay_tools() %}<div class="row only-overlay" style="gap:8px 16px"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn UI device</span><span>Hiện UI device</span></button>
     <button type="button" data-marks aria-pressed="true">Khoanh đỏ chỗ khác nhau</button>
     <label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label></div>{% endmacro %}

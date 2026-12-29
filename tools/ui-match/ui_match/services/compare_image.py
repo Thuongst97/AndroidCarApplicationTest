@@ -17,10 +17,15 @@ SEEN_DELTA_E, JOIN_DP = 8, 12
 # What is drawn on the background of an element, such as an icon: how far (Lab, all three channels together) from the
 # background, how far off its place, up to which part of the element, and what the edges of the same icon may differ.
 DRAWN_LAB, DRAWN_MOVE_DP, DRAWN_PART, DRAWN_EDGE = 25, 2, 0.4, 0.05
+# How far its color may be off. Thin lines are mixed with the background, so this is wider than for a surface.
+DRAWN_DELTA_E = 5
 # Letters fill more of their box than an icon.
 TEXT_PART = 0.7
 # Drawings this far apart are compared one by one, from this size on.
-DRAWN_GAP_DP, DRAWN_SMALL_DP2 = 6, 40
+DRAWN_GAP_DP, DRAWN_SMALL_DP2 = 4, 40
+# One picture has more pixels than the other, such as Figma at 2x: its thin lines are mixed with the background when it is
+# made smaller, by up to this factor, and what is drawn keeps together only with a wider gap.
+MIXED, MIXED_GAP_DP = 0.75, 6
 # On a gradient or a picture the background is what is around each pixel, this far. Lines of an icon are thinner than half.
 AROUND_DP = 24
 # A faint line is just over the limit on one side and just under it on the other: this part of the limit is enough there.
@@ -151,12 +156,18 @@ def _around(lab: np.ndarray, scale: float) -> np.ndarray:
     return cv2.medianBlur(values, max(3, size)).astype(np.float32) / (2.55, 1, 1) - (0, 128, 128)
 
 
+def _tint(ink: tuple[np.ndarray, np.ndarray], ground: tuple[np.ndarray, np.ndarray], mixed: bool) -> float:
+    """How far apart the colors of two drawings are. `mixed`: as if one had more of its background in it, if that is nearer."""
+    parts = np.linspace(MIXED, 1, 6) if mixed else (1.0,)
+    return min(float(deltaE_ciede2000(ground[i] + t * (ink[i] - ground[i]), ink[1 - i])) for i in (0, 1) for t in parts)
+
+
 def _drawn_color(lab: np.ndarray, away: np.ndarray, ink: np.ndarray) -> np.ndarray:
     """The color of the pixels furthest from the background: the others are mixed with it at the edges."""
     return np.median(lab[ink & (away >= np.percentile(away[ink], 70))], axis=0)
 
 
-def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float, part: float = DRAWN_PART) -> float | None:
+def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float, part: float = DRAWN_PART, mixed: bool = False) -> float | None:
     """How much of what is drawn on the background both sides have, 0 to 1. An icon covers a few percent of its button,
     so another icon hardly changes the percentage of the whole button. Another color of the same drawing counts too.
     None without a small drawing."""
@@ -165,19 +176,21 @@ def drawing(images: list[np.ndarray], free: list[np.ndarray], scale: float, part
     if (free[0] & free[1]).sum() < 64:
         return None
     # Of one color, a gradient or a picture: the second finds an icon on any of them, the first also a large shape.
-    results = [_same_drawing(images, free, [np.abs(i - g).sum(2) for i, g in zip(images, ground)], scale, part)
+    results = [_same_drawing(images, free, ground, scale, part, mixed)
                for ground in ([_background(i, f) for i, f in zip(images, free)], [_around(i, scale) for i in images])]
     return min((r for r in results if r is not None), default=None)
 
 
-def _same_drawing(images: list[np.ndarray], free: list[np.ndarray], away: list[np.ndarray], scale: float, part: float) -> float | None:
+def _same_drawing(images: list[np.ndarray], free: list[np.ndarray], ground: list[np.ndarray], scale: float, part: float, mixed: bool) -> float | None:
+    away = [np.abs(i - g).sum(2) for i, g in zip(images, ground)]
     ink = [(a > DRAWN_LAB) & f for a, f in zip(away, free)]
     if max(i.sum() for i in ink) < 8 or max(i.mean() for i in ink) > part:
         return None
     near, move = 2 * max(1, round(scale)) + 1, max(1, round(DRAWN_MOVE_DP * scale))
     tint = 0.0
     if min(i.sum() for i in ink) >= 8:
-        tint = float(deltaE_ciede2000(*(_drawn_color(i, a, k) for i, a, k in zip(images, away, ink))))
+        behind = [np.median(np.broadcast_to(g, i.shape)[k], axis=0) for i, g, k in zip(images, ground, ink)]
+        tint = _tint([_drawn_color(i, a, k) for i, a, k in zip(images, away, ink)], behind, mixed)
     ys, xs = np.nonzero(ink[0] | ink[1])
     box = slice(max(ys.min() - move, 0), ys.max() + move + 1), slice(max(xs.min() - move, 0), xs.max() + move + 1)
     images, free, ink, away = ([x[box] for x in v] for v in (images, free, ink, away))
@@ -198,14 +211,14 @@ def _same_drawing(images: list[np.ndarray], free: list[np.ndarray], away: list[n
                 best, shown = same, (drawn, alone)
     # One by one too: the outline of a wide field must not hide another icon in it.
     drawn, alone = shown
-    join = 2 * max(1, round(DRAWN_GAP_DP * scale / 2)) + 1
+    join = 2 * max(1, round((MIXED_GAP_DP if mixed else DRAWN_GAP_DP) * scale / 2)) + 1
     n, groups = cv2.connectedComponents(cv2.dilate(drawn.astype(np.uint8), np.ones((join, join), np.uint8)))
     size, off = (np.bincount(groups[v], minlength=n) for v in (drawn, alone))
     large = size >= DRAWN_SMALL_DP2 * scale * scale
     if large.any():
         best = min(best, float((1 - off[large] / size[large]).min()))
     best = min(1.0, best + DRAWN_EDGE)
-    return best if tint <= SEEN_DELTA_E else min(best, max(0.0, 1 - tint / 50))
+    return best if tint <= DRAWN_DELTA_E else min(best, max(0.0, 0.95 - tint / 50))
 
 
 def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, dict | None]] = (), slack_dp: float = 4, shapes: bool = False) -> float | None:
@@ -218,6 +231,7 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
     if min(v for size in sizes for v in size) <= 0:
         return None
     scale = min(design.scale, device.scale)
+    mixed = max(design.scale, device.scale) > 1.1 * scale
     images, free = [], []
     for side, o, areas, (w, h) in ((design, a, [d for d, _ in skip], sizes[0]), (device, b, [c for _, c in skip if c], sizes[1])):
         x, y = o["x"] + left, o["y"] + top
@@ -235,12 +249,13 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
         free.append(keep)
     h, w = min(i.shape[0] for i in images), min(i.shape[1] for i in images)
 
-    def shifted(dx: int, dy: int) -> tuple[np.ndarray, ...]:
+    def shifted(dx: int, dy: int, *more: np.ndarray) -> tuple[np.ndarray, ...]:
+        """The pixels of both images that lie on each other, then those of `more`: pairs of images like them."""
         rows, cols = h - abs(dy), w - abs(dx)
         one = slice(max(dy, 0), max(dy, 0) + rows), slice(max(dx, 0), max(dx, 0) + cols)
         two = slice(max(-dy, 0), max(-dy, 0) + rows), slice(max(-dx, 0), max(-dx, 0) + cols)
         both = free[0][one] & free[1][two]
-        return images[0][one][both], images[1][two][both]
+        return tuple(i[side][both] for i, side in zip((*images, *more), (one, two) * (1 + len(more) // 2)))
 
     # Bounds are rounded: half a pixel must not make a line of text look different.
     reach = max(1, round(scale))
@@ -252,14 +267,21 @@ def alike(design: Side, device: Side, a: dict, b: dict, skip: list[tuple[dict, d
         one, two = shifted(*move)
         return float((np.abs(one - two).sum(1) > SEEN_DELTA_E).mean()) if len(one) else 1.0
 
-    one, two = shifted(*min(moves, key=lambda m: (off(m), abs(m[0]) + abs(m[1]))))
+    move = min(moves, key=lambda m: (off(m), abs(m[0]) + abs(m[1])))
+    one, two = shifted(*move)
     if not len(one):
         return None
-    same = float((deltaE_ciede2000(one, two) <= SEEN_DELTA_E).mean())
+    equal = deltaE_ciede2000(one, two) <= SEEN_DELTA_E
+    if mixed:  # a letter then lies between two pixels: each side has to be within what is next to the pixel on the other
+        around = [f(i, np.ones((3, 3), np.uint8)) for f in (cv2.erode, cv2.dilate) for i in images]
+        _, _, low0, low1, high0, high1 = shifted(*move, *around)
+        near = [np.abs(v - np.clip(v, low, high)).sum(1) <= SEEN_DELTA_E for v, low, high in ((one, low1, high1), (two, low0, high0))]
+        equal |= near[0] & near[1]
+    same = float(equal.mean())
     # What only one side has, when it is much larger than the other.
     (w0, h0), (w1, h1) = sizes
     if abs(w0 - w1) > slack_dp or abs(h0 - h1) > slack_dp:
         same *= min(w0, w1) * min(h0, h1) / (max(w0, w1) * max(h0, h1))
-    if (drawn := drawing(images, free, scale, DRAWN_PART if shapes else TEXT_PART)) is not None:
+    if (drawn := drawing(images, free, scale, DRAWN_PART if shapes else TEXT_PART, mixed)) is not None:
         same = min(same, drawn) if shapes else max(same, drawn)
     return int(1000 * same) / 10  # rounded down, so 100% means no difference

@@ -6,6 +6,7 @@ Everything an app team needs. Nothing here has to be built first.
 |---|---|
 | [`ui-match/`](ui-match) | The tool, with its setup |
 | [`skills/figma-to-compose/`](skills/figma-to-compose/SKILL.md) | Skill: from a Figma design to tests, Compose UI and report |
+| [`skills/figma-test-cases/`](skills/figma-test-cases/SKILL.md) | Skill: only test cases, pictures and icons from Figma, with a review, no UI code |
 | [`skills/figma-sync-design/`](skills/figma-sync-design/SKILL.md) | Skill: find what changed in Figma, update tests and UI |
 | [`skills/figma-export-assets/`](skills/figma-export-assets/SKILL.md) | Skill: export icons and pictures from Figma |
 

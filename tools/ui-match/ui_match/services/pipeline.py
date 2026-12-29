@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import threading
+from functools import cached_property
 from pathlib import Path
 
 from sqlmodel import Session, select
@@ -18,65 +21,109 @@ FOR_A_PERSON = ("review_cases", "confirm_mapping", "review")  # next steps that 
 
 # ---- What the source code says -----------------------------------------------------------------------------
 
-def sources(config: RepoConfig) -> dict[Path, str]:
-    base = config.root / config.main_source
-    return {p: p.read_text(encoding="utf-8", errors="replace") for p in sorted(base.rglob("*.kt"))}
-
-
-def code_hash(config: RepoConfig) -> str:
-    h = hashlib.sha256()
-    for path, text in sources(config).items():
-        h.update(path.relative_to(config.root).as_posix().encode() + b"\0" + text.replace("\r\n", "\n").encode() + b"\0")
-    return h.hexdigest()
-
-
-def declares(files: dict[Path, str], screen: ScreenSpec) -> bool:
-    declaration = re.compile(rf"^\s*(?:(?:internal|public)\s+)?fun\s+{re.escape(screen.name)}\s*\(", re.M)
-    package = re.compile(rf"^package\s+{re.escape(screen.package)}\s*$", re.M)
-    return any(package.search(t) and declaration.search(t) for t in files.values())
-
-
-def has_composable(files: dict[Path, str], screen: ScreenSpec) -> bool:
-    """An empty body is there only so that the tests compile: the screen is still new."""
-    empty = re.compile(rf"\bfun\s+{re.escape(screen.name)}\s*\([^{{]*\)\s*\{{\s*\}}")
-    return declares({p: empty.sub(" ", _COMMENT.sub(" ", t)) for p, t in files.items()}, screen)
-
-
 _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
 _DECLARED = re.compile(r'(?:const\s+val\s+(\w+)\s*=|fun\s+(\w+)\s*\([^)]*\)\s*(?::\s*String\s*)?=)\s*"((?:[^"\\]|\\.)*)"')
 _LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 _TEMPLATE = re.compile(r"\$\{[^}]*\}|\$\w+")
 
 
-def used_tags(files: dict[Path, str]) -> list[re.Pattern]:
-    """Tags the UI code sets, as patterns: `"category_$id"` stands for every category. A constant only
-    counts where it is used, because a generated tags file declares all of them."""
-    texts = [_COMMENT.sub(" ", t) for t in files.values()]
-    patterns = set()
+def _listing(base: Path) -> dict[str, tuple[int, int]]:
+    """Every Kotlin file with its time and size. Much cheaper than reading them, also on Windows."""
+    found, folders = {}, [str(base)]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as entries:
+                for e in entries:
+                    if e.is_dir():
+                        folders.append(e.path)
+                    elif e.name.endswith(".kt"):
+                        at = e.stat()
+                        found[e.path] = at.st_mtime_ns, at.st_size
+        except FileNotFoundError:
+            pass  # deleted just now, or no code yet
+    return found
 
-    def add(literal: str) -> None:
-        fixed = _TEMPLATE.split(literal)
-        if literal and (len(fixed) == 1 or len(fixed[0]) >= 3):
-            patterns.add(".+".join(re.escape(f) for f in fixed))
 
-    for i, text in enumerate(texts):
-        rest = _DECLARED.sub(" ", text)
-        for literal in _LITERAL.findall(rest):
-            add(literal)
-        for const, func, literal in _DECLARED.findall(text):
-            name = const or func
-            if any(re.search(rf"\b{name}\b", _DECLARED.sub(" ", t)) for j, t in enumerate(texts) if j != i) or \
-                    re.search(rf"\b{name}\b", rest):
+class Code:
+    """The source code of an app and what was found in it. Every page of the web app asks, so nothing is worked out twice."""
+
+    def __init__(self, root: Path, files: dict[Path, str]):
+        self.files, self._root = files, root
+
+    @cached_property
+    def hash(self) -> str:
+        h = hashlib.sha256()
+        for path, text in self.files.items():
+            h.update(path.relative_to(self._root).as_posix().encode() + b"\0" + text.replace("\r\n", "\n").encode() + b"\0")
+        return h.hexdigest()
+
+    @cached_property
+    def used(self) -> tuple[set[str], list[re.Pattern]]:
+        """Tags the UI code sets, as texts and as patterns: `"category_$id"` stands for every category. A constant only
+        counts where it is used, because a generated tags file declares all of them."""
+        fixed, patterns, declared, words = set(), set(), [], set()
+
+        def add(literal: str) -> None:
+            parts = _TEMPLATE.split(literal)
+            if literal and len(parts) == 1:
+                fixed.add(literal)
+            elif literal and len(parts[0]) >= 3:
+                patterns.add(".+".join(re.escape(p) for p in parts))
+
+        for text in self.files.values():
+            text = _COMMENT.sub(" ", text)
+            rest = _DECLARED.sub(" ", text)
+            words.update(re.findall(r"\w+", rest))
+            for literal in _LITERAL.findall(rest):
                 add(literal)
-    return [re.compile(p) for p in patterns]
+            declared += _DECLARED.findall(text)
+        for const, func, literal in declared:
+            if (const or func) in words:
+                add(literal)
+        return fixed, [re.compile(p) for p in patterns]
 
 
-def missing_tags(required: list[str], files: dict[Path, str], captured: set[str] | None) -> list[str]:
+_codes: dict[Path, tuple[dict, Code]] = {}
+_reading: dict[Path, threading.Lock] = {}
+
+
+def code_of(config: RepoConfig) -> Code:
+    """Read again only when a file changed. Several people who open a page together wait for one reading, not for one each."""
+    base = config.root / config.main_source
+    with _reading.setdefault(base, threading.Lock()):
+        listing = _listing(base)
+        if base not in _codes or _codes[base][0] != listing:
+            files = {p: p.read_text(encoding="utf-8", errors="replace") for p in sorted(map(Path, listing))}
+            _codes[base] = listing, Code(config.root, files)
+        return _codes[base][1]
+
+
+def sources(config: RepoConfig) -> dict[Path, str]:
+    return code_of(config).files
+
+
+def code_hash(config: RepoConfig) -> str:
+    return code_of(config).hash
+
+
+def declares(files: dict[Path, str], screen: ScreenSpec) -> bool:
+    declaration = re.compile(rf"^\s*(?:(?:internal|public)\s+)?fun\s+{re.escape(screen.name)}\s*\(", re.M)
+    package = re.compile(rf"^package\s+{re.escape(screen.package)}\s*$", re.M)
+    return any(screen.name in t and package.search(t) and declaration.search(t) for t in files.values())
+
+
+def has_composable(files: dict[Path, str], screen: ScreenSpec) -> bool:
+    """An empty body is there only so that the tests compile: the screen is still new."""
+    empty = re.compile(rf"\bfun\s+{re.escape(screen.name)}\s*\([^{{]*\)\s*\{{\s*\}}")
+    return declares({p: empty.sub(" ", _COMMENT.sub(" ", t)) for p, t in files.items() if screen.name in t}, screen)
+
+
+def missing_tags(required: list[str], code: Code, captured: set[str] | None) -> list[str]:
     """A capture of the current code is certain; reading the code is the fallback before the first run."""
     if captured is not None:
         return [t for t in required if t not in captured]
-    patterns = used_tags(files)
-    return [t for t in required if not any(p.fullmatch(t) for p in patterns)]
+    fixed, patterns = code.used
+    return [t for t in required if t not in fixed and not any(p.fullmatch(t) for p in patterns)]
 
 
 # ---- State of a screen ----------------------------------------------------------------------------------------
@@ -102,14 +149,14 @@ def next_step(state: str, needs_confirmation: bool, last_result: str | None, rev
         return "edit_cases"
     if review == "waiting" or needs_confirmation and state == "NEW":
         return "review_cases"
-    if needs_confirmation:
-        return "confirm_mapping"
+    if state == "CHANGED" and last_result != "PASS":
+        return "implement"
+    if needs_confirmation:  # only Verify needs it, and the pairs are easier to judge with a picture of the app beside them
+        return "confirm_mapping" if last_result in ("PASS", "FAIL") else "run"
     if state in ("NEW", "PARTIAL"):
         return "implement"
     if state == "VERIFIED":
         return "done"
-    if state == "CHANGED" and last_result != "PASS":
-        return "implement"
     return "run" if last_result in (None, "ERROR", "CANCELLED") else "review"
 
 
@@ -124,11 +171,11 @@ def design_spec(store: Store, design: Design) -> dict:
 
 
 def screen_status(store: Store, s: Session, project: Project, config: RepoConfig, screen: Screen, lock: dict,
-                  files: dict[Path, str], code: str) -> dict:
+                  source: Code) -> dict:
     declared = config.screen(screen.name)
     spec = codegen.read_spec(config, screen.name)
     entry = lock["screens"].get(screen.name)
-    composable = has_composable(files, declared)
+    composable, code = has_composable(source.files, declared), source.hash
     if spec is None or entry is None:
         return {"screen_id": screen.name, "state": "IMPLEMENTED" if composable else "NEW", "missing_tags": [],
                 "needs_confirmation": True, "next_step": "confirm_mapping" if composable else "review_cases", "problem": "Chưa có spec: chạy ui-match sync rồi ui-match gen."}
@@ -147,7 +194,7 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
     # An old tag that a person mapped to this layer counts as present under its old name.
     names = [(screen.mapping.get(e["tag"], {}).get("capture_id") or e["tag"], e["tag"])
              for e in elements.values() if e["required"] and not screen.mapping.get(e["tag"], {}).get("ignored")]
-    gone = set(missing_tags([on_device for on_device, _ in names], files, captured))
+    gone = set(missing_tags([on_device for on_device, _ in names], source, captured))
     missing = [tag for on_device, tag in names if on_device in gone] if composable else [tag for _, tag in names]
 
     last = latest_result(s, screen)
@@ -168,8 +215,8 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
 
 
 def status(store: Store, s: Session, project: Project, config: RepoConfig, only: list[str] | None = None) -> list[dict]:
-    files, code, lock = sources(config), code_hash(config), config.read_lock()
-    return [screen_status(store, s, project, config, x, lock, files, code) for x in screens_of(s, project.id)
+    source, lock = code_of(config), config.read_lock()
+    return [screen_status(store, s, project, config, x, lock, source) for x in screens_of(s, project.id)
             if config.screen(x.name) and (not only or x.name in only)]
 
 

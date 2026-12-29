@@ -29,8 +29,8 @@ Mỗi màn hình có hai loại case:
 | Giao diện | UI Match, tự đo từ Figma | Nút + ở 400, 200, rộng 96 dp |
 | Hành vi | Agent, xem [phần 2](#2-dùng-agent-để-implement-full-workflow) | Bấm + thì nhiệt độ tăng 0,5 độ |
 
-Case nào agent tự đoán thì có nhãn **Agent tự đoán** và nằm trên cùng. Sai thì ghi góp ý, đúng thì để trống, rồi bấm nút
-**Duyệt màn hình này** ở cuối. Trang tự chuyển sang màn hình tiếp theo.
+Case nào agent tự đoán thì có nhãn **Agent tự đoán** và nằm trên cùng. Thanh duyệt luôn hiện ở cuối màn hình:
+bấm **Duyệt** hoặc **Không duyệt**. Bấm **Không duyệt** thì chọn tiếp: **Gửi góp ý** để agent sửa, hoặc **Xóa luôn** test case đó. Muốn làm nhiều màn hình một lần thì tick trong danh sách, hoặc tick ô trên cùng để chọn tất cả. Agent sửa xong thì màn hình đó chờ bạn duyệt lại. Trang tự chuyển sang màn hình tiếp theo.
 
 Không có repo thì chọn **Chỉ xem thiết kế, so ảnh** khi tạo project, rồi điền tên và link Figma. Bạn xem được ảnh mẫu và case giao diện.
 
@@ -46,10 +46,10 @@ Cách ít việc nhất cho design lớn có title, bảng version và nhiều m
 
 1. Trong repo của app, nhắn agent kèm một link của trang hoặc frame lớn chứa các màn hình:
 
-   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+   > Use the figma-test-cases skill. Design: LINK. The display is 1920x720.
 
 2. Agent đọc design một lần, bỏ title, bảng version, ghi chú và version cũ, đặt tên rồi tạo test case cho từng màn hình và popup. Agent báo đã lấy gì và bỏ gì.
-3. Bạn mở `ui-match serve`, trang **Test case**, xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì ghi góp ý để agent chọn lại. Thừa thì bấm **Không cần màn hình này**.
+3. Agent tự mở trang **Test case**. Bạn xem từng ảnh. Đúng thì duyệt. Lấy nhầm thì bấm **Không duyệt** rồi gửi góp ý để agent chọn lại. Thừa thì bấm **Không duyệt** rồi **Xóa luôn**. Có thể tick nhiều màn hình để làm một lần.
 
 Đọc design rồi tạo test case thường tốn 3 lượt gọi Figma, mỗi ảnh agent cần xem thêm tốn 1 lượt. Seat View chỉ có tối đa 20 lượt mỗi tháng, nên dán link của trang hoặc frame lớn thay vì cả file.
 
@@ -140,11 +140,11 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 1. **Tạo project**, nhập thư mục repo.
 2. **Thiết kế**: dán token Figma và link file, bấm kiểm tra, chọn frame rồi bấm **Tạo test case**. Bước này cũng sinh luôn tag và test chụp UI.
-3. **Ghép thành phần**: xem mỗi layer Figma đã ghép đúng thành phần chưa, nhập tên rồi xác nhận. Mỗi màn hình chỉ làm một lần, và làm lại khi có thành phần thêm hoặc mất.
+3. **Ghép thành phần** (cần cho Verify, làm sau lần chạy đầu thì dễ hơn): xem mỗi layer Figma đã ghép đúng thành phần chưa, nhập tên rồi xác nhận. Các ô ở đầu bảng tick cả cột, nút **Xác nhận cả ... màn hình** dùng cặp app gợi ý cho mọi màn hình đang chờ. Mỗi màn hình chỉ làm một lần, và làm lại khi có thành phần thêm hoặc mất.
 
    ![Ghép thành phần](images/mapping.vi.png)
 
-4. **Chạy so sánh**: chọn *Compose test trong repo*, chọn device và screen, rồi chạy. UI Match tự build lại APK khi code đã đổi.
+4. **Chạy so sánh**: chọn screen rồi chạy. Mặc định chạy ngay trên máy này, không cần device, xong tự mở ảnh UI chồng lên Figma. Muốn chụp trên device thật thì chọn **Trên device**, khi đó UI Match tự build lại APK nếu code đã đổi.
 5. Mở report. Bấm vào số trên ảnh để xem lỗi đó.
 
    ![Report đang mở chi tiết một lỗi](images/report.vi.png)
@@ -171,15 +171,17 @@ Repo cần file `ui-match/screens.yaml`, cho biết frame Figma nào ứng với
 
 ### Không cần device: Robolectric
 
-Bỏ chọn device và đánh dấu **Robolectric** ở trang **Chạy so sánh**, hoặc chạy `ui-match run --screen <id> --robolectric`. Màn hình được vẽ ngay trên máy này
-bằng chính phần vẽ của Android. Không cần device hay emulator, và không đổi gì trong file build của app.
+Đây là cách chạy mặc định của `ui-match run` và trang **Chạy so sánh**. Màn hình được vẽ ngay trên máy này bằng chính phần vẽ của Android và code thật
+của app. Không cần device hay emulator, và không đổi gì trong file build của app.
 
-![Chọn Robolectric ở trang Chạy so sánh](images/run.vi.png)
+![Chọn nơi chạy ở trang Chạy so sánh](images/run.vi.png)
 
-- **Dùng trong lúc đang viết UI.** Từ lần chạy thứ hai, ba màn hình mất khoảng 15 giây.
-- Lần đầu cần mạng để tải Android dùng cho Robolectric từ Maven.
+- **Chạy cả test hành vi** có ghi trong `ui-match/behaviour/<id>.yaml`. Có test chưa đạt thì run là FAIL.
+- **Xong tự mở ảnh chồng lớp.** Trong terminal thì dùng `ui-match run --open`.
+- Từ lần chạy thứ hai, ba màn hình mất khoảng 15 giây. Lần đầu cần mạng để tải Android dùng cho Robolectric từ Maven.
 - Cỡ màn hình lấy theo device đã dùng gần nhất, chưa có thì theo thiết kế.
 - Nó không phải device thật: không có font, cài đặt và thanh hệ thống của hãng. Vì vậy **Verify** luôn cần device.
+- Muốn chạy trên device: `ui-match run --on-device`, hoặc `--device <serial>`.
 
 ### Duyệt từng lỗi
 
@@ -198,12 +200,12 @@ Việc gom chỉ để dễ đọc, không đổi điểm và không đổi PASS
 | **Chấp nhận** | Khác nhưng được đồng ý | Không tính là lỗi nếu giá trị không đổi |
 | **Báo nhầm** | Công cụ sai | Không báo, được đếm trong Cài đặt |
 
-**Chấp nhận** và **Báo nhầm** cần tên và lý do.
+**Chấp nhận** và **Báo nhầm** cần tên và lý do. Tick nhiều lỗi, cả nhóm, hoặc **Chọn tất cả** để quyết định một lần.
 
-- **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt.
+- **PASS** của màn hình: điểm từ 95% trở lên và không còn lỗi mức Cao chưa duyệt. Sai icon hoặc sai màu là mức Cao, nên màn hình FAIL dù điểm cao.
 - **PASS** của một phần tử: đúng vị trí, kích thước, chữ, cỡ chữ, màu, bo góc, và ảnh của nó giống Figma từ 95% trở lên. Đúng số đo mà ảnh
-  giống ít hơn thì là lỗi mức Vừa để anh xem lại, ví dụ khác icon hoặc khác font. Icon được so riêng cả nét vẽ lẫn màu, vì icon chỉ chiếm vài phần trăm của nút. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
-- **Màn hình PASS vẫn có thể còn lỗi Vừa và Thấp**, ví dụ một icon sai chỉ làm mất 1 trên vài trăm tiêu chí. Hãy xem hết danh sách khác biệt trước khi Verify.
+  giống ít hơn thì là lỗi mức Cao nếu là icon, hình hoặc màu, và mức Vừa nếu chỉ là font của chữ. Icon được so riêng cả nét vẽ lẫn màu, vì icon chỉ chiếm vài phần trăm của nút. Phần tử nằm bên trong được tính riêng. Hai mức 95% này và mức lệch cho phép đều chỉnh được trong **Cài đặt**.
+- **Màn hình PASS vẫn có thể còn lỗi Vừa và Thấp**, ví dụ khác font hoặc lệch vài dp. Hãy xem hết danh sách khác biệt trước khi Verify.
 - **FAIL**: UI khác thiết kế.
 - **ERROR**: không so được (build, device, sai kích thước). Sửa nguyên nhân rồi chạy lại.
 
@@ -248,12 +250,12 @@ Web app không có mật khẩu. Ai trong mạng cũng điều khiển được 
 
 ## 2. Dùng agent để implement (full workflow)
 
-Skill `figma-to-compose` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test trên device,
+Skill `figma-to-compose` để agent làm trọn từ link Figma đến report: đọc Figma, viết test, implement UI, chạy test ngay trên máy,
 rồi sửa chỗ lệch, tối đa 3 vòng.
 
 ![Workflow](images/workflow.vi.svg)
 
-Cài một lần cho mỗi repo: `ui-match install-skill` ([lệnh cho từng agent](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)). Sau đó cắm device và nhắn agent:
+Cài một lần cho mỗi repo: `ui-match install-skill` ([lệnh cho từng agent](../README.vi.md#luồng-đầy-đủ-với-repo-và-skill)). Sau đó nhắn agent:
 
 > Use the figma-to-compose skill. Build this screen from Figma: LINK_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
@@ -262,7 +264,7 @@ Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều 
 Bạn làm hai việc:
 
 1. **Duyệt test case một lần.** Agent xuất ảnh màn hình và icon từ Figma, viết case hành vi, rồi chạy `ui-match review`: lệnh này tự mở web app ở trang **Test case** và chờ. Bạn duyệt, ghi góp ý hoặc bỏ màn hình thừa. Có góp ý thì agent sửa và hỏi lại. Duyệt xong thì agent tự viết test, implement và chạy, bạn không phải nhắn gì. Nếu bạn duyệt trễ quá khoảng 30 phút, agent dừng: nhắn "continue" sau khi duyệt.
-2. **Duyệt ở cuối.** Agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
+2. **Duyệt ở cuối.** Cắm device, agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
@@ -305,7 +307,7 @@ UI Match lưu ảnh và số đo riêng của phần đó trong `ui-match/specs/
 
 | Thấy gì | Làm gì |
 |---|---|
-| Không biết đang thiếu gì | `ui-match doctor` liệt kê: device, token, Java, repo |
+| Không biết đang thiếu gì | `ui-match doctor` liệt kê: token, Java, repo, và device (chỉ Verify cần) |
 | Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |

@@ -4,7 +4,7 @@ Compares the UI of an Android app on a device with its Figma design, and says ex
 much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
 
 - **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
-- The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
+- The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-test-cases](ui_match/skills/figma-test-cases/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
 - The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skills/figma-to-compose/references/screens-yaml.md)
 
 ## Install
@@ -58,11 +58,11 @@ Run it in the root of the app's repository:
 | `gen` | Generates the tag files and the capture tests |
 | `status` | State and next step of each screen |
 | `changes` | What the designer changed since the verified version |
-| `run` | Runs the Compose tests, compares, creates a report |
+| `run` | Draws the screens on this computer with Robolectric, runs their behaviour tests, compares, creates a report |
 | `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
-`run --robolectric` draws the screens on this computer: no device, no emulator, no APK
-([guide](docs/GUIDE.md#without-a-device-robolectric)). `verify` always needs a device.
+`run` needs no device, no emulator and no APK ([guide](docs/GUIDE.md#without-a-device-robolectric)). `run --on-device` uses a device, `run --open` shows
+the result in the web app. `verify` always needs a device.
 
 `--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
 gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.
@@ -83,7 +83,7 @@ Commit `ui-match/` and the generated files. After a colleague's change, press **
   picture looks the same. With only an image it counts
   cells of 16 × 16 px. The two scores cannot be compared with each other.
 - PASS: at least 95% and no open High difference. The thresholds are in **Settings**.
-- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a Medium difference. What is drawn on it, such as an icon, is also compared alone, in shape and color, and the lower of the two counts, because an icon covers only a few percent of its button.
+- The picture of an element is compared at its own place on each side, without the elements inside it. Below 95% it is a High difference, and Medium for a bare text, where only the font can differ. A wrong color is High too. So a wrong icon or color fails the screen. What is drawn on it, such as an icon, is also compared alone, in shape and color, and the lower of the two counts, because an icon covers only a few percent of its button.
 - An icon and a label under one `testTag` count as one text. To have the icon compared, give it its own `#name` in Figma and its own `testTag`.
 - Use a Figma picture with at least as many pixels as the device. In a smaller one, similar icons and thin borders look the same.
 - The corner radius comes from Figma, or is measured in the image when an older spec does not have it. On the device it is measured in the image.

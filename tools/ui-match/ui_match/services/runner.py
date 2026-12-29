@@ -36,7 +36,7 @@ def create_run(s: Session, project: Project, screens: list[Screen], *, kind="com
     if source == "compose" and not serial:
         raise UserError("Chưa chọn device để chạy Compose test.")
     if serial == robolectric.SERIAL and kind == "verify":
-        raise UserError("Verify cần device thật hoặc emulator. Robolectric chỉ để xem nhanh khi đang viết UI.")
+        raise UserError("Verify cần device thật hoặc emulator. Robolectric dùng cho các lần chạy trước đó.")
     if source == "compose":
         config = config_of(project)
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
@@ -194,7 +194,8 @@ class Execution:
         if run.serial == robolectric.SERIAL:
             with self.store.session() as s:
                 tests = [f"{config.test_class(config.screen(s.get(RunScreen, i).name))}#{s.get(RunScreen, i).name}" for i in ids]
-                device = robolectric.Robolectric(config, self._gradle, preview_size(self.store, s, project, config), tests)
+                does = {t: f"{sid}/{r['id']}" for i in ids for sid in [s.get(RunScreen, i).name] for r in cases.behaviour(config, sid) if (t := r["test"])}
+                device = robolectric.Robolectric(config, self._gradle, preview_size(self.store, s, project, config), tests, list(does))
             info = device.info()
             with self.store.session() as s:
                 row = s.get(Run, self.run_id)
@@ -228,6 +229,13 @@ class Execution:
         for rs_id in ids:
             self.tick()
             self._screen(rs_id, project, config, code, device, user)
+
+        if run.serial == robolectric.SERIAL and does and not device.failed:
+            results = device.behaviour_results()
+            self.say(f"Test hành vi: {sum(not why for why in results.values())}/{len(results)} đạt")
+            with self.store.session() as s:
+                if found := [f"Test hành vi chưa đạt: {does[test]}, {test}: {why}" for test, why in results.items() if why]:
+                    self._violation(s, s.get(Run, self.run_id), found)
 
         if run.kind == "verify":
             with self.store.session() as s:
@@ -565,6 +573,26 @@ def review(s: Session, f: Finding, status: str, by: str, reason: str) -> None:
     s.add(rs)
     s.flush()
     finish(s, s.get(Run, rs.run_id))
+
+
+def forget_screen(store: Store, s: Session, screen: Screen) -> list[Path]:
+    """The results of one screen in every run. Returns the files to delete after the commit."""
+    s.execute(text("UPDATE project SET title = title WHERE id = :id"), {"id": screen.project_id})  # no run can start meanwhile
+    rows = s.exec(select(RunScreen).where(RunScreen.screen_id == screen.id)).all()
+    runs = [s.get(Run, i) for i in dict.fromkeys(r.run_id for r in rows)]
+    if any(not r.finished and (r.status == "QUEUED" or r.heartbeat > time.time() - STALE_S) for r in runs):
+        raise UserError(f"{screen.name} đang được chạy test. Chờ xong hoặc dừng run rồi xóa.")
+    files = [f for r in rows for f in (*(store.run_file(r.run_id, r.id, x) for x in ("design", "device", "diff")), look_file(store, r))]
+    ids = [r.id for r in rows]
+    s.execute(delete(Finding).where(Finding.run_screen_id.in_(ids)))
+    s.execute(delete(RunScreen).where(RunScreen.id.in_(ids)))
+    for run in runs:
+        if s.exec(select(RunScreen).where(RunScreen.run_id == run.id)).first():
+            finish(s, run)
+        else:
+            s.execute(delete(RunEvent).where(RunEvent.run_id == run.id))
+            s.execute(delete(Run).where(Run.id == run.id))
+    return files
 
 
 def delete_project(store: Store, s: Session, project: Project) -> None:

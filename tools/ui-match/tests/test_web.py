@@ -10,7 +10,7 @@ from helpers import LAYERS, FakeDevice, FakeFigma, capture, figma_frame, group, 
 from sqlmodel import select
 
 from ui_match.main import create_app
-from ui_match.models import Finding, Run
+from ui_match.models import Finding, Run, Screen
 from ui_match.services import compare_spec, figma, token
 from ui_match.store import screens_of
 
@@ -58,7 +58,7 @@ def test_image_flow_finds_a_missing_button(web):
     run, data = web.compare(p)
     assert data["result"] == "FAIL" and data["screens"][0]["findings"][0]["severity"] == "high"
     events = web.get(f"/runs/{run}/events").text
-    assert "event: log" in events and "event: progress" in events and events.rstrip().endswith("event: end\ndata: {}")
+    assert "event: log" in events and "event: progress" in events and events.rstrip().endswith('event: end\ndata: {"next": null}')
 
 
 def test_every_page_opens(web):
@@ -139,6 +139,25 @@ def test_review_needs_a_name_and_a_reason(web):
     assert web.patch("/findings/1", json={"status": "accepted", "by": "An"}).status_code == 400
     r = web.patch("/findings/1", json={"status": "accepted", "by": "An", "reason": "Đã hỏi designer"})
     assert r.json() == {"status": "accepted", "screen_result": "PASS"}
+    many = lambda ids, **more: web.patch("/findings", json={"ids": ids, "status": "false_positive", "by": "An", **more})  # noqa: E731
+    assert many([1], reason=" ").status_code == 400 and many([1, 99], reason="x").status_code == 404
+    assert many([1, 1], reason="Demo data").json() == {"reviewed": 1}
+    with web.app.state.store.session() as s:
+        assert s.get(Finding, 1).reason == "Demo data"
+
+
+def test_the_pairs_of_every_screen_are_confirmed_at_once(web):
+    p = spec_project(web)
+    web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
+    assert web.post(f"/projects/{p}/mappings/all", json={"by": " "}).status_code == 400
+    assert web.post(f"/projects/{p}/mappings/all", json={"by": "An"}).json()["screens"] == ["climate"]
+    assert web.post(f"/projects/{p}/mappings/all", json={"by": "An"}).json()["screens"] == [], "nothing waits"
+    with web.app.state.store.session() as s:
+        assert s.get(Screen, 1).mapping["btn_temp_up"]["capture_id"] == "btn_temp_up"
+    web.compare(p)
+    assert "screen=climate" not in web.post(f"/projects/{p}/cases", data={"action": "deleted", "screen": "climate"}).text
+    with web.app.state.store.session() as s:
+        assert s.get(Screen, 1) is None and s.get(Run, 1) is None, "with its results"
 
 
 def test_repo_flow_and_verify_button(web, store, tmp_path):
@@ -158,7 +177,9 @@ def test_repo_flow_and_verify_button(web, store, tmp_path):
     run, data = web.compare(p, kind="verify", source="compose", serial="fake")
     assert data["result"] == "PASS"
     assert web.post("/screen-runs/2/verify", data={"by": " "}).status_code == 400
-    assert web.post("/screen-runs/2/verify", data={"by": "An"}, follow_redirects=False).status_code == 303
+    assert "Verify tất cả" in web.get("/runs/2/report").text
+    assert web.post("/runs/2/verify", data={"by": "An"}, follow_redirects=False).status_code == 303
+    assert "Verify tất cả" not in web.get("/runs/2/report").text
     assert "VERIFIED" in web.get(f"/projects/{p}/pipeline").text
 
     # Loosening a threshold in the settings is noticed until a person confirms it.

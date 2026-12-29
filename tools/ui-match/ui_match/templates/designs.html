@@ -39,7 +39,7 @@
   <h2 class="group">Screen <span class="count">{{ screens|length }}</span></h2>
   <div class="cards">
   {% for s in screens %}
-    <article class="card {{ s.shape }}"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}"></div>
+    <article class="card {{ s.shape }}"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy"></div>
       <div class="body"><div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b><span class="small muted">Version {{ s.version }}</span></div>
       <p class="small muted">{{ "Figma, có spec" if s.has_spec else "Chỉ có ảnh" }}, {{ s.size }}. {{ s.when }}</p>
       <p class="small"><a class="cover" href="/projects/{{ project.id }}/cases?screen={{ s.screen_id }}">Xem test case</a></p>

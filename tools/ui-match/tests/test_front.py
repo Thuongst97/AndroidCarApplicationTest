@@ -485,19 +485,24 @@ def test_notes_and_approval_of_a_test_case(site, tab):
     site.http.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": "1:1", "screen_1:1": "climate_default"}).raise_for_status()
     tab.goto(f"/projects/{p}/cases")
     ok, note = tab.locator("[data-ok]"), tab.locator("textarea[name=note_]")
-    first = ok.inner_text()
+    no = tab.locator("[data-approve] [value=no]")
+    expect(ok).to_be_in_viewport()  # without scrolling
+    tab.locator("[data-approve] [name=by]").fill("An")
+    no.click()
+    tab.locator("#reject [data-many=noted]").click()
+    assert tab.locator("#reject textarea").evaluate("e => e.matches(':invalid')"), "what is wrong has to be said"
+    tab.locator("#reject [data-close]").click()
     note.fill("The button is missing")
-    assert ok.inner_text() != first
+    expect(ok).to_be_disabled()
     asked = []
     tab.on("dialog", lambda d: (asked.append(d.type), d.dismiss()))
     tab.locator("nav.pages a").first.click(no_wait_after=True)
     tab.wait_for_timeout(300)
     assert asked == ["beforeunload"], "what was typed is not lost by a click"
-    tab.locator("input[name=by]").fill("An")
-    ok.click()
+    no.click()
     expect(tab.locator("textarea[name=note_]")).to_have_value("The button is missing")
     tab.locator("textarea[name=note_]").fill("")
-    expect(tab.locator("input[name=by]")).to_have_value("An")
+    expect(tab.locator("[data-approve] [name=by]")).to_have_value("An")
     tab.locator("[data-ok]").click()
     expect(tab.locator(".case-detail .verdict.PASS")).to_contain_text("An")
 
@@ -609,6 +614,24 @@ def test_groups_open_and_close(site, tab):
         expect(groups.first).to_have_attribute("open", "")
 
 
+def test_several_findings_at_once(site, tab):
+    tab.goto("/runs/1/screens/3")
+    bar, ticks, shown = tab.locator("[data-chosen]"), tab.locator("[data-tick]"), tab.locator(".finding:visible").count()
+    expect(bar).to_be_hidden()
+    group = tab.locator("summary [data-tick-all]").first
+    group.check()
+    expect(bar).to_be_visible()
+    expect(tab.locator(".finding:visible")).to_have_count(shown)  # a tick does not open or close the group
+    tab.locator("label [data-tick-all]").check()
+    assert all(t.is_checked() for t in ticks.all()) and ticks.count() > 1
+    expect(bar).to_contain_text(f"Đã chọn {ticks.count()} lỗi")
+    tab.locator("[data-reviewer]").fill("An")
+    with tab.expect_navigation():
+        bar.locator("[data-review=bug]").click()
+    expect(bar).to_be_hidden()
+    assert tab.locator(".finding .reviewed").count() == ticks.count()
+
+
 def test_a_decision_needs_a_name_and_a_reason(site, tab):
     tab.goto("/runs/1/screens/2")
     finding = tab.locator(".finding:visible").first
@@ -671,6 +694,19 @@ def test_matched_elements(site, tab):
     expect(tab.locator("figure.only-overlay")).to_be_visible()
 
 
+def test_one_tick_for_a_whole_column(site, tab):
+    tab.goto(f"/projects/{site.repo}/mapping")
+    every, boxes = tab.locator("[data-column=dynamic]"), tab.locator("[data-row] [name=dynamic]")
+    count = lambda: sum(b.is_checked() for b in boxes.all())  # noqa: E731
+    every.check()
+    assert count() == boxes.count() > 1
+    boxes.first.uncheck()
+    assert every.evaluate("e => e.indeterminate")
+    every.check()
+    every.uncheck()
+    assert count() == 0
+
+
 def test_a_mask_is_drawn_and_saved(site, tab):
     tab.goto(f"/projects/{site.repo}/mapping")
     draw = tab.locator("[data-draw]")
@@ -708,7 +744,7 @@ def test_a_mask_is_drawn_and_saved(site, tab):
 def test_a_run_shows_its_progress_and_every_page_says_so(site, tab):
     site.phone.hold.clear()
     try:
-        tab.goto(f"/projects/{site.repo}/run")
+        tab.goto(f"/projects/{site.repo}/run?where=device")
         tab.locator("input[name=build]").check()
         tab.locator("form .primary.large").click()
         tab.wait_for_url("**/runs/*")
@@ -731,10 +767,21 @@ def test_a_run_shows_its_progress_and_every_page_says_so(site, tab):
     expect(note.locator("i")).to_have_count(0)
 
 
+def test_where_a_run_works_is_chosen(site, tab):
+    tab.goto(f"/projects/{site.repo}/run")
+    devices = tab.locator(".on-device")
+    expect(devices).to_be_hidden()
+    tab.locator("[name=kind]").check()  # a verify needs a device
+    expect(devices).to_be_visible()
+    tab.locator("[name=kind]").uncheck()
+    tab.locator("[name=where][value=device]").check()
+    expect(devices).to_be_visible()
+
+
 def test_a_run_is_stopped(site, tab):
     site.phone.hold.clear()
     try:
-        tab.goto(f"/projects/{site.repo}/run")
+        tab.goto(f"/projects/{site.repo}/run?where=device")
         tab.locator("form .primary.large").click()
         expect(tab.locator("[data-log]")).to_contain_text("chạy com.example")
         with tab.expect_response("**/cancel"):
@@ -1096,21 +1143,54 @@ def test_removing_a_screen_that_is_not_needed(site, tab, tmp_path):
     form.locator("button.primary").click()
     tab.wait_for_url("**/cases")
     tab.locator(".case-names a", has_text="notes").click()
-    tab.locator("[data-open=drop-screen]").click()
-    question = tab.locator("#drop-screen")
+    tab.wait_for_url("**/cases?screen=notes")
+    no, question = tab.locator("[data-approve] [value=no]"), tab.locator("#reject")
+    no.click()
     expect(question).to_contain_text("notes")
     question.locator("[data-close]").click()
     expect(question).to_be_hidden()
-    tab.locator("[data-open=drop-screen]").click()
+    no.click()
     tab.screenshot(path=str(tmp_path / "drop.png"))
-    question.locator("button.danger").click()
+    question.locator("[data-many=deleted]").click()
     expect(tab.locator(".case-names tbody tr")).to_have_count(1)
-    expect(tab.locator("[data-open=drop-screen]")).to_have_count(0)  # the last one stays
+
+
+def test_the_same_decision_for_all_screens(site, tab, tmp_path):
+    from test_exported import file_of, new_app
+    root = new_app(tmp_path).rename(tmp_path / "every")
+    (tmp_path / "x.uimatch.json").write_bytes(file_of(*(figma_frame(node_id=f"9:{i}") for i in (1, 2, 3)), names={"9:2": "Two", "9:3": "Three"}))
+    tab.goto("/projects/new")
+    form = tab.locator("form.for-repo")
+    form.locator("[name=repo_dir]").fill(str(root))
+    form.locator("[name=design]").set_input_files(tmp_path / "x.uimatch.json")
+    form.locator("button.primary").click()
+    tab.wait_for_url("**/cases")
+    every, ticks, bar = tab.locator("[data-pick-all]"), tab.locator("[data-pick]"), tab.locator("[data-approve]")
+    ticks.first.check()
+    assert every.evaluate("e => e.indeterminate")
+    expect(bar).to_contain_text("Đã chọn 1 màn hình")
+    every.check()
+    expect(bar).to_contain_text("Đã chọn 3 màn hình")
+    bar.locator("[name=by]").fill("An")
+    tab.screenshot(path=str(tmp_path / "all.png"))
+    bar.locator("[data-ok]").click()
+    expect(tab.locator(".case-names .done")).to_have_count(3)
+    ticks.nth(1).check()
+    ticks.nth(2).check()
+    bar.locator("[value=no]").click()
+    tab.locator("#reject textarea").fill("Wrong frame")
+    tab.locator("#reject [data-many=noted]").click()
+    expect(tab.locator(".case-names .notes")).to_have_count(2)
+    ticks.nth(1).check()
+    ticks.nth(2).check()
+    bar.locator("[value=no]").click()
+    tab.locator("#reject [data-many=deleted]").click()
+    expect(tab.locator(".case-names tbody tr")).to_have_count(1)
 
 
 def test_the_page_follows_the_agent(site, tab, tmp_path):
     from test_exported import file_of, new_app
-    root = new_app(tmp_path)
+    root = new_app(tmp_path).rename(tmp_path / "follow")
     (tmp_path / "x.uimatch.json").write_bytes(file_of(figma_frame(node_id="8:1"), figma_frame(node_id="8:2"), names={"8:2": "Follow me"}))
     tab.goto("/projects/new")
     form = tab.locator("form.for-repo")

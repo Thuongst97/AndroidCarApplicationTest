@@ -30,8 +30,8 @@ Each screen has two kinds of cases:
 | Appearance | UI Match, measured from Figma | The + button is at 400, 200 and 96 dp wide |
 | Behaviour | The agent, see [part 2](#2-build-a-screen-with-an-agent-full-workflow) | Tap + and the temperature rises by 0.5 degrees |
 
-Cases the agent guessed are marked **Guessed by the agent** and come first. Leave a note where a case is wrong, leave the rest empty, and
-press **Approve this screen** at the end. The page moves on to the next screen.
+Cases the agent guessed are marked **Guessed by the agent** and come first. The bar at the bottom is always there:
+**Approve** or **Reject**. **Reject** asks what you want: **Send comment** for the agent, or **Delete** the test case. To decide for several screens at once, tick them in the list, or tick the box above them for all. After a comment the agent makes the changes and the screen waits for you again. The page moves on to the next screen.
 
 Without a repository, choose **Look at a design, compare pictures** when you create the project, and give a name and the Figma link. You see the reference
 pictures and the appearance cases.
@@ -48,10 +48,10 @@ The least work for a large design with titles, version tables and many screens i
 
 1. In the repository of the app, give the agent one link, of the page or large frame that holds the screens:
 
-   > Use the figma-to-compose skill. Create test cases for all screens in this design: LINK. The display is 1920x720.
+   > Use the figma-test-cases skill. Design: LINK. The display is 1920x720.
 
 2. The agent reads the design once, leaves out titles, version tables, notes and old versions, and names and creates a test case for each screen and popup. It tells you what it took and what it left out.
-3. Run `ui-match serve`, open **Test case** and look at each picture. Approve what is right. For a wrong screen, leave a note and the agent chooses again. For one too many, press **I do not need this screen**.
+3. The agent opens the page **Test case**. Look at each picture. Approve what is right. For a wrong screen, press **Reject** and send a comment: the agent chooses again. For one too many, press **Reject** and **Delete**. Several can be ticked and decided at once.
 
 Reading the design and creating the test cases usually costs 3 Figma calls, and each picture the agent needs to look at one more. A View seat has at most 20 a month, so use the link of a page or large frame, not of the whole file.
 
@@ -144,11 +144,11 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 1. **Create project**, then enter the folder of the repository.
 2. **Designs**: paste the Figma token and the link of the file, check them, choose the frames and press **Create test cases**. This also generates the tags and the capture tests.
-3. **Match elements**: check that each Figma layer is paired with the right element, enter your name and confirm. You do this once for each screen, and again only when elements are added or removed.
+3. **Match elements** (needed for Verify, and easier after the first run): check that each Figma layer is paired with the right element, enter your name and confirm. The boxes at the top of the table tick a whole column, and **Confirm all screens** accepts the suggested pairs of every screen that waits. You do this once for each screen, and again only when elements are added or removed.
 
    ![Match elements](images/mapping.png)
 
-4. **Run comparison**: choose *Compose tests in the repository*, choose the device and the screens, and run. UI Match builds the APK again when the code has changed.
+4. **Run comparison**: choose the screens and run. It works on this computer, without a device, and opens the UI on top of the Figma picture when it is done. Choose **On a device** to capture on a real one; UI Match then builds the APK again when the code has changed.
 5. Open the report. Click a number in the image to see that difference.
 
    ![Report with the details of one difference](images/report.png)
@@ -175,15 +175,17 @@ The repository needs `ui-match/screens.yaml`, which says which Figma frame belon
 
 ### Without a device: Robolectric
 
-Untick the device and tick **Robolectric** on **Run comparison**, or run `ui-match run --screen <id> --robolectric`. Your screens are drawn on this computer with
-Android's own drawing code. No device, no emulator, and nothing changes in the build files of the app.
+This is how `ui-match run` and **Run comparison** work by default. The screens are drawn on this computer with Android's own drawing code and the real code of the
+app. No device, no emulator, and nothing changes in the build files of the app.
 
-![Robolectric on the page Run comparison](images/run.png)
+![Where to run, on the page Run comparison](images/run.png)
 
-- **Use it while you write the UI.** After the first run, three screens take about 15 seconds.
-- The first run downloads Android for Robolectric, so it needs a connection to Maven.
+- **The behaviour tests run too**: those that `ui-match/behaviour/<id>.yaml` names. One that does not pass makes the run FAIL.
+- **The overlay opens by itself** when the run is done. `ui-match run --open` does the same from the terminal.
+- After the first run, three screens take about 15 seconds. The first run downloads Android for Robolectric, so it needs a connection to Maven.
 - The size is that of the last device you used, or of the design when there was none.
 - It is not the device: fonts, settings and system bars of the maker are missing. **Verify** therefore always needs a device.
+- For a run on the device: `ui-match run --on-device`, or `--device <serial>`.
 
 ### Decide on each difference
 
@@ -202,12 +204,12 @@ This is only for reading. It does not change the score, or PASS and FAIL.
 | **Accepted** | It differs, and that is fine | Not counted while the value stays the same |
 | **False alarm** | The tool is wrong | Not reported, and counted in Settings |
 
-**Accepted** and **False alarm** need your name and a reason.
+**Accepted** and **False alarm** need your name and a reason. Tick several differences, a group, or **Select all** to decide for all of them at once.
 
-- **PASS** of a screen: the score is at least 95% and no open difference is High.
+- **PASS** of a screen: the score is at least 95% and no open difference is High. A wrong icon or a wrong color is High, so the screen fails whatever its score.
 - **PASS** of an element: its place, size, text, font size, color and corner radius are right, and its picture is at least 95% like Figma. When only
-  the picture is less alike, such as another icon or font, that is a Medium difference to look at. An icon is also compared alone, in shape and color, because it covers only a few percent of its button. Elements inside it are judged on their own. Both limits are in **Settings**.
-- **A screen that passes can still have Medium and Low differences.** A wrong icon, for example, is one of a few hundred criteria. Read the whole list before you verify.
+  the picture is less alike, that is a High difference for an icon, a picture or a color, and Medium for the font of a text. An icon is also compared alone, in shape and color, because it covers only a few percent of its button. Elements inside it are judged on their own. Both limits are in **Settings**.
+- **A screen that passes can still have Medium and Low differences**, such as another font or a few dp. Read the whole list before you verify.
 - **FAIL**: the UI differs from the design.
 - **ERROR**: it could not compare (build, device, wrong size). Fix the cause and run again.
 
@@ -225,7 +227,7 @@ A PASS is not the end. A screen becomes **VERIFIED** in two steps:
 1. **Final check by the tool.** **Run comparison**, tick **Verify** and run. In a terminal: `ui-match verify`. It builds clean, runs
    the screens again, checks that nobody edited the generated tests, the thresholds or the masks, and runs the
    existing tests of the app, and checks that every approved behaviour case has a test that passes. This takes longer than a normal run.
-2. **Approval by a person.** Open the report of that run, open the screen, compare both images, enter your name and press **Verify this screen**.
+2. **Approval by a person.** Open the report of that run, open the screen, compare both images, enter your name and press **Verify this screen**. **Verify all** in the report does it for every screen that passed.
 
    ![The Verify button](images/verify.png)
 
@@ -254,11 +256,11 @@ There is no password. Everyone on the network can control the device, start runs
 ## 2. Build a screen with an agent (full workflow)
 
 The `figma-to-compose` skill makes the agent do everything from the Figma link to the report: it reads Figma, writes the tests, implements the UI, runs the
-tests on the device, and fixes what differs, for at most 3 rounds.
+tests on this computer, and fixes what differs, for at most 3 rounds.
 
 ![Workflow](images/workflow.svg)
 
-Once for each repository: `ui-match install-skill` ([options for each agent](../README.md#install-the-skill)). Then connect the device and ask:
+Once for each repository: `ui-match install-skill` ([options for each agent](../README.md#install-the-skill)). Then ask:
 
 > Use the figma-to-compose skill. Build this screen from Figma: LINK_OF_THE_FRAME. The + button raises the temperature by 0.5 degrees, up to 30.
 
@@ -267,7 +269,7 @@ Say what the buttons do. Figma does not show that.
 You have two things to do:
 
 1. **Review the test cases once.** The agent exports the pictures of the screens and the icons from Figma, writes the behaviour cases and runs `ui-match review`: that opens the web app on the page **Test case** and waits. Approve, leave notes, or remove a screen you do not need. After notes the agent makes the changes and asks again. After the approval it writes the tests, implements and runs by itself, you do not need to write anything. When you take longer than about 30 minutes the agent stops: write "continue" after the review.
-2. **Approve at the end.** The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
+2. **Approve at the end.** Connect a device. The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
 
 To check an existing screen without code changes:
 
@@ -311,7 +313,7 @@ UI Match keeps the picture and the measures of that part in `ui-match/specs/`, a
 
 | What you see | What to do |
 |---|---|
-| Not sure what is missing | `ui-match doctor` lists it: device, token, Java, repository |
+| Not sure what is missing | `ui-match doctor` lists it: token, Java, repository, and a device, which only Verify needs |
 | The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |

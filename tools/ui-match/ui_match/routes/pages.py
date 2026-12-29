@@ -17,7 +17,7 @@ from ..services.compare_spec import CHECK_TEXT, DEFAULT_THRESHOLDS, limits
 from ..services.report import not_checked_count, run_screens, when
 from ..store import Store, UserError, create_project, latest_design, screens_of
 from .. import views
-from .common import S, St, chosen_frames, find, go, page, project_info, statuses, wants_json
+from .common import S, Sent, St, chosen_frames, find, go, page, project_info, statuses, wants_json
 
 router = APIRouter()
 
@@ -184,7 +184,8 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
     project = find(s, Project, project_id)
     config = workflow.config_of(project)
     rows = []
-    states = {r["screen_id"]: r for r in statuses(store, s, project)}
+    steps = statuses(store, s, project)
+    states = {r["screen_id"]: r for r in steps}
     for screen in screens_of(s, project.id):
         last = pipeline.latest_result(s, screen)
         run = None
@@ -218,7 +219,7 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
                      "skipped_implement": state["state"] == "IMPLEMENTED",
                      "next_text": f"Xong, {by} đã duyệt" if state["next_step"] == "done" and by else NEXT_TEXT.get(state["next_step"], "")})
     rows.sort(key=lambda r: not r.get("waiting"))
-    return page(request, "pipeline.html", project=project, page="pipeline", rows=rows,
+    return page(request, "pipeline.html", steps=steps, project=project, page="pipeline", rows=rows,
                 config_changed=approvals.unapproved(project, screens_of(s, project.id)))
 
 
@@ -269,9 +270,8 @@ def settings(request: Request, project_id: int, s: S, saved: int = 0):
 
 
 @router.post("/projects/{project_id}/settings")
-async def save_settings(request: Request, project_id: int, s: S):
+def save_settings(project_id: int, s: S, form: Sent):
     project = find(s, Project, project_id)
-    form = await request.form()
 
     def number(key: str, low: float, high: float) -> float:
         try:

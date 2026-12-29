@@ -239,19 +239,64 @@
     close.focus();
   });
 
-  // ---- Test cases: one button, which sends notes as soon as there is one ------------------------
+  // ---- Test cases: approve, or say what is wrong -------------------------------------------------
   for (const form of $$("[data-cases]")) {
-    const button = $("[data-ok]", form);
+    const bar = $("[data-approve]");
     const update = () => {
       const noted = $$("[name^=note_]", form).some((el) => el.value.trim());
-      if (button) button.textContent = noted ? button.dataset.notes : button.dataset.ok;
+      $("[data-ok]", bar).disabled = noted && !$("[data-pick]:checked");
+      $("[data-noted]", bar).hidden = !noted;
     };
     form.addEventListener("input", update);
     update();
     // What was typed is not lost by a click on another test case.
     const written = () => $$("[name^=note_]", form).some((el) => el.value !== el.defaultValue);
     let sending = false;
-    form.addEventListener("submit", () => { sending = true; });
+    // Ticked in the list: the same decision for all of them. Nothing ticked: only the screen on the page.
+    const many = $("#many"), picks = $$("[data-pick]"), all_ = $("[data-pick-all]"), by = $("[name=by]", bar);
+    const picked = () => picks.filter((p) => p.checked);
+    const shown = () => picks.filter((p) => !p.closest("tr").hidden);
+    const count = () => {
+      const n = picked().length;
+      $("[data-one]", bar).hidden = n > 0;
+      $("[data-picked]", bar).hidden = !n;
+      $("[data-picked] span", bar).textContent = n;
+      all_.checked = n > 0 && shown().every((p) => p.checked);
+      all_.indeterminate = n > 0 && !all_.checked;
+      $("[data-ok]", bar).disabled = !n && written() && $$("[name^=note_]", form).some((el) => el.value.trim());
+    };
+    all_.addEventListener("change", () => { for (const p of shown()) p.checked = all_.checked; count(); });
+    for (const p of picks) p.addEventListener("change", count);
+    count(); // the browser keeps ticks when the page is loaded again
+    const decide = (action) => {
+      if (action !== "deleted" && !by.reportValidity()) return;
+      many.elements.by.value = by.value;
+      many.elements.action.value = action;
+      $("[data-current-screen]", many).disabled = picked().length > 0;
+      if (!picked().length) sending = true;
+      many.submit();
+    };
+    for (const b of $$("[data-many]", many)) b.addEventListener("click", () => {
+      const note = many.elements.note;
+      if (b.dataset.many === "noted") {
+        note.required = true;
+        if (!note.reportValidity()) return;
+        if (!by.value.trim()) $("#reject").close(); // the name is asked for in the bar
+      }
+      decide(b.dataset.many);
+    });
+    form.addEventListener("submit", (e) => {
+      const no = e.submitter?.value === "no";
+      if (picked().length || no && !$$("[name^=note_]", form).some((el) => el.value.trim())) {
+        e.preventDefault();
+        if (!no) return decide("approved");
+        $("[data-reject-name]").textContent = picked().map((p) => p.value).join(", ") || $("[data-one]", bar).textContent;
+        $("#reject").showModal();
+        return;
+      }
+      if (no && !by.reportValidity()) return e.preventDefault();
+      sending = true;
+    });
     addEventListener("beforeunload", (e) => { if (!sending && written()) e.preventDefault(); });
 
     const picture = $("[data-look]");
@@ -639,9 +684,29 @@
   }
 
   // ---- Report: review a finding -----------------------------------------------------------------
+  const chosen = $("[data-chosen]");
+  if (chosen) {
+    const ticks = $$("[data-tick]");
+    const update = () => {
+      const on = ticks.filter((x) => x.checked);
+      chosen.hidden = !on.length;
+      $("[data-count]", chosen).textContent = on.length;
+      for (const all of $$("[data-tick-all]")) {
+        const inside = $$("[data-tick]", all.closest("details") || document), n = inside.filter((x) => x.checked).length;
+        all.checked = n > 0 && n === inside.length;
+        all.indeterminate = n > 0 && !all.checked;
+      }
+    };
+    document.addEventListener("change", (e) => {
+      if (e.target.matches("[data-tick-all]")) for (const x of $$("[data-tick]", e.target.closest("details") || document)) x.checked = e.target.checked;
+      if (e.target.matches("[data-tick], [data-tick-all]")) update();
+    });
+    update();
+  }
   document.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-review]");
     if (!button) return;
+    const several = button.closest("[data-chosen]");
     const by = $("[data-reviewer]");
     if (!by.value.trim()) {
       by.setCustomValidity("Nhập tên người duyệt trước");
@@ -655,13 +720,16 @@
       reason = await askReason(button.textContent);
       if (reason === null) return;
     }
-    const response = await fetch(`/findings/${button.dataset.id}`, {
+    const response = await fetch(several ? "/findings" : `/findings/${button.dataset.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: undo ? "open" : button.dataset.review, by: by.value.trim(), reason }),
+      body: JSON.stringify({ status: undo ? "open" : button.dataset.review, by: by.value.trim(), reason,
+        ...(several && { ids: $$("[data-tick]:checked").map((x) => +x.dataset.tick) }) }),
     });
-    if (response.ok) location.reload();
-    else button.closest(".finding").insertAdjacentHTML("beforeend", '<p class="notice bad" role="alert">Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.</p>');
+    if (response.ok) {
+      for (const x of $$("[data-tick], [data-tick-all]")) x.checked = false;
+      location.reload();
+    } else (several || button.closest(".finding")).insertAdjacentHTML("beforeend", '<p class="notice bad" role="alert">Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.</p>');
   });
 
   document.addEventListener("click", (e) => {
@@ -717,7 +785,12 @@
       $("[data-progress-now]").textContent = now;
       $("[data-screens]").innerHTML = rows; // rendered and escaped by the server
     });
-    events.addEventListener("end", () => { events.close(); location.reload(); });
+    events.addEventListener("end", (e) => {
+      events.close();
+      const { next } = JSON.parse(e.data);
+      if (next) location.replace(next);
+      else location.reload();
+    });
   }
 
   // ---- A test runs somewhere: said on every page ---------------------------------------------------
@@ -1044,6 +1117,35 @@
         if (parseFloat(mask.style.width) < 0.5 || parseFloat(mask.style.height) < 0.5) mask.remove();
         draw.click();
       }, { once: true });
+    });
+
+    // One tick for a whole column, only for the rows that are shown.
+    for (const all of $$("[data-column]", mapping)) {
+      const boxes = () => $$("[data-row]:not([hidden])", mapping).map((row) => $(`[name=${all.dataset.column}]`, row));
+      const update = () => {
+        const list = boxes(), n = list.filter((x) => x.checked).length;
+        all.checked = n > 0 && n === list.length;
+        all.indeterminate = n > 0 && n < list.length;
+      };
+      all.addEventListener("change", () => { for (const x of boxes()) x.checked = all.checked; });
+      mapping.addEventListener("change", update);
+      for (const f of filters) f.addEventListener("click", update);
+      update();
+    }
+
+    $("[data-save-all]", mapping)?.addEventListener("click", async (e) => {
+      const by = $("[data-by]", mapping), status = $("[data-status]", mapping);
+      if (!by.reportValidity()) return;
+      e.target.disabled = true;
+      const response = await fetch(`${mapping.dataset.url}/all`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ by: by.value.trim() }),
+      }).catch(() => null);
+      const body = await response?.json().catch(() => null);
+      status.textContent = response?.ok ? body.message : body?.detail || "Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.";
+      if (response?.ok) setTimeout(() => location.reload(), 1200);
+      else e.target.disabled = false;
     });
 
     $("[data-save]", mapping).addEventListener("click", async (e) => {

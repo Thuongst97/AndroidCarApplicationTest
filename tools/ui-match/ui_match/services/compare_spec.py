@@ -170,7 +170,7 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
                 skip(d, "bg_color", "Nền không phải một màu")
             else:
                 hexes = ["#%02X%02X%02X" % tuple(v) for v in (a, b)]
-                check("bg_color", delta_e(a, b) <= thresholds["delta_e"], "medium", *hexes)
+                check("bg_color", delta_e(a, b) <= thresholds["delta_e"], "high", *hexes)
 
         if corners and thresholds["radius_dp"] and not bare:
             measured = corners("design", d["bounds_dp"]) if d.get("radius_dp") is None else d["radius_dp"]
@@ -189,9 +189,10 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
         alike = image(replace(pair, design=d, capture=c), _inside(pair, pairs, flags)) if image and not flag.get("dynamic") else None
         if alike is not None:
             result.alike[d["id"]] = alike
-            # Only for what is right so far: an element that is too wide looks different for that reason.
-            if thresholds["alike_percent"] and len(result.findings) == wrong:
-                check("image", alike >= thresholds["alike_percent"], "medium", thresholds["alike_percent"], alike, "%")
+            # An element that is too wide looks different for that reason. Where it stands does not matter.
+            if thresholds["alike_percent"] and all(f.check in ("x", "y") for f in result.findings[wrong:]):
+                # Of a text, only the font is left to differ. Of anything else, it is a wrong icon, picture or colour.
+                check("image", alike >= thresholds["alike_percent"], "medium" if bare else "high", thresholds["alike_percent"], alike, "%")
 
         if len(result.findings) == wrong:
             result.good.append({"element_id": d["id"], "label": d["text"], "checks": result.passed - before,
@@ -253,4 +254,4 @@ def _text_style(d: dict, c: dict, thresholds: dict, check, skip) -> None:
             if abs(alpha_d - alpha_c) > 0.02:
                 skip(name, "Độ trong suốt khác nhau, không so được màu")
             else:
-                check(name, delta_e(rgb_d, rgb_c) <= thresholds["delta_e"], "medium", expected, actual)
+                check(name, delta_e(rgb_d, rgb_c) <= thresholds["delta_e"], "high", expected, actual)

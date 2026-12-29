@@ -17,9 +17,9 @@
 </div>
 {% if s.error %}<div class="notice bad"><p><b>Không so được screen này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
 {% if s.design_url and s.device_url %}
-<div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="side">
+<div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="{{ s.mode }}">
   <div class="toolbar">
-    {{ m.mode_buttons() }}
+    {{ m.mode_buttons(s.mode) }}
     {{ m.overlay_tools() }}
     {% set shown = findings|rejectattr("same_place")|list %}<div class="row only-side tones" role="group" aria-label="Hiện trên ảnh">{% for tone, label, n in [("high", "Cao", shown|selectattr("severity", "equalto", "high")|list|length), ("medium", "Vừa", shown|selectattr("severity", "equalto", "medium")|list|length), ("low", "Thấp", shown|selectattr("severity", "equalto", "low")|list|length), ("good", "PASS", s.good|length)] if n %}<button type="button" class="tone {{ tone }}" data-tone="{{ tone }}" aria-pressed="true"><i></i>{{ label }} <b class="num">{{ n }}</b></button>{% endfor %}</div>
     {{ m.zoom_tools(s.shape) }}
@@ -39,11 +39,12 @@
 </div></template>
 {% endif %}
 {% if findings %}
-<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row" style="gap:16px"><h2>{{ findings|length }} khác biệt{% if s.causes and s.causes|length < findings|length %}, từ {{ s.causes|length }} nguyên nhân{% endif %}</h2>{{ m.fold_buttons("group") }}</div>
+<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row" style="gap:16px"><h2>{{ findings|length }} khác biệt{% if s.causes and s.causes|length < findings|length %}, từ {{ s.causes|length }} nguyên nhân{% endif %}</h2>{{ m.fold_buttons("group") }}{% if not standalone %}<label class="check small"><input type="checkbox" data-tick-all>Chọn tất cả</label>{% endif %}</div>
 {% if not standalone %}<label class="check small">Người duyệt <input type="text" data-reviewer data-remember="reviewer" style="width:180px"></label>{% endif %}</div>
 {% set groups = [("high", "Mức Cao", s.causes|selectattr("severity", "equalto", "high")|list), ("medium", "Mức Vừa", s.causes|selectattr("severity", "equalto", "medium")|list), ("low", "Mức Thấp", s.causes|selectattr("severity", "equalto", "low")|list), ("settled", "Đã chấp nhận hoặc báo nhầm", findings|selectattr("settled")|list)] %}
 <div class="stack" style="gap:12px">{% for key, title, group in groups if group %}
-<details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-{{ key }}" {{ "open" if loop.first }}><summary><span class="sev {{ key }}">{{ title }}</span> <span class="count">{{ group|length }}</span></summary>{% for c in group %}{% if key == "settled" %}{% set f = c %}{% include "_finding.html" %}{% elif c.findings|length == 1 %}{% set f = c.findings[0] %}{% include "_finding.html" %}{% else %}{% include "_cause.html" %}{% endif %}{% endfor %}</details>{% endfor %}</div></section>
+<details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-{{ key }}" {{ "open" if loop.first }}><summary>{% if not standalone %}<input type="checkbox" data-tick-all aria-label="Chọn cả nhóm">{% endif %}<span class="sev {{ key }}">{{ title }}</span> <span class="count">{{ group|length }}</span></summary>{% for c in group %}{% if key == "settled" %}{% set f = c %}{% include "_finding.html" %}{% elif c.findings|length == 1 %}{% set f = c.findings[0] %}{% include "_finding.html" %}{% else %}{% include "_cause.html" %}{% endif %}{% endfor %}</details>{% endfor %}</div></section>
+{% if not standalone %}<div class="panel row approve" data-chosen hidden><b style="margin-right:auto">Đã chọn <span class="num" data-count></span> lỗi</b><div class="review">{% for value, label in [("bug", "Lỗi thật"), ("accepted", "Chấp nhận"), ("false_positive", "Báo nhầm")] %}<button type="button" data-review="{{ value }}">{{ label }}</button>{% endfor %}</div></div>{% endif %}
 {% elif not s.error %}<div class="notice good">Không có khác biệt nào vượt ngưỡng.</div>{% endif %}
 {% if s.good %}
 <details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-good"><summary><span class="sev good">PASS</span> <span class="count">{{ s.good|length }}</span></summary>{% for f in s.good %}{% include "_good.html" %}{% endfor %}</details>
