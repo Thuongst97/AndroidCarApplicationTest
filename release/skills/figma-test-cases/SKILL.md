@@ -21,8 +21,8 @@ it with `ui-match token` in their own terminal. Never ask for it in chat, print 
 ## 2. Find the screens and take them
 
 `ui-match pick "<link>" --json` lists the screens, the popups and the small UI in the design. You decide which of them to take, without asking
-first. Follow [find-screens.md](../figma-to-compose/references/find-screens.md), sections 1 to 3: what to leave out (titles, version tables, notes, old
-versions) and how to name them. Then take all in one command:
+first. Follow [find-screens.md](../figma-to-compose/references/find-screens.md), sections 1 to 4: what to leave out (titles, version tables, notes, old
+versions), how to name them, and to look at every saved picture yourself afterwards. Take all in one command:
 
 `ui-match pick "<link>" "Seat / Heating=12:34" "Seat / Massage=12:56" "Roof popup=12:99" --json`
 
