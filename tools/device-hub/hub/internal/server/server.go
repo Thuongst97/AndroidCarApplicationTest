@@ -1,0 +1,359 @@
+// Package server is the HTTP side of the hub: the API, the tunnels to the devices, the web page and the downloads.
+package server
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"devicehub/internal/adb"
+	"devicehub/internal/lease"
+	"devicehub/internal/wire"
+)
+
+// Config is the file server.json.
+type Config struct {
+	Listen string    `json:"listen"`
+	Data   string    `json:"data"`
+	Lease  Lease     `json:"lease"`
+	Rules  adb.Rules `json:"activity"`
+	// Web is the folder with the built web page, Downloads the one with the proxies. Both can be empty.
+	Web       string `json:"web"`
+	Downloads string `json:"downloads"`
+	// Tabs of the web page. Only "devices" and "kit" have a backend now.
+	Tabs []string `json:"tabs"`
+}
+type Lease struct {
+	DefaultMinutes int `json:"default_minutes"`
+	MaxMinutes     int `json:"max_minutes"`
+	IdleMinutes    int `json:"idle_minutes"`
+	MaxIdleMinutes int `json:"max_idle_minutes"`
+}
+
+func Defaults() Config {
+	return Config{
+		Listen: ":8700", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Lease: Lease{DefaultMinutes: 60, MaxMinutes: 480, IdleMinutes: 5, MaxIdleMinutes: 60},
+		Rules: adb.Rules{
+			Quiet: []string{"logcat", "track-", "jdwp", "localabstract:scrcpy", "shell:getprop", "shell,v2,raw:getprop"},
+			Busy:  []string{"am instrument", "install", "sync:", "sideload", "monkey"},
+		},
+	}
+}
+func (c Config) Limits() wire.Limits {
+	return wire.Limits{DefaultMinutes: c.Lease.DefaultMinutes, MaxMinutes: c.Lease.MaxMinutes, IdleMinutes: c.Lease.IdleMinutes, MaxIdleMinutes: c.Lease.MaxIdleMinutes}
+}
+func (c Config) Check() error {
+	l := c.Lease
+	if l.MaxMinutes < 1 || l.DefaultMinutes < 1 || l.DefaultMinutes > l.MaxMinutes {
+		return errors.New("lease: default_minutes must be from 1 to max_minutes")
+	}
+	if l.IdleMinutes < 0 || l.MaxIdleMinutes < 0 || l.MaxIdleMinutes > 0 && (l.IdleMinutes < 1 || l.IdleMinutes > l.MaxIdleMinutes) {
+		return errors.New("lease: idle_minutes must be from 1 to max_idle_minutes, or set max_idle_minutes to 0")
+	}
+	return nil
+}
+
+type Server struct {
+	config Config
+	store  *lease.Store
+}
+
+func New(config Config, store *lease.Store) *Server { return &Server{config, store} }
+
+// Run ends old leases each second and checks each 10 seconds which devices are online.
+func (s *Server) Run(ctx context.Context) {
+	go s.probe()
+	second, ten := time.NewTicker(time.Second), time.NewTicker(10*time.Second)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-second.C:
+			if err := s.store.Sweep(); err != nil {
+				log.Print("cannot save: ", err)
+			}
+		case <-ten.C:
+			go s.probe()
+		}
+	}
+}
+func (s *Server) probe() {
+	var all sync.WaitGroup
+	for id, address := range s.store.Addresses() {
+		all.Go(func() {
+			c, err := net.DialTimeout("tcp", address, 3*time.Second)
+			if err == nil {
+				c.Close()
+			}
+			s.store.SetOnline(id, err == nil)
+		})
+	}
+	all.Wait()
+}
+
+func Reply(w http.ResponseWriter, value any, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if err != nil {
+		var p *wire.Problem
+		status := http.StatusBadRequest
+		if !errors.As(err, &p) {
+			log.Print(err)
+			p, status = &wire.Problem{Code: "internal", Message: "The server has a problem. Its log says more."}, http.StatusInternalServerError
+		}
+		switch p.Code {
+		case "missing":
+			status = http.StatusNotFound
+		case "taken", "double", "offline":
+			status = http.StatusConflict
+		case "not-yours":
+			status = http.StatusForbidden
+		}
+		w.WriteHeader(status)
+		value = p
+	}
+	json.NewEncoder(w).Encode(value)
+}
+func Body[T any](w http.ResponseWriter, r *http.Request) (T, error) {
+	var value T
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&value); err != nil {
+		return value, &wire.Problem{Code: "json", Message: "The request is not valid JSON."}
+	}
+	return value, nil
+}
+
+type none struct{}
+
+func (s *Server) Handler() http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		shot, _ := s.store.Snapshot()
+		Reply(w, shot, nil)
+	})
+	api.HandleFunc("GET /api/events", s.events)
+	api.HandleFunc("POST /api/devices", func(w http.ResponseWriter, r *http.Request) {
+		d, err := Body[wire.Device](w, r)
+		var id string
+		if err == nil {
+			id, err = s.store.Add(d)
+			go s.probe()
+		}
+		Reply(w, map[string]string{"id": id}, err)
+	})
+	api.HandleFunc("DELETE /api/devices/{id}", func(w http.ResponseWriter, r *http.Request) {
+		Reply(w, none{}, s.store.Remove(r.PathValue("id")))
+	})
+	api.HandleFunc("POST /api/devices/{id}/lease", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.TakeRequest](w, r)
+		var reply wire.TakeReply
+		if err == nil {
+			reply, err = s.store.Take(r.PathValue("id"), request)
+		}
+		Reply(w, reply, err)
+	})
+	api.HandleFunc("DELETE /api/devices/{id}/lease", func(w http.ResponseWriter, r *http.Request) {
+		Reply(w, none{}, s.store.Release(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
+	})
+	api.HandleFunc("POST /api/devices/{id}/lease/extend", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.ExtendRequest](w, r)
+		if err == nil {
+			err = s.store.Extend(r.PathValue("id"), r.Header.Get(wire.TokenHeader), request.Minutes)
+		}
+		Reply(w, none{}, err)
+	})
+	api.HandleFunc("POST /api/devices/{id}/lease/touch", func(w http.ResponseWriter, r *http.Request) {
+		Reply(w, none{}, s.store.Touch(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
+	})
+	api.HandleFunc("GET /api/devices/{id}/tunnel", s.tunnel)
+	api.HandleFunc("GET /download/{system}", s.download)
+	api.HandleFunc("GET /config/app.json", s.appConfig)
+	if s.config.Web != "" {
+		api.Handle("GET /", http.FileServer(http.Dir(s.config.Web)))
+	}
+	return OnlyFromApp(api)
+}
+
+// OnlyFromApp refuses changes that another web site starts in the browser of a user.
+func OnlyFromApp(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get(wire.AppHeader) == "" {
+			http.Error(w, "The header "+wire.AppHeader+" is missing.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// events sends everything at once, and again after each change, at most twice in a second.
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	Stream(w, r, func() (any, <-chan struct{}) { return s.store.Snapshot() })
+}
+func Stream(w http.ResponseWriter, r *http.Request, next func() (any, <-chan struct{})) {
+	c, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	ctx := c.CloseRead(r.Context())
+	for {
+		value, changed := next()
+		data, _ := json.Marshal(value)
+		sending, stop := context.WithTimeout(ctx, 10*time.Second)
+		err := c.Write(sending, websocket.MessageText, data)
+		stop()
+		if err != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(500 * time.Millisecond):
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-changed:
+		case <-time.After(20 * time.Second): // keeps the connection open through routers, and finds dead ones
+		}
+	}
+}
+
+// tunnel carries the traffic of adb. Only the user who has the lease gets through, and only until it ends.
+func (s *Server) tunnel(w http.ResponseWriter, r *http.Request) {
+	ctx, stop := context.WithCancel(r.Context())
+	defer stop()
+	t, err := s.store.Connect(r.PathValue("id"), r.Header.Get(wire.TokenHeader), stop)
+	if err != nil {
+		Reply(w, nil, err)
+		return
+	}
+	defer t.Close()
+	device, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", t.Address)
+	if err != nil {
+		Reply(w, nil, &wire.Problem{Code: "offline", Message: "The device does not answer."})
+		return
+	}
+	defer device.Close()
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled})
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(4 << 20)
+	host := websocket.NetConn(ctx, c, websocket.MessageBinary)
+	watch := adb.NewWatch(s.config.Rules, t)
+	context.AfterFunc(ctx, func() { device.Close(); c.CloseNow() })
+	go func() { defer stop(); copyWatched(device, host, watch.FromHost) }()
+	go func() { // keeps a silent tunnel open through routers, and finds a proxy that is gone
+		defer stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(20 * time.Second):
+			}
+			alive, done := context.WithTimeout(ctx, 20*time.Second)
+			err := c.Ping(alive)
+			done()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	copyWatched(host, device, watch.FromDevice)
+}
+
+// copyWatched looks at the bytes before it passes them on, so nothing but adb ever reaches a device.
+func copyWatched(to io.Writer, from io.Reader, look func([]byte) error) {
+	buffer := make([]byte, 64<<10)
+	for {
+		n, err := from.Read(buffer)
+		if n > 0 {
+			if look(buffer[:n]) != nil {
+				return
+			}
+			if _, err := to.Write(buffer[:n]); err != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// download packs a proxy together with the address of this server, so a member only has to enter a name.
+func (s *Server) download(w http.ResponseWriter, r *http.Request) {
+	names := map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"}
+	name, known := names[r.PathValue("system")]
+	file, err := os.Open(filepath.Join(s.config.Downloads, name))
+	if !known || err != nil {
+		http.Error(w, "This server has no proxy for this system.", http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	config, _ := json.MarshalIndent(map[string]string{"server": scheme + "://" + r.Host}, "", "  ")
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy-`+r.PathValue("system")+`.zip"`)
+	z := zip.NewWriter(w)
+	header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+	header.SetMode(0o755)
+	if part, err := z.CreateHeader(header); err == nil {
+		io.Copy(part, file)
+	}
+	if part, err := z.Create("proxy.json"); err == nil {
+		part.Write(config)
+	}
+	z.Close()
+}
+
+// appConfig tells the web page to use this server, and to show only the tabs that work with it.
+func (s *Server) appConfig(w http.ResponseWriter, r *http.Request) {
+	data, err := os.ReadFile(filepath.Join(s.config.Web, "config", "app.json"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var app map[string]any
+	if err := json.Unmarshal(data, &app); err != nil {
+		Reply(w, nil, err)
+		return
+	}
+	nav := []any{}
+	list, _ := app["nav"].([]any)
+	for _, item := range list {
+		tab, _ := item.(map[string]any)
+		name, _ := tab["module"].(string)
+		if slices.Contains(s.config.Tabs, name) {
+			nav = append(nav, item)
+		}
+	}
+	app["nav"], app["api"] = nav, "hub"
+	downloads := []string{}
+	for system, name := range map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"} {
+		if _, err := os.Stat(filepath.Join(s.config.Downloads, name)); err == nil {
+			downloads = append(downloads, system)
+		}
+	}
+	slices.SortFunc(downloads, func(a, b string) int { return strings.Compare(b, a) })
+	app["downloads"] = downloads
+	Reply(w, app, nil)
+}

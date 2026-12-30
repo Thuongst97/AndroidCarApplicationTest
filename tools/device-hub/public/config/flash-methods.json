@@ -1,0 +1,56 @@
+[
+  {
+    "id": "fastboot",
+    "label": "Fastboot",
+    "description": { "vi": "Ghi toàn bộ phân vùng qua bootloader", "en": "Writes all partitions through the bootloader" },
+    "icon": "bolt",
+    "minutes": 9,
+    "steps": [ { "vi": "Kiểm tra image", "en": "Check image" }, { "vi": "Vào bootloader", "en": "Enter bootloader" }, { "vi": "Ghi phân vùng", "en": "Write partitions" }, { "vi": "Khởi động", "en": "Boot" }, { "vi": "Kiểm tra phiên bản", "en": "Check version" } ],
+    "fields": [
+      { "id": "wipe", "kind": "toggle", "label": { "vi": "Xóa dữ liệu người dùng (-w)", "en": "Wipe user data (-w)" }, "default": false, "danger": true },
+      { "id": "slot", "kind": "segments", "label": { "vi": "Slot", "en": "Slot" }, "default": "auto", "options": [ { "value": "auto", "label": { "vi": "Tự chọn", "en": "Auto" } }, { "value": "a", "label": "A" }, { "value": "b", "label": "B" } ] }
+    ]
+  },
+  {
+    "id": "ota",
+    "label": { "vi": "OTA (adb sideload)", "en": "OTA (adb sideload)" },
+    "description": { "vi": "Cập nhật và giữ nguyên dữ liệu", "en": "Updates the device and keeps its data" },
+    "icon": "refresh",
+    "minutes": 14,
+    "steps": [ { "vi": "Kiểm tra image", "en": "Check image" }, { "vi": "Vào recovery", "en": "Enter recovery" }, { "vi": "Gửi gói OTA", "en": "Send OTA package" }, { "vi": "Khởi động", "en": "Boot" }, { "vi": "Kiểm tra phiên bản", "en": "Check version" } ],
+    "fields": [
+      { "id": "downgrade", "kind": "toggle", "label": { "vi": "Cho phép hạ phiên bản", "en": "Allow an older version" }, "default": false }
+    ]
+  },
+  {
+    "id": "sdcard",
+    "label": { "vi": "Ghi thẻ SD", "en": "SD card writer" },
+    "description": { "vi": "Dùng bộ chuyển thẻ gắn với máy test", "en": "Uses the card switch on the test machine" },
+    "icon": "archive",
+    "minutes": 12,
+    "steps": [ { "vi": "Kiểm tra image", "en": "Check image" }, { "vi": "Chuyển thẻ sang máy test", "en": "Switch card to the test machine" }, { "vi": "Ghi thẻ", "en": "Write card" }, { "vi": "Khởi động", "en": "Boot" } ],
+    "fields": [
+      { "id": "verify", "kind": "toggle", "label": { "vi": "Đọc lại để kiểm tra sau khi ghi", "en": "Read back and check after writing" }, "default": true }
+    ]
+  },
+  {
+    "id": "vendor",
+    "label": { "vi": "Công cụ của hãng", "en": "Vendor tool" },
+    "description": { "vi": "Chạy lệnh flash riêng của ECU", "en": "Runs the flash command of the ECU vendor" },
+    "icon": "terminal",
+    "minutes": 25,
+    "steps": [ { "vi": "Kiểm tra image", "en": "Check image" }, { "vi": "Chạy công cụ", "en": "Run tool" }, { "vi": "Khởi động", "en": "Boot" } ],
+    "fields": [
+      { "id": "command", "kind": "text", "label": { "vi": "Lệnh", "en": "Command" }, "default": "flash_tool --image {image} --port {serialPort}", "required": true, "mono": true, "width": "full", "hint": { "vi": "{image} và {serialPort} được thay tự động", "en": "{image} and {serialPort} are filled in for each device" } }
+    ]
+  },
+  {
+    "id": "emulator-image",
+    "label": { "vi": "Thay system image", "en": "Replace system image" },
+    "description": { "vi": "Chép image vào AVD và khởi động lại", "en": "Copies the image into the AVD and restarts it" },
+    "icon": "window",
+    "minutes": 3,
+    "steps": [ { "vi": "Dừng emulator", "en": "Stop emulator" }, { "vi": "Chép image", "en": "Copy image" }, { "vi": "Khởi động", "en": "Boot" } ],
+    "fields": []
+  }
+]

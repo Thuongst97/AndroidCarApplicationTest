@@ -1,0 +1,29 @@
+// Builds everything into release/: the server, the web page, and the proxies that members download from it.
+// Usage: npm run release [-- linux/amd64 windows/amd64 linux/arm64]   (the systems of the server)
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const servers = process.argv.slice(2).length ? process.argv.slice(2) : ["linux/amd64", "windows/amd64"];
+const run = (command, args, options = {}) => { console.log("$", command, ...args); execFileSync(command, args, { stdio: "inherit", shell: process.platform === "win32" && command.startsWith("np"), ...options }); };
+const go = (system, name, out, flags = "") => {
+  const [GOOS, GOARCH] = system.split("/");
+  run("go", ["build", "-trimpath", "-ldflags", `-s -w ${flags}`.trim(), "-o", `../release/${out}${GOOS === "windows" ? ".exe" : ""}`, `./cmd/${name}`], { cwd: "hub", env: { ...process.env, GOOS, GOARCH, CGO_ENABLED: "0" } });
+};
+rmSync("release", { recursive: true, force: true });
+mkdirSync("release/downloads", { recursive: true });
+run("npx", ["tsc", "--noEmit"]);
+run("npx", ["vite", "build", "--outDir", "release/web"]);
+run("npx", ["vite", "build", "--mode", "proxy"]);
+go("windows/amd64", "device-hub-proxy", "downloads/device-hub-proxy", "-H=windowsgui");
+go("linux/amd64", "device-hub-proxy", "downloads/device-hub-proxy");
+for (const system of servers) go(system, "device-hub-server", `device-hub-server${servers.filter((other) => other.split("/")[0] === system.split("/")[0]).length > 1 ? `-${system.split("/")[1]}` : ""}`);
+cpSync("hub/server.example.json", "release/server.json");
+
+// The licences ask that their text goes along with the programs.
+const packages = new Map(["react", "react-dom", "scheduler"].map((name) => [name, join("node_modules", name)]));
+for (const GOOS of ["windows", "linux"]) for (const line of execFileSync("go", ["list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}", "./cmd/..."], { cwd: "hub", env: { ...process.env, GOOS }, encoding: "utf8" }).split("\n").filter(Boolean)) packages.set(...line.split("|"));
+packages.set("Go", execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim());
+packages.set("Fonts", "src/styles/fonts");
+writeFileSync("release/LICENSES.txt", [...packages].map(([name, folder]) => readdirSync(folder).filter((file) => /(^|\.)licen[cs]e/i.test(file)).map((file) => `===== ${name}\n\n${readFileSync(join(folder, file), "utf8").trim()}\n`).join("\n") || (() => { throw new Error(`no licence text for ${name}`); })()).join("\n"));
+console.log("\nready: release/");

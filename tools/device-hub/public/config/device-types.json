@@ -1,0 +1,51 @@
+[
+  {
+    "id": "avn-wide",
+    "label": { "vi": "AVN màn hình rộng", "en": "AVN, wide display" },
+    "description": { "vi": "Head unit 1920x720, nối qua mạng hoặc USB", "en": "Head unit 1920x720, over the network or USB" },
+    "icon": "device",
+    "screen": { "width": 1920, "height": 720 },
+    "flashMethods": ["fastboot", "ota"],
+    "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "192.168.1.20:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$", "hint": { "vi": "IP và cổng, ví dụ 192.168.1.20:5555", "en": "IP and port, for example 192.168.1.20:5555" } },
+      { "id": "relay", "kind": "text", "label": { "vi": "Cổng nguồn (relay)", "en": "Power relay port" }, "placeholder": "relay-1/4", "hint": { "vi": "Để tắt và bật nguồn từ xa", "en": "To switch the power off and on remotely" } }
+    ]
+  },
+  {
+    "id": "cdc-ecu",
+    "label": { "vi": "CDC ECU nhiều màn hình", "en": "CDC ECU, several displays" },
+    "description": { "vi": "Một ECU cho cụm đồng hồ và màn giữa", "en": "One ECU for the cluster and the centre display" },
+    "icon": "chip",
+    "screen": { "width": 1920, "height": 720 },
+    "flashMethods": ["fastboot", "ota", "vendor"],
+    "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "10.0.0.8:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" },
+      { "id": "displays", "kind": "number", "label": { "vi": "Số màn hình", "en": "Number of displays" }, "default": 2, "min": 1, "max": 6 },
+      { "id": "serialPort", "kind": "text", "label": { "vi": "Cổng serial", "en": "Serial port" }, "placeholder": "COM7" }
+    ]
+  },
+  {
+    "id": "raspberry-pi",
+    "label": { "vi": "Raspberry Pi 4", "en": "Raspberry Pi 4" },
+    "description": { "vi": "Board thử nghiệm chạy LineageOS", "en": "Trial board that runs LineageOS" },
+    "icon": "board",
+    "screen": { "width": 800, "height": 480 },
+    "flashMethods": ["sdcard", "ota"],
+    "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "192.168.1.30:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" }
+    ]
+  },
+  {
+    "id": "emulator",
+    "label": { "vi": "Emulator", "en": "Emulator" },
+    "description": { "vi": "Android Automotive chạy trên máy test", "en": "Android Automotive on the test machine" },
+    "icon": "window",
+    "screen": { "width": 1920, "height": 720 },
+    "flashMethods": ["emulator-image"],
+    "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "127.0.0.1:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" },
+      { "id": "avd", "kind": "text", "label": { "vi": "Tên AVD", "en": "AVD name" }, "placeholder": "avn_api34", "required": true },
+      { "id": "headless", "kind": "toggle", "label": { "vi": "Chạy không cửa sổ", "en": "Run without a window" }, "default": true }
+    ]
+  }
+]
