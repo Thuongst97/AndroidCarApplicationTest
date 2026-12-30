@@ -57,7 +57,7 @@ type Adb struct {
 
 func Defaults() Config {
 	return Config{
-		Listen: ":8700", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Listen: ":8888", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
 		Adb:   Adb{Server: "127.0.0.1:5037", AutoAdd: true},
 		Lease: Lease{DefaultMinutes: 60, MaxMinutes: 480, IdleMinutes: 5, MaxIdleMinutes: 60},
 		Rules: adb.Rules{

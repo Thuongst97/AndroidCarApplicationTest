@@ -118,7 +118,7 @@ function Settings({ first }: { first?: boolean }) {
   const [checked, setChecked] = useState(false);
   const fields: Field[] = [
     { id: "name", kind: "text", label: t("proxy.name"), hint: t("proxy.nameHint"), required: true },
-    { id: "server", kind: "text", label: t("proxy.server"), placeholder: "http://10.0.0.5:8700", mono: true, required: true },
+    { id: "server", kind: "text", label: t("proxy.server"), placeholder: "http://10.0.0.5:8888", mono: true, required: true },
     { id: "adb", kind: "text", label: t("proxy.adb"), placeholder: "adb1", mono: true, hint: proxy?.adbFound ? t("proxy.adbFound", { path: proxy.adbFound }) : t("proxy.adbMissing") },
     { id: "scrcpy", kind: "text", label: t("proxy.scrcpy"), placeholder: "scrcpy", mono: true, hint: proxy?.scrcpyFound ? t("proxy.scrcpyFound", { path: proxy.scrcpyFound }) : t("proxy.scrcpyMissing") },
     { id: "autoScreen", kind: "toggle", label: t("proxy.autoScreen"), hint: t("proxy.autoScreenHint") },

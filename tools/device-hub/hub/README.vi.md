@@ -4,7 +4,7 @@ Dùng chung device trong team: ai cũng thấy device nào đang rảnh, chọn 
 
 ```
 máy của thành viên                             máy test
-adb, Android Studio -> proxy (khay) ---------> server (:8700) -> adb -> USB -> device 1
+adb, Android Studio -> proxy (khay) ---------> server (:8888) -> adb -> USB -> device 1
 scrcpy                 127.0.0.1:15555         ai đang giữ gì           USB -> device 2
 ```
 
@@ -25,7 +25,7 @@ npm run release        # tạo release/: server cho Linux và Windows, trang web
 
 ## 2. Chạy server trên máy test
 
-Cắm device vào máy test qua USB và cho phép USB debugging. Chép `release/` sang máy đó rồi chạy `./device-hub-server` (Windows: `device-hub-server.exe`). Mở `http://<máy test>:8700`.
+Cắm device vào máy test qua USB và cho phép USB debugging. Chép `release/` sang máy đó rồi chạy `./device-hub-server` (Windows: `device-hub-server.exe`). Mở `http://<máy test>:8888`.
 
 **Device tự hiện ra.** Server hỏi adb của máy test mỗi 2 giây. Bấm **Sửa** để đặt tên, loại, vị trí và nhóm cho device. Device chưa được cho phép sẽ hiện "Chưa cho phép USB debugging". Device đã xóa thì không tự hiện lại, trừ khi bạn thêm serial của nó bằng tay. Tắt tính năng này bằng `adb.auto_add`.
 

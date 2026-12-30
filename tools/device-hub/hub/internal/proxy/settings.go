@@ -87,7 +87,7 @@ func cleanServer(text string) (string, error) {
 	}
 	u, err := url.Parse(text)
 	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
-		return "", &wire.Problem{Code: "server", Message: "The address of the server must look like http://10.0.0.5:8700."}
+		return "", &wire.Problem{Code: "server", Message: "The address of the server must look like http://10.0.0.5:8888."}
 	}
 	return u.Scheme + "://" + u.Host + u.Path, nil
 }

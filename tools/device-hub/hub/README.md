@@ -4,7 +4,7 @@ Share test devices in a team: each member sees which device is free, takes it fo
 
 ```
 member's PC                                    test machine
-adb, Android Studio -> proxy (tray) ---------> server (:8700) -> adb -> USB -> device 1
+adb, Android Studio -> proxy (tray) ---------> server (:8888) -> adb -> USB -> device 1
 scrcpy                 127.0.0.1:15555         who holds what           USB -> device 2
 ```
 
@@ -25,7 +25,7 @@ npm run release        # makes release/: server for Linux and Windows, web page,
 
 ## 2. Run the server on the test machine
 
-Plug the devices into the test machine by USB and allow USB debugging. Copy `release/` there and start `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<test machine>:8700`.
+Plug the devices into the test machine by USB and allow USB debugging. Copy `release/` there and start `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<test machine>:8888`.
 
 **Devices appear by themselves.** The server asks the adb of the test machine every 2 seconds. Use **Edit** to give a device a better name, type, place and groups. A device that still waits for permission shows "USB debugging not allowed". A device you delete stays away until you add its serial by hand. Turn this off with `adb.auto_add`.
 

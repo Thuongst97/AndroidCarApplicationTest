@@ -1,5 +1,5 @@
 {
-  "listen": ":8700",
+  "listen": ":8888",
   "data": "data/devices.json",
   "web": "web",
   "downloads": "downloads",
