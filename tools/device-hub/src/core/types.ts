@@ -93,10 +93,12 @@ export interface Device {
   values: Values;
   picture?: string;
   model?: string;
+  /** Why a plugged device is not online: unauthorized, no-permissions, offline. */
+  state?: string;
   /** Who has the device now. Nobody else can connect to it until this ends. */
   lease?: Lease;
   /** Only in the proxy, for a device that this computer has. */
-  local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string };
+  local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string; screen: "" | "open" | "failed" | "missing"; screenNote: string };
 }
 /** All times are of the clock of the server. */
 export interface Lease {
@@ -175,6 +177,8 @@ export interface Snapshot {
   schedules: Schedule[];
   /** False while the backend does not answer. The page then shows the last known state. */
   connected: boolean;
+  /** Why devices on USB do not work: the test machine has no adb, or it does not answer. */
+  adb?: "missing" | "silent";
   /** Clock of the server minus the clock of this computer, in milliseconds. */
   clock: number;
 }

@@ -2,7 +2,7 @@ import type { Device, LeaseLimits, Snapshot } from "../core/types";
 import type { Api, NewDevice } from "./api";
 
 /** What the server of `hub/` sends after each change. The proxy sends the same, and adds what it knows. */
-interface Message { now: number; limits: LeaseLimits; devices: Partial<Device>[]; proxy?: ProxyState }
+interface Message { now: number; limits: LeaseLimits; devices: Partial<Device>[]; proxy?: ProxyState; adb?: Snapshot["adb"] }
 export interface ProxyState {
   server: string;
   name: string;
@@ -10,10 +10,14 @@ export interface ProxyState {
   /** The adb that the proxy uses. Empty when it found none. */
   adbFound: string;
   language: string;
+  scrcpy: string;
+  scrcpyFound: string;
+  /** Opens the screen each time a device connects. */
+  autoScreen: boolean;
   /** To the server of the hub. */
   connected: boolean;
   mine: Record<string, NonNullable<Device["local"]>>;
-  last?: { at: number; device: string; kind: "time" | "idle" | "soon-time" | "soon-idle" };
+  last?: { at: number; device: string; kind: "time" | "idle" | "soon-time" | "soon-idle" | "lost" | "back" };
 }
 export class HubProblem extends Error { constructor(public code: string, message: string) { super(message); } }
 
@@ -31,7 +35,7 @@ export class HubApi implements Api {
 
   snapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  private set(change: Partial<Snapshot>) { this.state = { ...this.state, ...change }; this.listeners.forEach((listener) => listener()); }
+  protected set(change: Partial<Snapshot>) { this.state = { ...this.state, ...change }; this.listeners.forEach((listener) => listener()); }
 
   /** Connects, and waits a moment for the first list, so that the page does not start empty. */
   async ready(): Promise<this> {
@@ -49,9 +53,9 @@ export class HubApi implements Api {
     heard();
     socket.onmessage = (event: MessageEvent<string>) => {
       heard(); this.wait = 1000;
-      const { now, limits, devices, proxy } = JSON.parse(event.data) as Message;
+      const { now, limits, devices, proxy, adb } = JSON.parse(event.data) as Message;
       this.limits = limits.maxMinutes ? limits : this.limits; this.proxy = proxy;
-      this.set({ connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!] }) as Device) });
+      this.set({ adb, connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!] }) as Device) });
     };
     socket.onclose = () => {
       clearTimeout(quiet);
@@ -69,6 +73,7 @@ export class HubApi implements Api {
   }
 
   addDevice = async (device: NewDevice) => (await this.call<{ id: string }>("POST", "devices", device)).id;
+  updateDevice = async (id: string, device: NewDevice) => { await this.call("PUT", `devices/${id}`, device); };
   removeDevices = async (ids: string[]) => { for (const id of ids) await this.call("DELETE", `devices/${id}`); };
   restartDevices = notThere;
   removeImages = notThere;
@@ -87,6 +92,11 @@ export class ProxyApi extends HubApi {
   extend = (id: string, minutes: number) => this.call("POST", `devices/${id}/lease/extend`, { minutes });
   touch = (id: string) => this.call("POST", `devices/${id}/lease/touch`);
   release = (id: string) => this.call("DELETE", `devices/${id}/lease`);
+  openScreen = (id: string) => this.call("POST", `devices/${id}/screen`);
   connectAdb = (id: string) => this.call("POST", `devices/${id}/adb`);
-  settings = (change: Partial<Pick<ProxyState, "server" | "name" | "adb" | "language">>) => this.call("POST", "settings", change);
+  settings = (change: Partial<Pick<ProxyState, "server" | "name" | "adb" | "language" | "scrcpy" | "autoScreen">>) => {
+    // The switch moves at once. The proxy sends the true state right after.
+    if (this.proxy && change.autoScreen !== undefined) { this.proxy = { ...this.proxy, autoScreen: change.autoScreen }; this.set({}); }
+    return this.call("POST", "settings", change);
+  };
 }

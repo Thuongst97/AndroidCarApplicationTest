@@ -180,3 +180,29 @@ func TestPageIsForThisComputerOnly(t *testing.T) {
 		t.Error("the page itself: ", got)
 	}
 }
+
+func TestFollowsTheDevice(t *testing.T) {
+	p, err := New(filepath.Join(t.TempDir(), "a.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	step := func(s *session, state string, online bool) {
+		p.shot.Devices = []wire.Device{{ID: "d1", Name: "Pi", Online: online}}
+		before := p.last
+		p.follows("d1", s, state)
+		if p.last != before {
+			kinds = append(kinds, p.last.Kind)
+		}
+	}
+	s := &session{ctx: context.Background(), mine: Mine{Adb: "waiting"}}
+	step(s, "", true)
+	step(s, "device", true) // the first connection is no news
+	step(s, "device", false)
+	step(s, "offline", false)
+	step(s, "device", true)
+	step(s, "device", true)
+	if strings.Join(kinds, " ") != "lost back" || s.mine.Adb != "connected" {
+		t.Fatal(kinds, s.mine)
+	}
+}

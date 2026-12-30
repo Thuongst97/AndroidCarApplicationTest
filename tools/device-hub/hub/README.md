@@ -3,9 +3,9 @@
 Share test devices in a team: each member sees which device is free, takes it for some time, and nobody else can connect to it until then. [Tiếng Việt](README.vi.md)
 
 ```
-computer of a member                          lab machine                   devices
-adb, Android Studio -> proxy (tray) --------> server (:8700) -------------> 192.168.1.20:5555
-                       127.0.0.1:15555        who has which device          192.168.1.21:5555
+member's PC                                    test machine
+adb, Android Studio -> proxy (tray) ---------> server (:8888) -> adb -> USB -> device 1
+scrcpy                 127.0.0.1:15555         who holds what           USB -> device 2
 ```
 
 ![Proxy](../docs/images/hub-mine.webp)
@@ -23,11 +23,20 @@ npm install
 npm run release        # makes release/: server for Linux and Windows, web page, proxies
 ```
 
-## 2. Start the server on the lab machine
+## 2. Run the server on the test machine
 
-Copy `release/` there, then run `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<lab machine>:8700`, press **Add device** and enter its ADB address. The device must listen on the network: `adb tcpip 5555` once for a USB device.
+Plug the devices into the test machine by USB and allow USB debugging. Copy `release/` there and start `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<test machine>:8888`.
 
-Let only the server reach port 5555 of the devices (own network or a firewall rule). Otherwise a member can still go around the hub with `adb connect` straight to the device, and the hub cannot stop or see that.
+**Devices appear by themselves.** The server asks the adb of the test machine every 2 seconds. Use **Edit** to give a device a better name, type, place and groups. A device that still waits for permission shows "USB debugging not allowed". A device you delete stays away until you add its serial by hand. Turn this off with `adb.auto_add`.
+
+The members' PCs never reach the devices: the server opens every connection through its own adb. `adb tcpip` and an open port on the device are not needed. A device on the network works too: choose **Add device** and type `IP:port`.
+
+| `server.json` | Meaning |
+|---|---|
+| `adb.name` | name or full path of adb on the test machine, for example `adb1` or `D:\tools\adbd.exe`. The server only runs it to start adb when it is not running. |
+| `adb.server` | address of the adb server, normally `127.0.0.1:5037` |
+
+The name is only in this file and not on the web page, because the page has no login and a name there would let anyone start a program on the test machine.
 
 ## 3. Each member
 
@@ -37,6 +46,19 @@ Let only the server reach port 5555 of the devices (own network or a firewall ru
 4. Press **Release** when you are done. Quitting the proxy releases your devices too.
 
 The exe is not signed, so Windows SmartScreen may warn at the first start: More info, Run anyway. Android asks to allow each new computer (its adb key) on user builds.
+
+### If adb has another name
+
+Some PCs block a program called `adb`. Open **Settings** in the proxy and type the name that works there, such as `adbd` or `adb1`, or a full path. The proxy uses it for everything, scrcpy included, and the commands it shows use that name. If your IT department blocks adb on purpose, ask them first.
+
+### Screen with scrcpy
+
+- **Open screen** on the page or in the tray menu opens the device in [scrcpy](https://github.com/Genymobile/scrcpy).
+- **Open the screen when the device connects again** (page, settings and tray menu) opens it at every connection: when you take the device, and again after a restart or a loose cable.
+- The proxy checks the connection every 2 seconds, shows it, and tells you when the device is gone and when it is back.
+- Watching does not count as activity, touching does. Choose **I am still using it** when you only watch.
+
+scrcpy is free (Apache 2.0) and not part of this package. Each member can install it and set its path in **Settings**. Or do it once for all: unpack the Windows release into `downloads/scrcpy-windows/` next to the server (Linux: `downloads/scrcpy-linux/`), and every proxy download contains it.
 
 ## When a device is released
 
@@ -58,6 +80,8 @@ A restart of the server or of the proxy keeps the leases.
 
 ## Good to know
 
+- Programs on the test machine, such as UI Match, use its devices directly. The hub does not see or stop them.
+- `adb reverse` and `adb tcpip` are refused for USB devices, because they would act on the test machine or cut the device off. `adb forward` works.
 - There is no login. Names are what members type, so keep the server inside the company network.
 - Only the tab Devices has a backend. Flash, images, tests and schedule still exist only as the demo of the frontend, so the server hides them (`tabs`).
 - The local address of a device stays the same on each computer: 127.0.0.1:15555, 15557 and so on.
@@ -69,9 +93,9 @@ A restart of the server or of the proxy keeps the leases.
 | Folder | What |
 |---|---|
 | `internal/lease` | all rules of who has a device, behind one lock |
-| `internal/adb` | reads adb packets to find activity |
+| `internal/adb` | talks to the adb of the test machine, answers a member's adb for a USB device, reads adb packets to find activity |
 | `internal/server` | API, tunnel, web page, downloads |
-| `internal/proxy` | connection to the server, local ports, adb, local page |
+| `internal/proxy` | connection to the server, local ports, adb, scrcpy, local page |
 | `cmd/` | the two programs, and the tray menu |
 | `../src/proxy` | the page of the proxy, made of the same pieces as the web page |
 

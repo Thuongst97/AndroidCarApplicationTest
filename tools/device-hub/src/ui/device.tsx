@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useApp } from "../core/app";
 import { deviceType } from "../core/config";
 import { matches } from "../core/form";
@@ -8,7 +8,7 @@ import type { Device, Task } from "../core/types";
 import { Button, Muted, Online, Progress, SearchBox, StatusPill, Tag, Two } from "./basic";
 import { MANY } from "./fields";
 import { Icon } from "./icons";
-import { LeaseLine } from "./lease";
+import { DeviceState, LeaseLine, LeaseMeter } from "./lease";
 
 /** The screen of a device is the only colourful thing on a page. It stays whole and on a dark mat. */
 export function Screen({ device, large }: { device: Device; large?: boolean }) {
@@ -26,12 +26,25 @@ export function TaskLine({ device, task }: { device: Device; task?: Task }) {
 }
 export function DeviceCard({ device }: { device: Device }) {
   const { config, api, data, text } = useApp();
-  return <>{(api.demo || device.picture) && <Screen device={device} />}<div className="body">
+  if (!api.demo && !device.picture) return <DeviceUnit device={device} to={link("devices", device.id)} />;
+  return <><Screen device={device} /><div className="body">
     <div className="between"><h3><a className="plain cover" href={link("devices", device.id)}>{device.name}</a></h3><Online online={device.online} /></div>
-    <Muted>{text(deviceType(config, device.typeId).label)}, {device.site}</Muted>
+    <Muted>{text(deviceType(config, device.typeId).label)}, {device.site || device.serial}</Muted>
     <span className="row tight">{(device.build || device.model) && <span className="mono small">{device.build || device.model}</span>}{device.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</span>
     <TaskLine device={device} task={deviceTask(data.jobs, device.id)} />
   </div></>;
+}
+
+/** A card for a device without a live screen: what it is, if it is free, who has it, and what to do with it. */
+export function DeviceUnit({ device, to, action }: { device: Device; to?: string; action?: ReactNode }) {
+  const { config, text } = useApp();
+  const type = deviceType(config, device.typeId);
+  return <div className="unit">
+    <div className="who"><span className="mark-icon"><Icon name={type.icon} /></span><Two first={<h3>{to ? <a className="plain cover" href={to}>{device.name}</a> : device.name}</h3>} second={[text(type.label), device.site].filter(Boolean).join(", ")} /></div>
+    <span className="row tight"><DeviceState device={device} />{device.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</span>
+    {device.lease ? <LeaseMeter lease={device.lease} /> : <Muted>{[device.model, device.android && `Android ${device.android}`, device.serial].filter(Boolean).join(" · ")}</Muted>}
+    {action && <div className="do">{action}</div>}
+  </div>;
 }
 
 /** Choose one or many devices. `blocked` says why a device cannot take part, and the reason is shown on it. */

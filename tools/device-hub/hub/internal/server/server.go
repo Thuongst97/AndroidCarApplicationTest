@@ -3,10 +3,12 @@ package server
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -30,6 +32,7 @@ type Config struct {
 	Data   string    `json:"data"`
 	Lease  Lease     `json:"lease"`
 	Rules  adb.Rules `json:"activity"`
+	Adb    Adb       `json:"adb"`
 	// Web is the folder with the built web page, Downloads the one with the proxies. Both can be empty.
 	Web       string `json:"web"`
 	Downloads string `json:"downloads"`
@@ -43,9 +46,19 @@ type Lease struct {
 	MaxIdleMinutes int `json:"max_idle_minutes"`
 }
 
+// Adb is how the server reaches the devices that are plugged into its machine.
+type Adb struct {
+	Server string `json:"server"`
+	// Name of adb when it is called something else, such as adb1, or its whole path.
+	Name string `json:"name"`
+	// AutoAdd puts each plugged device into the list.
+	AutoAdd bool `json:"auto_add"`
+}
+
 func Defaults() Config {
 	return Config{
-		Listen: ":8700", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Listen: ":8888", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Adb:   Adb{Server: "127.0.0.1:5037", AutoAdd: true},
 		Lease: Lease{DefaultMinutes: 60, MaxMinutes: 480, IdleMinutes: 5, MaxIdleMinutes: 60},
 		Rules: adb.Rules{
 			Quiet: []string{"logcat", "track-", "jdwp", "localabstract:scrcpy", "shell:getprop", "shell,v2,raw:getprop"},
@@ -70,12 +83,16 @@ func (c Config) Check() error {
 type Server struct {
 	config Config
 	store  *lease.Store
+	local  *adb.Local
 }
 
-func New(config Config, store *lease.Store) *Server { return &Server{config, store} }
+func New(config Config, store *lease.Store) *Server {
+	return &Server{config, store, &adb.Local{Server: config.Adb.Server, Path: config.Adb.Name}}
+}
 
 // Run ends old leases each second and checks each 10 seconds which devices are online.
 func (s *Server) Run(ctx context.Context) {
+	go s.plugged(ctx)
 	go s.probe()
 	second, ten := time.NewTicker(time.Second), time.NewTicker(10*time.Second)
 	for {
@@ -90,6 +107,42 @@ func (s *Server) Run(ctx context.Context) {
 			go s.probe()
 		}
 	}
+}
+
+// plugged follows the USB devices of this machine.
+func (s *Server) plugged(ctx context.Context) {
+	said := ""
+	for {
+		found, err := s.local.List()
+		text, problem := "", ""
+		if errors.Is(err, adb.ErrNoAdb) {
+			problem = "missing"
+		} else if err != nil {
+			problem = "silent"
+		}
+		s.store.SetAdb(problem)
+		if err != nil {
+			text = "USB devices do not work, because adb does not answer: " + err.Error()
+		}
+		if text != said {
+			said = text
+			log.Print(cmp.Or(text, "adb answers again"))
+		}
+		if err := s.store.Plugged(found, s.config.Adb.AutoAdd); err != nil {
+			log.Print("cannot save: ", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+func (s *Server) connect(ctx context.Context, address string) (net.Conn, error) {
+	if adb.IsNetwork(address) {
+		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", address)
+	}
+	return s.local.Connect(ctx, address)
 }
 func (s *Server) probe() {
 	var all sync.WaitGroup
@@ -153,6 +206,14 @@ func (s *Server) Handler() http.Handler {
 			go s.probe()
 		}
 		Reply(w, map[string]string{"id": id}, err)
+	})
+	api.HandleFunc("PUT /api/devices/{id}", func(w http.ResponseWriter, r *http.Request) {
+		d, err := Body[wire.Device](w, r)
+		if err == nil {
+			err = s.store.Update(r.PathValue("id"), d)
+			go s.probe()
+		}
+		Reply(w, none{}, err)
 	})
 	api.HandleFunc("DELETE /api/devices/{id}", func(w http.ResponseWriter, r *http.Request) {
 		Reply(w, none{}, s.store.Remove(r.PathValue("id")))
@@ -242,7 +303,7 @@ func (s *Server) tunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer t.Close()
-	device, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", t.Address)
+	device, err := s.connect(ctx, t.Address)
 	if err != nil {
 		Reply(w, nil, &wire.Problem{Code: "offline", Message: "The device does not answer."})
 		return
@@ -319,10 +380,39 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	if part, err := z.CreateHeader(header); err == nil {
 		io.Copy(part, file)
 	}
+	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
+	if folder := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system")); isFolder(folder) {
+		addFolder(z, folder, "scrcpy/")
+	}
 	if part, err := z.Create("proxy.json"); err == nil {
 		part.Write(config)
 	}
 	z.Close()
+}
+
+func isFolder(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }
+func addFolder(z *zip.Writer, folder, inside string) {
+	filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		name, err := filepath.Rel(folder, path)
+		if err != nil {
+			return err
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		header := &zip.FileHeader{Name: inside + filepath.ToSlash(name), Method: zip.Deflate}
+		header.SetMode(0o755)
+		part, err := z.CreateHeader(header)
+		if err == nil {
+			_, err = io.Copy(part, file)
+		}
+		return err
+	})
 }
 
 // appConfig tells the web page to use this server, and to show only the tabs that work with it.

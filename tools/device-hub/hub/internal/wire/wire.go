@@ -32,8 +32,13 @@ type Device struct {
 	Online   bool           `json:"online"`
 	LastSeen int64          `json:"lastSeen"`
 	Model    string         `json:"model"`
-	Lease    *Lease         `json:"lease,omitempty"`
-	Ended    *Ended         `json:"ended,omitempty"`
+	Android  string         `json:"android"`
+	Build    string         `json:"build"`
+	Serial   string         `json:"serial"`
+	// State says why a plugged device is not online, such as unauthorized.
+	State string `json:"state,omitempty"`
+	Lease *Lease `json:"lease,omitempty"`
+	Ended *Ended `json:"ended,omitempty"`
 }
 
 // Limits are the rules of the server that the forms need.
@@ -49,6 +54,8 @@ type Snapshot struct {
 	Now     int64    `json:"now"`
 	Limits  Limits   `json:"limits"`
 	Devices []Device `json:"devices"`
+	// Adb says why devices on USB do not work: missing or silent.
+	Adb string `json:"adb,omitempty"`
 }
 
 type TakeRequest struct {

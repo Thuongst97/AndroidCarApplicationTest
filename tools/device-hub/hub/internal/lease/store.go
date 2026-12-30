@@ -2,6 +2,7 @@
 package lease
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -17,12 +18,15 @@ import (
 	"sync"
 	"time"
 
+	"devicehub/internal/adb"
 	"devicehub/internal/wire"
 )
 
 type entry struct {
 	Device wire.Device `json:"device"`
 	Token  string      `json:"token,omitempty"`
+	// Hidden is a plugged device that somebody removed. Without the note it would come back at once.
+	Hidden bool `json:"hidden,omitempty"`
 
 	active time.Time // last activity
 	shown  time.Time // the last activity that the proxies know about
@@ -38,9 +42,10 @@ type Store struct {
 	now     func() time.Time
 	list    []*entry
 	changed chan struct{}
+	adb     string
 }
 
-var address = regexp.MustCompile(`^[\w.-]+:\d+$`)
+var address = regexp.MustCompile(`^[\w.:-]+$`)
 
 func problem(code, format string, args ...any) *wire.Problem {
 	return &wire.Problem{Code: code, Message: fmt.Sprintf(format, args...)}
@@ -85,7 +90,7 @@ func (s *Store) announce() {
 }
 func (s *Store) find(id string) (*entry, error) {
 	for _, e := range s.list {
-		if e.Device.ID == id {
+		if e.Device.ID == id && !e.Hidden {
 			return e, nil
 		}
 	}
@@ -111,8 +116,11 @@ func newID(bytes int) string {
 func (s *Store) Snapshot() (wire.Snapshot, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	shot := wire.Snapshot{Now: s.now().UnixMilli(), Limits: s.limits, Devices: []wire.Device{}}
+	shot := wire.Snapshot{Now: s.now().UnixMilli(), Limits: s.limits, Adb: s.adb, Devices: []wire.Device{}}
 	for _, e := range s.list {
+		if e.Hidden {
+			continue
+		}
 		d := e.Device
 		if d.Lease != nil {
 			l := *d.Lease
@@ -130,26 +138,125 @@ func (s *Store) Snapshot() (wire.Snapshot, <-chan struct{}) {
 func (s *Store) Add(d wire.Device) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d.Name = strings.TrimSpace(d.Name)
-	at, _ := d.Values["address"].(string)
-	if d.Name == "" {
-		return "", problem("name", "The device needs a name.")
+	if err := s.check(&d, nil); err != nil {
+		return "", err
 	}
-	if !address.MatchString(at) {
-		return "", problem("address", "The device needs an ADB address, such as 192.168.1.20:5555.")
-	}
-	for _, e := range s.list {
-		if e.Device.Values["address"] == at {
-			return "", problem("double", "%s already has the address %s.", e.Device.Name, at)
-		}
-	}
-	d.ID, d.Lease, d.Ended, d.Online, d.LastSeen, d.Model = "d"+newID(4), nil, nil, false, s.now().UnixMilli(), ""
+	s.list = slices.DeleteFunc(s.list, func(e *entry) bool { return e.Hidden && e.Device.Values["address"] == d.Values["address"] })
+	d = wire.Device{ID: "d" + newID(4), Name: d.Name, TypeID: d.TypeID, Site: d.Site, Tags: d.Tags, Values: d.Values, LastSeen: s.now().UnixMilli()}
 	if d.Tags == nil {
 		d.Tags = []string{}
 	}
 	s.list = append(s.list, &entry{Device: d})
 	s.announce()
 	return d.ID, s.save()
+}
+func (s *Store) check(d *wire.Device, self *entry) error {
+	d.Name = strings.TrimSpace(d.Name)
+	at, _ := d.Values["address"].(string)
+	if d.Name == "" {
+		return problem("name", "The device needs a name.")
+	}
+	if !address.MatchString(at) {
+		return problem("address", "The device needs a serial from adb devices, or an address such as 192.168.1.20:5555.")
+	}
+	for _, e := range s.list {
+		if e != self && !e.Hidden && e.Device.Values["address"] == at {
+			return problem("double", "%s already has the address %s.", e.Device.Name, at)
+		}
+	}
+	return nil
+}
+
+// Update changes what people wrote about a device.
+func (s *Store) Update(id string, d wire.Device) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.find(id)
+	if err != nil {
+		return err
+	}
+	if err := s.check(&d, e); err != nil {
+		return err
+	}
+	if d.Values["address"] != e.Device.Values["address"] {
+		if l := e.Device.Lease; l != nil {
+			return problem("taken", "%s uses %s now.", l.User, e.Device.Name)
+		}
+		e.Device.Online = false
+	}
+	if d.Tags == nil {
+		d.Tags = []string{}
+	}
+	e.Device.Name, e.Device.TypeID, e.Device.Site, e.Device.Tags, e.Device.Values = d.Name, d.TypeID, d.Site, d.Tags, d.Values
+	s.announce()
+	return s.save()
+}
+
+// SetAdb notes why the adb of this machine does not work. Empty means that it does.
+func (s *Store) SetAdb(problem string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.adb != problem {
+		s.adb = problem
+		s.announce()
+	}
+}
+func plugName(f adb.Found) string {
+	return cmp.Or(f.Model, "Device") + " " + f.Serial[max(0, len(f.Serial)-4):]
+}
+
+// Plugged takes over what the adb of this machine sees. With add, new devices come into the list by themselves.
+func (s *Store) Plugged(found []adb.Found, add bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := map[string]adb.Found{}
+	for _, f := range found {
+		at[f.Address] = f
+	}
+	some, grown := false, false
+	for _, e := range s.list {
+		where, _ := e.Device.Values["address"].(string)
+		f, here := at[where]
+		delete(at, where)
+		if adb.IsNetwork(where) || e.Hidden {
+			continue
+		}
+		d := e.Device
+		d.Online, d.State = f.State == "device", ""
+		if here && !d.Online {
+			d.State = f.State
+		}
+		if f.Model != "" {
+			if d.Model == "" && d.Name == plugName(adb.Found{Serial: f.Serial}) { // nobody gave it a name yet
+				d.Name, grown = plugName(f), true
+			}
+			d.Model, d.Android, d.Build, d.Serial = f.Model, f.Android, f.Build, f.Serial
+		}
+		if d.Online {
+			d.LastSeen = s.now().UnixMilli()
+		}
+		if d.Online != e.Device.Online || d.State != e.Device.State || d.Model != e.Device.Model || d.Build != e.Device.Build {
+			some = true
+		}
+		e.Device = d
+	}
+	for _, f := range found {
+		// One that is starting says who it is in a moment. One that is not allowed shows, so that somebody can fix it.
+		waits := f.State == "unauthorized" || f.State == "no-permissions"
+		if _, unknown := at[f.Address]; !unknown || !add || adb.IsNetwork(f.Address) || f.Model == "" && !waits {
+			continue
+		}
+		s.list = append(s.list, &entry{Device: wire.Device{ID: "d" + newID(4), Name: plugName(f), TypeID: "android", Tags: []string{}, Values: map[string]any{"address": f.Address},
+			Online: f.State == "device", State: map[bool]string{true: f.State}[waits], LastSeen: s.now().UnixMilli(), Model: f.Model, Android: f.Android, Build: f.Build, Serial: f.Serial}})
+		some, grown = true, true
+	}
+	if some {
+		s.announce()
+	}
+	if grown {
+		return s.save()
+	}
+	return nil
 }
 func (s *Store) Remove(id string) error {
 	s.mu.Lock()
@@ -161,7 +268,11 @@ func (s *Store) Remove(id string) error {
 	if l := e.Device.Lease; l != nil {
 		return problem("taken", "%s uses %s now.", l.User, e.Device.Name)
 	}
-	s.list = slices.DeleteFunc(s.list, func(other *entry) bool { return other == e })
+	if at, _ := e.Device.Values["address"].(string); adb.IsNetwork(at) {
+		s.list = slices.DeleteFunc(s.list, func(other *entry) bool { return other == e })
+	} else {
+		e.Hidden = true
+	}
 	s.announce()
 	return s.save()
 }
@@ -285,14 +396,15 @@ func (s *Store) Sweep() error {
 	return nil
 }
 
-// Addresses lists where each device is, for the check if it is online.
+// Addresses lists where each network device is, for the check if it is online.
 func (s *Store) Addresses() map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all := map[string]string{}
 	for _, e := range s.list {
-		if len(e.open) == 0 { // an open tunnel already shows that it is online
-			all[e.Device.ID], _ = e.Device.Values["address"].(string)
+		at, _ := e.Device.Values["address"].(string)
+		if len(e.open) == 0 && adb.IsNetwork(at) { // an open tunnel already shows that it is online
+			all[e.Device.ID] = at
 		}
 	}
 	return all

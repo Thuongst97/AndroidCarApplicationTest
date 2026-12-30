@@ -3,9 +3,9 @@
 Dùng chung device trong team: ai cũng thấy device nào đang rảnh, chọn dùng trong bao lâu, và trong lúc đó không ai khác kết nối vào được. [English](README.md)
 
 ```
-máy của thành viên                            máy ở lab                     device
-adb, Android Studio -> proxy (khay) --------> server (:8700) -------------> 192.168.1.20:5555
-                       127.0.0.1:15555        ai đang giữ device nào        192.168.1.21:5555
+máy của thành viên                             máy test
+adb, Android Studio -> proxy (khay) ---------> server (:8888) -> adb -> USB -> device 1
+scrcpy                 127.0.0.1:15555         ai đang giữ gì           USB -> device 2
 ```
 
 ![Proxy](../docs/images/hub-mine.webp)
@@ -23,11 +23,20 @@ npm install
 npm run release        # tạo release/: server cho Linux và Windows, trang web, proxy
 ```
 
-## 2. Chạy server trên máy lab
+## 2. Chạy server trên máy test
 
-Chép `release/` sang máy đó rồi chạy `./device-hub-server` (Windows: `device-hub-server.exe`). Mở `http://<máy lab>:8700`, bấm **Thêm device** và nhập địa chỉ ADB. Device phải mở cổng mạng: với device cắm USB, chạy `adb tcpip 5555` một lần.
+Cắm device vào máy test qua USB và cho phép USB debugging. Chép `release/` sang máy đó rồi chạy `./device-hub-server` (Windows: `device-hub-server.exe`). Mở `http://<máy test>:8888`.
 
-Chỉ cho server truy cập cổng 5555 của device (mạng riêng hoặc luật firewall). Nếu không, người khác vẫn có thể `adb connect` thẳng vào device mà không qua hub, và hub không chặn hay thấy được.
+**Device tự hiện ra.** Server hỏi adb của máy test mỗi 2 giây. Bấm **Sửa** để đặt tên, loại, vị trí và nhóm cho device. Device chưa được cho phép sẽ hiện "Chưa cho phép USB debugging". Device đã xóa thì không tự hiện lại, trừ khi bạn thêm serial của nó bằng tay. Tắt tính năng này bằng `adb.auto_add`.
+
+Máy của thành viên không bao giờ nối thẳng tới device: server mở mọi kết nối qua adb của chính nó. Không cần `adb tcpip`, không cần mở cổng trên device. Device trong mạng cũng dùng được: bấm **Thêm device** và nhập `IP:cổng`.
+
+| `server.json` | Ý nghĩa |
+|---|---|
+| `adb.name` | tên hoặc đường dẫn đầy đủ của adb trên máy test, ví dụ `adb1` hoặc `D:\tools\adbd.exe`. Server chỉ chạy nó để bật adb khi adb chưa chạy. |
+| `adb.server` | địa chỉ của adb server, thường là `127.0.0.1:5037` |
+
+Tên này chỉ có trong file, không có trên trang web, vì trang không có đăng nhập và ai cũng có thể dùng ô đó để chạy một chương trình trên máy test.
 
 ## 3. Mỗi thành viên
 
@@ -36,7 +45,20 @@ Chỉ cho server truy cập cổng 5555 của device (mạng riêng hoặc luậ
 3. Chọn device đang rảnh, trên trang hoặc trong menu của icon ở khay, và chọn dùng bao lâu. Proxy tự chạy `adb connect`, device hiện ra trong Android Studio.
 4. Dùng xong thì bấm **Trả device**. Thoát proxy cũng trả luôn device.
 
-File exe chưa được ký, nên Windows SmartScreen có thể cảnh báo ở lần đầu: More info, Run anyway. Với bản user, Android sẽ hỏi cho phép từng máy tính mới (khóa adb).
+File exe chưa được ký, nên Windows SmartScreen có thể cảnh báo ở lần đầu: More info, Run anyway. Device USB chỉ cần cho phép máy test một lần. Device nối bằng `IP:cổng` thì hỏi từng máy tính mới.
+
+### Khi adb có tên khác
+
+Một số máy chặn chương trình tên `adb`. Mở **Cấu hình** của proxy và nhập tên dùng được trên máy đó, ví dụ `adbd`, `adb1`, hoặc đường dẫn đầy đủ. Proxy dùng tên này cho mọi việc, kể cả scrcpy, và các lệnh nó hiện ra cũng dùng tên này. Nếu IT chủ ý chặn adb, hãy hỏi họ trước.
+
+### Màn hình với scrcpy
+
+- **Mở màn hình** trên trang hoặc trong menu ở khay sẽ mở device bằng [scrcpy](https://github.com/Genymobile/scrcpy).
+- **Tự mở màn hình khi device kết nối lại** (trên trang, trong cấu hình và menu ở khay) mở scrcpy mỗi lần kết nối: khi bạn nhận device, và sau khi device khởi động lại hoặc lỏng cáp.
+- Proxy kiểm tra kết nối mỗi 2 giây, hiện trạng thái, và báo khi mất device cũng như khi có lại.
+- Chỉ xem thì không tính là hoạt động, chạm thì có. Nếu chỉ xem, bấm **Tôi vẫn đang dùng**.
+
+scrcpy miễn phí (Apache 2.0) và không nằm trong gói này. Mỗi người tự cài và nhập đường dẫn trong **Cấu hình**. Hoặc làm một lần cho cả team: giải nén bản Windows vào `downloads/scrcpy-windows/` cạnh server (Linux: `downloads/scrcpy-linux/`), khi đó mọi bản tải proxy đều có sẵn.
 
 ## Khi nào device được trả
 
@@ -58,6 +80,8 @@ Khởi động lại server hoặc proxy không làm mất lượt đang dùng.
 
 ## Nên biết
 
+- Chương trình chạy ngay trên máy test, ví dụ UI Match, dùng thẳng device của máy đó. Hub không thấy và không chặn được.
+- `adb reverse` và `adb tcpip` bị từ chối với device USB, vì chúng tác động lên máy test hoặc làm mất kết nối USB. `adb forward` dùng được.
 - Không có đăng nhập. Tên là do mỗi người tự nhập, nên chỉ để server trong mạng công ty.
 - Hiện chỉ tab Device có backend. Flash, tải image, test và lịch vẫn là bản demo của frontend, nên server ẩn các tab đó (`tabs`).
 - Địa chỉ của mỗi device trên máy bạn không đổi: 127.0.0.1:15555, 15557, v.v.

@@ -6,12 +6,12 @@ import { useFormat } from "../core/format";
 import { deviceTask } from "../core/jobs";
 import { go, link } from "../core/router";
 import type { Device, Field, Task, Values } from "../core/types";
-import { Button, Dialog, Empty, Facts, Mono, Muted, Online, PageHead, Panel, Row, Split, Stack, StatusPill, Tag, Two } from "../ui/basic";
+import { Button, Dialog, Empty, Facts, Mono, Muted, Online, Notice, PageHead, Panel, Row, Split, Stack, StatusPill, Tag, Two } from "../ui/basic";
 import { Collection, type Column } from "../ui/collection";
 import { Composer } from "../ui/composer";
 import { DeviceCard, Screen, TaskLine } from "../ui/device";
 import { Choices, Form } from "../ui/fields";
-import { Left } from "../ui/lease";
+import { DeviceState, LeftBar, Left } from "../ui/lease";
 import { jobLink } from "./job";
 
 function DeviceActions({ devices, size, done }: { devices: Device[]; size?: "small"; done(): void }) {
@@ -38,7 +38,7 @@ export function Devices() {
   const tags = [...new Set(data.devices.flatMap((device) => device.tags))];
   const columns: Column<Device>[] = [
     { id: "name", label: t("device.name"), show: (device) => <b>{device.name}</b>, sort: (device) => device.name },
-    { id: "online", label: t("device.connection"), show: (device) => <Online online={device.online} />, sort: (device) => Number(!device.online) },
+    { id: "online", label: t("device.connection"), show: (device) => api.demo ? <Online online={device.online} /> : <DeviceState device={device} />, sort: (device) => Number(!device.online) },
     { id: "type", label: t("device.type"), show: typeName, sort: typeName },
     { id: "build", label: "Build", show: (device) => <Mono>{device.build || device.model}</Mono>, sort: (device) => device.build },
     { id: "task", label: t("device.now"), show: (device) => <TaskLine device={device} task={deviceTask(data.jobs, device.id)} /> },
@@ -51,6 +51,7 @@ export function Devices() {
   const add = <Button look="primary" icon="plus" to={link("devices", "new")}>{t("device.add")}</Button>;
   return <>
     <PageHead title={t("nav.devices")} about={t(api.demo ? "device.about" : "device.hubAbout", { n: data.devices.length })} actions={<>{config.app.downloads?.map((system) => <Button key={system} icon="download" to={`./download/${system}`}>{t("device.getProxy", { system: system === "windows" ? "Windows" : "Linux" })}</Button>)}{add}</>} />
+    {data.adb && <Notice tone="warn"><Two first={<b>{t("hub.adbOff")}</b>} second={t(data.adb === "missing" ? "hub.adbMissing" : "hub.adbSilent")} /></Notice>}
     <Collection name="devices" rows={data.devices} columns={columns} card={(device) => <DeviceCard device={device} />} to={(device) => link("devices", device.id)}
       search={(device) => `${device.name} ${device.serial} ${device.build} ${device.site} ${device.tags.join(" ")} ${typeName(device)}`}
       filters={[
@@ -59,37 +60,40 @@ export function Devices() {
         { id: "site", label: t("device.site"), options: config.app.sites.map((site) => ({ value: site, label: site })), match: (device, value) => device.site === value },
         { id: "tag", label: t("device.tags"), options: tags.map((tag) => ({ value: tag, label: tag })), match: (device, value) => device.tags.includes(value) },
       ]}
-      actions={(devices, clear) => <DeviceActions size="small" devices={devices} done={clear} />} empty={{ icon: "device", title: t("device.none"), action: add }} />
+      actions={(devices, clear) => <DeviceActions size="small" devices={devices} done={clear} />} empty={{ icon: "device", title: t(api.demo ? "device.none" : "device.plug"), action: add }} />
   </>;
 }
 
-export function NewDevice() {
-  const { api, config, t, text, run } = useApp();
+/** One form to add a device and to change it. */
+export function EditDevice({ id }: { id?: string }) {
+  const { api, config, data, t, text, run } = useApp();
+  const old = data.devices.find((device) => device.id === id);
   const common: Field[] = [
     { id: "name", kind: "text", label: t("device.name"), required: true, placeholder: "AVN bench 05" },
     { id: "site", kind: "select", label: t("device.site"), options: config.app.sites.map((site) => ({ value: site, label: site })) },
     { id: "tags", kind: "text", label: t("device.tags"), placeholder: "nightly, smoke", hint: t("device.tagsHint") },
   ];
-  const [typeId, setTypeId] = useState(config.deviceTypes[0].id);
+  const [typeId, setTypeId] = useState(old?.typeId ?? config.deviceTypes[0].id);
   const type = deviceType(config, typeId);
-  const [about, setAbout] = useState<Values>(() => defaults(common));
-  const [values, setValues] = useState<Values>(() => defaults(type.fields));
+  const [about, setAbout] = useState<Values>(() => old ? { name: old.name, site: old.site || config.app.sites[0], tags: old.tags.join(", ") } : defaults(common));
+  const [values, setValues] = useState<Values>(() => ({ ...defaults(type.fields), ...old?.values }));
   const [checked, setChecked] = useState(false);
   const problems = check(common, about), typeProblems = check(type.fields, values);
   const bad = Object.keys(problems).length > 0, badType = Object.keys(typeProblems).length > 0;
   const save = async () => {
     setChecked(true);
     if (bad || badType) return;
-    let id = "";
-    const adding = api.addDevice({ name: String(about.name).trim(), site: String(about.site), tags: String(about.tags).split(",").map((tag) => tag.trim()).filter(Boolean), typeId, values });
-    if (await run(adding.then((added) => { id = added; }))) go(link("devices", id));
+    let at = id;
+    const device = { name: String(about.name).trim(), site: String(about.site), tags: String(about.tags).split(",").map((tag) => tag.trim()).filter(Boolean), typeId, values };
+    if (await run(old ? api.updateDevice(old.id, device) : api.addDevice(device).then((added) => { at = added; }))) go(link("devices", at!));
   };
+  const title = t(old ? "device.edit" : "device.add");
   return <>
-    <PageHead title={t("device.add")} crumbs={[{ label: t("nav.devices"), to: link("devices") }]} about={t("device.addAbout")} />
-    <Composer onSubmit={() => void save()} problem={checked && (bad || badType) ? t("form.fix") : undefined} actions={<Button submit look="primary" size="large" icon="plus">{t("device.add")}</Button>}
+    <PageHead title={title} crumbs={[{ label: t("nav.devices"), to: link("devices") }]} about={t("device.addAbout")} />
+    <Composer onSubmit={() => void save()} problem={checked && (bad || badType) ? t("form.fix") : undefined} actions={<Button submit look="primary" size="large" icon={old ? "check" : "plus"}>{old ? t("action.save") : title}</Button>}
       summary={{ title: t("setup.summary"), rows: [[t("device.name"), String(about.name) || <Muted>{t("setup.nothing")}</Muted>], [t("device.type"), text(type.label)], [t("device.screen"), `${type.screen.width} x ${type.screen.height}`], [t("setup.method"), type.flashMethods.map((id) => text(config.flashMethods.find((method) => method.id === id)?.label)).join(", ")]] }}
       sections={[
-        { id: "type", title: t("device.type"), content: <Choices name="type" label={t("device.type")} value={typeId} choices={config.deviceTypes.map((item) => ({ value: item.id, icon: item.icon, label: item.label, about: item.description }))} onChange={(id) => { setTypeId(id); setValues(defaults(deviceType(config, id).fields)); }} /> },
+        { id: "type", title: t("device.type"), content: <Choices name="type" label={t("device.type")} value={typeId} choices={config.deviceTypes.map((item) => ({ value: item.id, icon: item.icon, label: item.label, about: item.description }))} onChange={(id) => { setTypeId(id); setValues({ ...defaults(deviceType(config, id).fields), ...(values.address ? { address: values.address } : {}) }); }} /> },
         { id: "about", title: t("device.general"), bad: checked && bad, content: <Form prefix="about" fields={common} values={about} onChange={setAbout} problems={checked ? problems : {}} /> },
         { id: "connection", title: t("device.connection"), bad: checked && badType, content: <Form prefix="connection" fields={type.fields} values={values} onChange={setValues} problems={checked ? typeProblems : {}} /> },
       ]} />
@@ -114,12 +118,12 @@ export function DevicePage({ id }: { id: string }) {
   ];
   const side = <>
       {!(device.lease && !deviceTask(data.jobs, id)) && <Panel title={t("device.now")}><TaskLine device={device} task={deviceTask(data.jobs, id)} /></Panel>}
-      {device.lease && <Panel title={t("lease.title")} about={t("lease.about")}><Facts items={[[t("lease.left"), <Left until={device.lease.endsAt} />], [t("lease.user"), device.lease.user], [t("lease.host"), device.lease.host], [t("lease.since"), when(device.lease.startedAt - data.clock)], [t("lease.ends"), when(device.lease.endsAt - data.clock)], [t("lease.idle"), device.lease.idleEndsAt ? <Left until={device.lease.idleEndsAt} /> : t("lease.active")]]} /></Panel>}
+      {device.lease && <Panel title={t("lease.title")} about={t("lease.about")}><Stack><LeftBar lease={device.lease} /><Facts items={[[t("lease.left"), <Left until={device.lease.endsAt} />], [t("lease.user"), device.lease.user], [t("lease.host"), device.lease.host], [t("lease.since"), when(device.lease.startedAt - data.clock)], [t("lease.ends"), when(device.lease.endsAt - data.clock)], [t("lease.idle"), device.lease.idleEndsAt ? <Left until={device.lease.idleEndsAt} /> : t("lease.active")]]} /></Stack></Panel>}
       <Panel title={t("device.details")}><Facts items={[...([["Build", device.build], ["Android", device.android], ["Serial", device.serial], ["Model", device.model]] as const).filter(([, value]) => value).map(([label, value]): [string, ReactNode] => [label, <Mono>{value}</Mono>]), [t("device.screen"), `${type.screen.width} x ${type.screen.height}`], ...type.fields.filter((field) => device.values[field.id] !== undefined && device.values[field.id] !== "").map((field): [string, ReactNode] => [text(field.label), typeof device.values[field.id] === "boolean" ? t(device.values[field.id] ? "yes" : "no") : <Mono>{String(device.values[field.id])}</Mono>])]} /></Panel>
       {device.tags.length > 0 && <Panel title={t("device.tags")}><Row>{device.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</Row></Panel>}
   </>;
   return <>
-    <PageHead title={device.name} crumbs={[back]} status={<Online online={device.online} />} about={`${text(type.label)}, ${device.site}`} actions={<DeviceActions devices={[device]} done={() => undefined} />} />
+    <PageHead title={device.name} crumbs={[back]} status={api.demo ? <Online online={device.online} /> : <DeviceState device={device} />} about={[text(type.label), device.site].filter(Boolean).join(", ")} actions={<><Button icon="edit" to={link("devices", id, "edit")}>{t("action.edit")}</Button><DeviceActions devices={[device]} done={() => undefined} /></>} />
     {api.demo || device.picture ? <Split side={side}>
       <Stack><Screen device={device} large />{device.picture && device.online && <Muted>{t("device.demoPicture")}</Muted>}</Stack>
       {data.jobs.length > 0 && <Collection name="device-tasks" rows={tasks} columns={columns} to={(task) => jobLink(jobOf(task))} search={(task) => `${task.name} ${jobOf(task).name}`} empty={{ icon: "clock", title: t("device.noTasks") }} />}

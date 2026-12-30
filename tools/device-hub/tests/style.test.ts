@@ -15,7 +15,7 @@ describe("one style for every page", () => {
   it("pages have no style of their own", () => expect(find(pages, /style=\{|from "[^"]+\.css"/g)).toEqual([]));
   it("pages use the shared controls, not raw ones", () => expect(find(pages, /<(button|input|select|textarea|table|dialog|details|svg|img)\b/g)).toEqual([]));
   it("pages use only layout classes", () => {
-    const allowed = new Set(["row", "tight", "stack", "small-gap", "cards", "small-cards", "card", "choices", "part", "gap", "num", "muted", "small"]);
+    const allowed = new Set(["row", "tight", "stack", "small-gap", "cards", "small-cards", "card", "choices", "part", "gap", "num", "muted", "small", "mine", "clock"]);
     const used = pages.flatMap((file) => [...read(file).matchAll(/className="([^"]*)"/g)].flatMap((match) => match[1].split(" ").filter((name) => !allowed.has(name)).map((name) => `${file}: ${name}`)));
     expect(used).toEqual([]);
   });

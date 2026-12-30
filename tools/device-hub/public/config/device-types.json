@@ -7,7 +7,7 @@
     "screen": { "width": 1920, "height": 720 },
     "flashMethods": ["fastboot", "ota"],
     "fields": [
-      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "192.168.1.20:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$", "hint": { "vi": "IP và cổng, ví dụ 192.168.1.20:5555", "en": "IP and port, for example 192.168.1.20:5555" } },
+      { "id": "address", "kind": "text", "label": { "vi": "Serial hoặc địa chỉ ADB", "en": "Serial or ADB address" }, "placeholder": "192.168.1.20:5555", "required": true, "pattern": "^[\\w.:-]+$", "hint": { "vi": "Serial trong adb devices nếu cắm USB vào máy test, hoặc IP:cổng", "en": "The serial from adb devices when plugged into the test machine, or IP:port" } },
       { "id": "relay", "kind": "text", "label": { "vi": "Cổng nguồn (relay)", "en": "Power relay port" }, "placeholder": "relay-1/4", "hint": { "vi": "Để tắt và bật nguồn từ xa", "en": "To switch the power off and on remotely" } }
     ]
   },
@@ -19,7 +19,7 @@
     "screen": { "width": 1920, "height": 720 },
     "flashMethods": ["fastboot", "ota", "vendor"],
     "fields": [
-      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "10.0.0.8:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" },
+      { "id": "address", "kind": "text", "label": { "vi": "Serial hoặc địa chỉ ADB", "en": "Serial or ADB address" }, "placeholder": "10.0.0.8:5555", "required": true, "pattern": "^[\\w.:-]+$", "hint": { "vi": "Serial trong adb devices nếu cắm USB vào máy test, hoặc IP:cổng", "en": "The serial from adb devices when plugged into the test machine, or IP:port" } },
       { "id": "displays", "kind": "number", "label": { "vi": "Số màn hình", "en": "Number of displays" }, "default": 2, "min": 1, "max": 6 },
       { "id": "serialPort", "kind": "text", "label": { "vi": "Cổng serial", "en": "Serial port" }, "placeholder": "COM7" }
     ]
@@ -32,7 +32,7 @@
     "screen": { "width": 800, "height": 480 },
     "flashMethods": ["sdcard", "ota"],
     "fields": [
-      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "192.168.1.30:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" }
+      { "id": "address", "kind": "text", "label": { "vi": "Serial hoặc địa chỉ ADB", "en": "Serial or ADB address" }, "placeholder": "192.168.1.30:5555", "required": true, "pattern": "^[\\w.:-]+$", "hint": { "vi": "Serial trong adb devices nếu cắm USB vào máy test, hoặc IP:cổng", "en": "The serial from adb devices when plugged into the test machine, or IP:port" } }
     ]
   },
   {
@@ -43,9 +43,20 @@
     "screen": { "width": 1920, "height": 720 },
     "flashMethods": ["emulator-image"],
     "fields": [
-      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "127.0.0.1:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" },
+      { "id": "address", "kind": "text", "label": { "vi": "Serial hoặc địa chỉ ADB", "en": "Serial or ADB address" }, "placeholder": "127.0.0.1:5555", "required": true, "pattern": "^[\\w.:-]+$", "hint": { "vi": "Serial trong adb devices nếu cắm USB vào máy test, hoặc IP:cổng", "en": "The serial from adb devices when plugged into the test machine, or IP:port" } },
       { "id": "avd", "kind": "text", "label": { "vi": "Tên AVD", "en": "AVD name" }, "placeholder": "avn_api34", "required": true },
       { "id": "headless", "kind": "toggle", "label": { "vi": "Chạy không cửa sổ", "en": "Run without a window" }, "default": true }
+    ]
+  },
+  {
+    "id": "android",
+    "label": { "vi": "Device Android khác", "en": "Other Android device" },
+    "description": { "vi": "Device cắm USB vào máy test được thêm tự động với loại này", "en": "Devices plugged into the test machine are added with this type" },
+    "icon": "device",
+    "screen": { "width": 1280, "height": 720 },
+    "flashMethods": ["fastboot"],
+    "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Serial hoặc địa chỉ ADB", "en": "Serial or ADB address" }, "placeholder": "R58M12ABCDE", "required": true, "pattern": "^[\\w.:-]+$", "hint": { "vi": "Serial trong adb devices nếu cắm USB vào máy test, hoặc IP:cổng", "en": "The serial from adb devices when plugged into the test machine, or IP:port" } }
     ]
   }
 ]
