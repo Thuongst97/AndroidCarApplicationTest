@@ -53,7 +53,7 @@ func load(path string) (Settings, error) {
 	return loadFor(path, exe)
 }
 func loadFor(path, exe string) (Settings, error) {
-	s := Settings{Language: "vi"}
+	s := Settings{Language: "en"}
 	data, err := os.ReadFile(path)
 	if err == nil {
 		err = json.Unmarshal(data, &s)

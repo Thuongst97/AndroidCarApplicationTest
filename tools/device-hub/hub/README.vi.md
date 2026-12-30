@@ -36,6 +36,7 @@ Máy của thành viên không bao giờ nối thẳng tới device: server mở
 | `server.json` | Ý nghĩa |
 |---|---|
 | `adb.name` | tên hoặc đường dẫn đầy đủ của adb trên máy test, ví dụ `adb1` hoặc `D:\tools\adbd.exe`. Server chỉ chạy nó để bật adb khi adb chưa chạy. |
+| `links` | nút trên thanh trên cùng, cho trang web khác chạy trên cùng máy server, ví dụ `{ "name": "Robo_System", "port": 8386 }`. Địa chỉ lấy theo server, có ở cả proxy. `[]` là không có nút nào. |
 | `adb.server` | địa chỉ của adb server, thường là `127.0.0.1:5037` |
 
 Tên này chỉ có trong file, không có trên trang web, vì trang không có đăng nhập và ai cũng có thể dùng ô đó để chạy một chương trình trên máy test.

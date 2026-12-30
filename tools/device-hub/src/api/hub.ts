@@ -2,7 +2,7 @@ import type { Device, LeaseLimits, Snapshot } from "../core/types";
 import type { Api, NewDevice } from "./api";
 
 /** What the server of `hub/` sends after each change. The proxy sends the same, and adds what it knows. */
-interface Message { now: number; limits: LeaseLimits; devices: Partial<Device>[]; proxy?: ProxyState; adb?: Snapshot["adb"] }
+interface Message { now: number; limits: LeaseLimits; devices: Partial<Device>[]; proxy?: ProxyState; adb?: Snapshot["adb"]; links?: { name: string; port: number }[] }
 export interface ProxyState {
   server: string;
   name: string;
@@ -23,6 +23,8 @@ export interface ProxyState {
 }
 export class HubProblem extends Error { constructor(public code: string, message: string) { super(message); } }
 
+/** Another page on the machine of the server. The proxy knows its address, the page of the server came from there. */
+const onServer = (server: string | undefined, port: number) => { const { protocol, hostname } = new URL(server || window.location.href); return `${protocol === "https:" ? "https" : "http"}://${hostname}:${port}/`; };
 const notThere = async (): Promise<never> => { throw new HubProblem("not-built", "The backend of this part does not exist yet."); };
 
 /** Talks to the server of `hub/`. Only the devices have a backend now, so the server shows only that tab. */
@@ -55,9 +57,9 @@ export class HubApi implements Api {
     heard();
     socket.onmessage = (event: MessageEvent<string>) => {
       heard(); this.wait = 1000;
-      const { now, limits, devices, proxy, adb } = JSON.parse(event.data) as Message;
+      const { now, limits, devices, proxy, adb, links } = JSON.parse(event.data) as Message;
       this.limits = limits.maxMinutes ? limits : this.limits; this.proxy = proxy;
-      this.set({ adb, connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!], asking: !!proxy?.asked[device.id!] }) as Device) });
+      this.set({ adb, links: links?.map(({ name, port }) => ({ name, url: onServer(proxy?.server, port) })), connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!], asking: !!proxy?.asked[device.id!] }) as Device) });
     };
     socket.onclose = () => {
       clearTimeout(quiet);

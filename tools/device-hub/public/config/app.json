@@ -1,7 +1,7 @@
 {
   "name": "Device Hub",
-  "languages": { "vi": "Tiếng Việt", "en": "English" },
-  "defaultLanguage": "vi",
+  "languages": { "en": "English", "vi": "Tiếng Việt" },
+  "defaultLanguage": "en",
   "nav": [
     { "module": "overview" },
     { "module": "devices" },

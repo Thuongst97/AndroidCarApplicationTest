@@ -40,6 +40,8 @@ type Config struct {
 	Downloads string `json:"downloads"`
 	// Tabs of the web page. Only "devices" and "kit" have a backend now.
 	Tabs []string `json:"tabs"`
+	// Links are buttons in the top row, also in the proxy, for other pages on this machine.
+	Links []wire.Link `json:"links"`
 }
 type Lease struct {
 	DefaultMinutes int `json:"default_minutes"`
@@ -60,6 +62,7 @@ type Adb struct {
 func Defaults() Config {
 	return Config{
 		Listen: ":8888", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Links: []wire.Link{{Name: "Robo_System", Port: 8386}},
 		Adb:   Adb{Server: "127.0.0.1:5037", AutoAdd: true},
 		Lease: Lease{DefaultMinutes: 60, MaxMinutes: 480, IdleMinutes: 5, MaxIdleMinutes: 60},
 		Rules: adb.Rules{
@@ -78,6 +81,11 @@ func (c Config) Check() error {
 	}
 	if l.IdleMinutes < 0 || l.MaxIdleMinutes < 0 || l.MaxIdleMinutes > 0 && (l.IdleMinutes < 1 || l.IdleMinutes > l.MaxIdleMinutes) {
 		return errors.New("lease: idle_minutes must be from 1 to max_idle_minutes, or set max_idle_minutes to 0")
+	}
+	for _, link := range c.Links {
+		if link.Name == "" || link.Port < 1 || link.Port > 65535 {
+			return errors.New("links: each one needs a name and a port from 1 to 65535")
+		}
 	}
 	return nil
 }
@@ -196,7 +204,7 @@ type none struct{}
 func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
-		shot, _ := s.store.Snapshot()
+		shot, _ := s.snapshot()
 		Reply(w, shot, nil)
 	})
 	api.HandleFunc("GET /api/events", s.events)
@@ -279,7 +287,12 @@ func OnlyFromApp(next http.Handler) http.Handler {
 
 // events sends everything at once, and again after each change, at most twice in a second.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
-	Stream(w, r, func() (any, <-chan struct{}) { return s.store.Snapshot() })
+	Stream(w, r, func() (any, <-chan struct{}) { return s.snapshot() })
+}
+func (s *Server) snapshot() (wire.Snapshot, <-chan struct{}) {
+	shot, changed := s.store.Snapshot()
+	shot.Links = s.config.Links
+	return shot, changed
 }
 func Stream(w http.ResponseWriter, r *http.Request, next func() (any, <-chan struct{})) {
 	c, err := websocket.Accept(w, r, nil)

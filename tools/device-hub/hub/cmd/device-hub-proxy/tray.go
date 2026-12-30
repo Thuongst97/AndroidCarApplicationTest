@@ -36,7 +36,7 @@ var text = map[string]map[string]string{
 		"take": "Use for %s", "extend": "Add 30 minutes", "touch": "I am still using it", "release": "Release now", "hours": "%d h %02d min", "hour": "%d h", "minutes": "%d min",
 		"time": "Released, because the time you chose is over.", "idle": "Released, because nothing happened on it.",
 		"soon-time": "Less than 1 minute left. Add time if you still need it.", "soon-idle": "Released in less than 1 minute, because nothing happens on it.", "keep": "Keep using it",
-		"ask": "%s needs this device now. May they have it?", "answer": "Answer", "granted": "%s gave you this device.", "refused": "%s did not agree.", "silent": "%s did not answer.",
+		"ask": "%s needs this device now and wants to borrow it.", "answer": "Reply", "granted": "%s handed this device over to you.", "refused": "%s declined your request.", "silent": "%s did not reply.",
 	},
 	"vi": {
 		"open": "Mở Device Hub", "quit": "Trả device và thoát", "offline": "Chưa kết nối được server", "setup": "Mở Device Hub để nhập server và tên của bạn",

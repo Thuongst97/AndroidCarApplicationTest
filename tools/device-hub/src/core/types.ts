@@ -185,6 +185,8 @@ export interface Snapshot {
   connected: boolean;
   /** Why devices on USB do not work: the test machine has no adb, or it does not answer. */
   adb?: "missing" | "silent";
+  /** Other web pages on the machine of the server. */
+  links?: { name: string; url: string }[];
   /** Clock of the server minus the clock of this computer, in milliseconds. */
   clock: number;
 }

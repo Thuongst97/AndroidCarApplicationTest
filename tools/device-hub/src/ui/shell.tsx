@@ -12,11 +12,13 @@ export function Shell({ nav, page, status, children }: { nav: NavItem[]; page: s
   const tabs = useRef<HTMLElement>(null);
   // On a phone the tabs scroll sideways, so the current one is brought into view.
   useEffect(() => { const tab = tabs.current?.querySelector<HTMLElement>("[aria-current]"); if (tab) tabs.current!.scrollLeft = tab.offsetLeft - 16; }, [page]);
+  const main = nav.filter((item) => !item.aside), aside = nav.filter((item) => item.aside);
+  const tab = (item: NavItem) => <a key={item.id} href={link(item.id)} className={item === aside[0] ? "aside" : undefined} aria-current={item.id === page ? "page" : undefined}><Icon name={item.icon} />{item.label}{!!item.badge && <Count n={item.badge} />}</a>;
   return <>
     <header className="top">
       <a className="brand" href={link(nav[0].id)}><img src="./icon.svg" alt="" />{config.app.name}</a>
       {api.demo && <Tag>{t("app.demo")}</Tag>}
-      <nav ref={tabs} className="pages" aria-label={t("app.pages")}>{nav.map((item, i) => <a key={item.id} href={link(item.id)} className={item.aside && !nav[i - 1]?.aside ? "aside" : undefined} aria-current={item.id === page ? "page" : undefined}><Icon name={item.icon} />{item.label}{!!item.badge && <Count n={item.badge} />}</a>)}</nav>
+      <nav ref={tabs} className="pages" aria-label={t("app.pages")}>{main.map(tab)}{data.links?.map((item) => <a key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.name}<Icon name="outside" /></a>)}{aside.map(tab)}</nav>
       {status}
       <Menu end icon="globe" label={config.app.languages[lang] ?? lang}>{Object.entries(config.app.languages).map(([code, name]) => <MenuItem key={code} current={code === lang} onClick={() => setLang(code)}>{name}</MenuItem>)}</Menu>
     </header>

@@ -70,10 +70,17 @@ type Limits struct {
 	MaxIdleMinutes int `json:"maxIdleMinutes"`
 }
 
+// Link is another web page on the machine of the server. The address is the one of the server, with this port.
+type Link struct {
+	Name string `json:"name"`
+	Port int    `json:"port"`
+}
+
 type Snapshot struct {
 	Now     int64    `json:"now"`
 	Limits  Limits   `json:"limits"`
 	Devices []Device `json:"devices"`
+	Links   []Link   `json:"links,omitempty"`
 	// Adb says why devices on USB do not work: missing or silent.
 	Adb string `json:"adb,omitempty"`
 }

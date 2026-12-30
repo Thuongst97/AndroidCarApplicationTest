@@ -36,6 +36,7 @@ The members' PCs never reach the devices: the server opens every connection thro
 | `server.json` | Meaning |
 |---|---|
 | `adb.name` | name or full path of adb on the test machine, for example `adb1` or `D:\tools\adbd.exe`. The server only runs it to start adb when it is not running. |
+| `links` | buttons in the top row for other web pages on the machine of the server, such as `{ "name": "Robo_System", "port": 8386 }`. The address is the one of the server. The proxy shows them too. `[]` shows none. |
 | `adb.server` | address of the adb server, normally `127.0.0.1:5037` |
 
 The name is only in this file and not on the web page, because the page has no login and a name there would let anyone start a program on the test machine.
@@ -53,9 +54,9 @@ The exe is not signed, so Windows SmartScreen may warn at the first start: More 
 
 ![A question on the page of the user who has the device](../docs/images/hub-borrow.webp)
 
-1. Press **Ask for it** on the device and choose a time. Only one person at a time can ask for a device.
-2. The user of the device gets a notification and answers **Yes** or **No**.
-3. After a yes the device is yours at once, and the old connections are cut. After a no, or without an answer for 2 minutes, the other person keeps it and you are told.
+1. Press **Borrow** on the device and choose a time. Only one person at a time can ask for a device.
+2. The user of the device gets a notification and presses **Accept** or **Decline**.
+3. After an accept the device is yours at once, and the old connections are cut. After a decline, or without a reply for 2 minutes, the other person keeps it and you are told.
 
 When the device is released while you wait, you are the next one.
 
