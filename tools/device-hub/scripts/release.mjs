@@ -1,7 +1,7 @@
 // Builds everything into release/: the server, the web page, and the proxies that members download from it.
 // Usage: npm run release [-- linux/amd64 windows/amd64 linux/arm64]   (the systems of the server)
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const servers = process.argv.slice(2).length ? process.argv.slice(2) : ["linux/amd64", "windows/amd64"];
@@ -10,7 +10,8 @@ const go = (system, name, out, flags = "") => {
   const [GOOS, GOARCH] = system.split("/");
   run("go", ["build", "-trimpath", "-ldflags", `-s -w ${flags}`.trim(), "-o", `../release/${out}${GOOS === "windows" ? ".exe" : ""}`, `./cmd/${name}`], { cwd: "hub", env: { ...process.env, GOOS, GOARCH, CGO_ENABLED: "0" } });
 };
-rmSync("release", { recursive: true, force: true });
+// A server can run right in release/, so its device list, its settings and an added scrcpy stay.
+for (const old of ["web", "downloads/device-hub-proxy", "downloads/device-hub-proxy.exe"]) rmSync(join("release", old), { recursive: true, force: true });
 mkdirSync("release/downloads", { recursive: true });
 run("npx", ["tsc", "--noEmit"]);
 run("npx", ["vite", "build", "--outDir", "release/web"]);
@@ -18,7 +19,8 @@ run("npx", ["vite", "build", "--mode", "proxy"]);
 go("windows/amd64", "device-hub-proxy", "downloads/device-hub-proxy", "-H=windowsgui");
 go("linux/amd64", "device-hub-proxy", "downloads/device-hub-proxy");
 for (const system of servers) go(system, "device-hub-server", `device-hub-server${servers.filter((other) => other.split("/")[0] === system.split("/")[0]).length > 1 ? `-${system.split("/")[1]}` : ""}`);
-cpSync("hub/server.example.json", "release/server.json");
+if (!existsSync("release/server.json")) cpSync("hub/server.example.json", "release/server.json");
+else if (!readFileSync("release/server.json").equals(readFileSync("hub/server.example.json"))) console.log("kept release/server.json, it differs from hub/server.example.json");
 
 // The licences ask that their text goes along with the programs.
 const packages = new Map(["react", "react-dom", "scheduler"].map((name) => [name, join("node_modules", name)]));

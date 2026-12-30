@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -204,5 +205,39 @@ func TestFollowsTheDevice(t *testing.T) {
 	step(s, "device", true)
 	if strings.Join(kinds, " ") != "lost back" || s.mine.Adb != "connected" {
 		t.Fatal(kinds, s.mine)
+	}
+}
+
+func TestScreenOpensAgain(t *testing.T) {
+	p, err := New(filepath.Join(t.TempDir(), "a.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := errors.New("exit status 1")
+	for _, c := range []struct {
+		name  string
+		auto  bool
+		adb   string
+		err   error
+		fails int
+		ends  bool
+		shows string
+	}{
+		{"closed by the user", true, "connected", nil, 0, true, ""},
+		{"Android was still starting", true, "connected", broken, 1, false, "open"},
+		{"broke after a long time", true, "connected", broken, 0, false, "open"},
+		{"never works", true, "connected", broken, mostFails, true, "failed"},
+		{"not automatic", false, "connected", broken, 1, true, "failed"},
+		{"device gone, follows opens it later", true, "waiting", broken, 1, true, ""},
+	} {
+		p.settings.AutoScreen = c.auto
+		s := &session{ctx: context.Background(), mine: Mine{Adb: c.adb, Screen: "open"}, screen: func() {}}
+		note := ""
+		if c.fails > 0 {
+			note = "ERROR"
+		}
+		if ends := p.screenEnds(s, s.ctx, c.err, note, c.fails); ends != c.ends || s.mine.Screen != c.shows || (s.screen == nil) != ends {
+			t.Error(c.name, ends, s.mine.Screen)
+		}
 	}
 }

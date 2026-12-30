@@ -295,6 +295,7 @@ export const vi: Record<Key, string> = {
   "hub.adbSilent": "adb trên máy test không trả lời. Xem log của server.",
   "proxy.screen": "Mở màn hình",
   "proxy.screenOpen": "Đang mở màn hình",
+  "proxy.screenStarting": "Đợi Android khởi động",
   "proxy.screenFailed": "Chưa mở được màn hình",
   "proxy.autoScreen": "Tự mở màn hình khi device kết nối lại",
   "proxy.autoScreenHint": "Mở scrcpy mỗi lần device kết nối, kể cả sau khi khởi động lại.",

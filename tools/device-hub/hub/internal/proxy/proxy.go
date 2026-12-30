@@ -29,7 +29,7 @@ type Mine struct {
 	// Adb is connected, waiting, failed or missing. Note is the text of adb.
 	Adb  string `json:"adb"`
 	Note string `json:"note"`
-	// Screen is open, failed, missing or empty.
+	// Screen is starting (waits for Android), open, failed, missing or empty.
 	Screen     string `json:"screen"`
 	ScreenNote string `json:"screenNote"`
 }

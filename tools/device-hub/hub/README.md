@@ -16,6 +16,8 @@ scrcpy                 127.0.0.1:15555         who holds what           USB -> d
 
 ## 1. Build once
 
+Skip this when you use the ready build in `tools/device-hub/release/` of the repository.
+
 Needs Node 22+ and Go 1.26+. In `tools/device-hub`:
 
 ```
@@ -55,6 +57,7 @@ Some PCs block a program called `adb`. Open **Settings** in the proxy and type t
 
 - **Open screen** on the page or in the tray menu opens the device in [scrcpy](https://github.com/Genymobile/scrcpy).
 - **Open the screen when the device connects again** (page, settings and tray menu) opens it at every connection: when you take the device, and again after a restart or a loose cable.
+- After a restart the proxy waits until Android has started, up to 5 minutes, and then opens the screen.
 - The proxy checks the connection every 2 seconds, shows it, and tells you when the device is gone and when it is back.
 - Watching does not count as activity, touching does. Choose **I am still using it** when you only watch.
 

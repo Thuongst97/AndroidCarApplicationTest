@@ -294,6 +294,7 @@ export const en = {
   "hub.adbSilent": "The adb of the test machine does not answer. See the log of the server.",
   "proxy.screen": "Open screen",
   "proxy.screenOpen": "Screen is open",
+  "proxy.screenStarting": "Waiting for Android",
   "proxy.screenFailed": "The screen did not open",
   "proxy.autoScreen": "Open the screen when the device connects again",
   "proxy.autoScreenHint": "Opens scrcpy each time a device connects, also after a restart.",
