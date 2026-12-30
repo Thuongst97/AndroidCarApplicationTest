@@ -48,13 +48,16 @@ type ProxyState struct {
 	AutoScreen  bool            `json:"autoScreen"`
 	Connected   bool            `json:"connected"`
 	Mine        map[string]Mine `json:"mine"`
+	// Asked are the devices that this computer has asked for, with the time when it asked.
+	Asked map[string]int64 `json:"asked"`
 	// Last is the latest event, such as a device that was released. The page shows it.
 	Last *Event `json:"last,omitempty"`
 }
 type Event struct {
 	At     int64  `json:"at"`
 	Device string `json:"device"`
-	Kind   string `json:"kind"` // time, idle, soon-time, soon-idle, lost, back
+	Kind   string `json:"kind"`           // time, idle, soon-time, soon-idle, lost, back, ask, granted, refused, silent
+	User   string `json:"user,omitempty"` // the other one, for a device that somebody borrows
 }
 
 type session struct {
@@ -66,8 +69,16 @@ type session struct {
 	tunnels  int       // open connections of adb
 	tried    time.Time // the last adb connect
 	ctx      context.Context
-	lost     bool               // it was connected before
-	screen   context.CancelFunc // closes scrcpy, while it is open
+	lost     bool      // it was connected before
+	asked    string    // the last question about this device that the user was told of
+	closed   time.Time // the last time a window ended
+	screen   *window   // while scrcpy is starting or open
+}
+
+// ask is a question of this computer that has no answer yet.
+type ask struct {
+	Held
+	user string // who has the device
 }
 
 type Proxy struct {
@@ -83,6 +94,7 @@ type Proxy struct {
 	online   bool
 	sessions map[string]*session
 	last     *Event
+	asks     map[string]ask
 	changed  chan struct{}
 	redial   chan struct{}
 }
@@ -92,7 +104,7 @@ func New(path string) (*Proxy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return &Proxy{path: path, settings: settings, http: &http.Client{Timeout: 20 * time.Second}, sessions: map[string]*session{}, changed: make(chan struct{}), redial: make(chan struct{}, 1), shot: wire.Snapshot{Devices: []wire.Device{}}}, nil
+	return &Proxy{path: path, settings: settings, http: &http.Client{Timeout: 20 * time.Second}, sessions: map[string]*session{}, asks: map[string]ask{}, changed: make(chan struct{}), redial: make(chan struct{}, 1), shot: wire.Snapshot{Devices: []wire.Device{}}}, nil
 }
 func (p *Proxy) announce() {
 	close(p.changed)
@@ -107,14 +119,24 @@ func (p *Proxy) State() (State, <-chan struct{}) {
 	for id, s := range p.sessions {
 		mine[id] = s.mine
 	}
+	asked := map[string]int64{}
+	for id, a := range p.asks {
+		asked[id] = a.Since
+	}
 	shot := p.shot
 	shot.Now = time.Now().Add(p.offset).UnixMilli()
-	return State{shot, ProxyState{Server: p.settings.Server, Name: p.settings.Name, Adb: p.settings.Adb, AdbFound: adbtool.Find(p.settings.Adb), Language: p.settings.Language, Scrcpy: p.settings.Scrcpy, ScrcpyFound: adbtool.FindTool(p.settings.Scrcpy, "scrcpy"), AutoScreen: p.settings.AutoScreen, Connected: p.online, Mine: mine, Last: p.last}}, p.changed
+	return State{shot, ProxyState{Server: p.settings.Server, Name: p.settings.Name, Adb: p.settings.Adb, AdbFound: adbtool.Find(p.settings.Adb), Language: p.settings.Language, Scrcpy: p.settings.Scrcpy, ScrcpyFound: adbtool.FindTool(p.settings.Scrcpy, "scrcpy"), AutoScreen: p.settings.AutoScreen, Connected: p.online, Mine: mine, Asked: asked, Last: p.last}}, p.changed
 }
 
 // Run follows the server until ctx ends. A lost connection is tried again, also after hours.
 func (p *Proxy) Run(ctx context.Context) {
 	go p.watchTime(ctx)
+	p.mu.Lock()
+	adb := adbtool.Find(p.settings.Adb)
+	p.mu.Unlock()
+	if adb != "" { // the first device should not wait until adb has started
+		go adbtool.Run(adb, "start-server")
+	}
 	go p.watchAdb(ctx)
 	wait := time.Second
 	for ctx.Err() == nil {
@@ -179,7 +201,7 @@ func (p *Proxy) follow(ctx context.Context, server string) {
 
 // match makes the open local addresses follow what the server says.
 func (p *Proxy) match() {
-	changed := false
+	changed := p.matchAsks()
 	seen := map[string]bool{}
 	for _, d := range p.shot.Devices {
 		held, have := p.settings.Leases[d.ID]
@@ -191,6 +213,10 @@ func (p *Proxy) match() {
 			if p.sessions[d.ID] == nil {
 				p.openSession(d.ID, held)
 			}
+			if s := p.sessions[d.ID]; d.Borrow != nil && s.asked != d.Borrow.ID {
+				s.asked = d.Borrow.ID
+				p.tell(Event{At: p.shot.Now, Device: d.Name, Kind: "ask", User: d.Borrow.User})
+			}
 			continue
 		}
 		if p.shot.Now <= held.Since { // this message left the server before the device was taken
@@ -199,7 +225,7 @@ func (p *Proxy) match() {
 		p.closeSession(d.ID)
 		delete(p.settings.Leases, d.ID)
 		changed = true
-		if d.Ended != nil && d.Ended.LeaseID == held.ID && d.Ended.Reason != "released" {
+		if d.Ended != nil && d.Ended.LeaseID == held.ID && d.Ended.Reason != "released" && d.Ended.Reason != "lent" {
 			p.tell(Event{At: d.Ended.At, Device: d.Name, Kind: d.Ended.Reason})
 		}
 	}
@@ -213,6 +239,29 @@ func (p *Proxy) match() {
 	if changed {
 		p.settings.save(p.path)
 	}
+}
+
+// matchAsks looks for answers. A device that was given to this computer becomes a lease like any other.
+func (p *Proxy) matchAsks() bool {
+	given := false
+	for _, d := range p.shot.Devices {
+		a, have := p.asks[d.ID]
+		if !have || d.Borrow != nil && d.Borrow.ID == a.ID || p.shot.Now <= a.Since {
+			continue
+		}
+		delete(p.asks, d.ID)
+		e := Event{At: p.shot.Now, Device: d.Name, Kind: "silent", User: a.user}
+		if d.Lease != nil && d.Lease.ID == a.ID {
+			p.settings.Leases[d.ID] = Held{ID: a.ID, Token: a.Token, Since: d.Lease.StartedAt - 1}
+			e.Kind, given = "granted", true
+		} else if d.Answer != nil && d.Answer.BorrowID == a.ID {
+			e.Kind = d.Answer.Reason
+		}
+		if e.Kind != "withdrawn" {
+			p.tell(e)
+		}
+	}
+	return given
 }
 func (p *Proxy) tell(e Event) {
 	p.last = &e
@@ -250,7 +299,7 @@ func (p *Proxy) watchTime(ctx context.Context) {
 					p.announce()
 				}
 			}
-			warn("soon-time", d.Lease.EndsAt, 5*time.Minute, d.Lease.EndsAt-d.Lease.StartedAt)
+			warn("soon-time", d.Lease.EndsAt, time.Minute, d.Lease.EndsAt-d.Lease.StartedAt)
 			warn("soon-idle", d.Lease.IdleEndsAt, time.Minute, int64(d.Lease.IdleMinutes)*60_000)
 		}
 		p.mu.Unlock()
@@ -437,6 +486,46 @@ func (p *Proxy) Take(id string, minutes int, idle *int) error {
 	p.announce()
 	return err
 }
+
+// Ask puts a question to the user who has the device.
+func (p *Proxy) Ask(id string, minutes int, idle *int) error {
+	p.mu.Lock()
+	name, asker := "", p.settings.Name
+	for _, d := range p.shot.Devices {
+		if d.ID == id && d.Lease != nil {
+			name = d.Lease.User
+		}
+	}
+	since := p.shot.Now
+	p.mu.Unlock()
+	host, _ := os.Hostname()
+	var reply wire.BorrowReply
+	if err := p.call("POST", "/api/devices/"+id+"/borrow", "", wire.TakeRequest{User: asker, Host: host, Minutes: minutes, IdleMinutes: idle}, &reply); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.asks[id] = ask{Held{ID: reply.Borrow.ID, Token: reply.Token, Since: since}, name}
+	for i, d := range p.shot.Devices {
+		if d.ID == id && p.shot.Now <= since {
+			p.shot.Devices[i].Borrow = &reply.Borrow
+		}
+	}
+	p.match() // the answer can be there already
+	p.announce()
+	return nil
+}
+func (p *Proxy) Withdraw(id string) error {
+	p.mu.Lock()
+	token := p.asks[id].Token
+	p.mu.Unlock()
+	return p.call("DELETE", "/api/devices/"+id+"/borrow", token, nil, nil)
+}
+
+// Answer tells the one who asks for a device of this computer yes or no.
+func (p *Proxy) Answer(id string, r wire.AnswerRequest) error {
+	return p.call("POST", "/api/devices/"+id+"/borrow/answer", p.token(id), r, nil)
+}
 func (p *Proxy) token(id string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -455,12 +544,15 @@ func (p *Proxy) Release(id string) error {
 // ReleaseAll is for the end of the app: a device must not wait for the idle time when its user is gone.
 func (p *Proxy) ReleaseAll() {
 	p.mu.Lock()
-	held := maps.Clone(p.settings.Leases)
+	held, asks := maps.Clone(p.settings.Leases), maps.Clone(p.asks)
 	p.http.Timeout = 5 * time.Second
 	p.mu.Unlock()
 	var all sync.WaitGroup
 	for id := range held {
 		all.Go(func() { p.Release(id) })
+	}
+	for id := range asks {
+		all.Go(func() { p.Withdraw(id) })
 	}
 	all.Wait()
 }
@@ -509,9 +601,15 @@ func (p *Proxy) Change(c Change) error {
 	if c.AutoScreen != nil {
 		next.AutoScreen = *c.AutoScreen
 	}
-	moved := next.Server != p.settings.Server
+	moved, opens := next.Server != p.settings.Server, next.AutoScreen && !p.settings.AutoScreen
 	p.settings = next
+	for id, held := range p.sessions {
+		if opens && held.mine.Adb == "connected" && held.screen == nil {
+			p.openScreen(held, p.nameOf(id))
+		}
+	}
 	if moved {
+		clear(p.asks)
 		p.shot, p.online = wire.Snapshot{Devices: []wire.Device{}}, false
 	}
 	if moved || !p.online {

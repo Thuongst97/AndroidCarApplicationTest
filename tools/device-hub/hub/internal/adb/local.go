@@ -106,18 +106,24 @@ func (l *Local) open(transport, service string) (net.Conn, error) {
 }
 
 // Booted tells whether Android has finished starting. adb answers long before that.
-func (l *Local) Booted(serial string) bool {
+func (l *Local) Booted(serial string) bool { return l.says(serial, "getprop sys.boot_completed", "1") }
+
+// Mirrored tells whether the part of scrcpy that runs on the device is still there.
+func (l *Local) Mirrored(serial string) bool {
+	return l.says(serial, "pgrep -f '[c]om.genymobile.scrcpy' >/dev/null 2>&1 && echo yes", "yes")
+}
+func (l *Local) says(serial, command, words string) bool {
 	c, err := l.dial()
 	if err != nil {
 		return false
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(10 * time.Second))
-	if ask(c, "host:transport:"+serial) != nil || ask(c, "shell:getprop sys.boot_completed") != nil {
+	if ask(c, "host:transport:"+serial) != nil || ask(c, "shell:"+command) != nil {
 		return false
 	}
 	data, _ := io.ReadAll(io.LimitReader(c, 1<<10))
-	return strings.TrimSpace(string(data)) == "1"
+	return strings.TrimSpace(string(data)) == words
 }
 func (l *Local) shell(transport, command string) (string, error) {
 	c, err := l.open(transport, "shell:"+command)

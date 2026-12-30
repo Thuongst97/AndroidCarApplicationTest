@@ -12,7 +12,7 @@ export interface FieldProps { field: Field; id: string; value: Value; onChange(v
  * app can use it at once. `check` in core/form.ts holds the rules for required, min, max and pattern.
  */
 export const fieldKinds: Record<string, ComponentType<FieldProps>> = {
-  text: ({ field, id, value, onChange, invalid, describedBy }) => <input id={id} type="text" className={field.mono ? "mono" : undefined} value={String(value ?? "")} placeholder={field.placeholder} aria-invalid={invalid} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />,
+  text: ({ field, id, value, onChange, invalid, describedBy }) => <><input id={id} type="text" list={field.options && `${id}-list`} className={field.mono ? "mono" : undefined} value={String(value ?? "")} placeholder={field.placeholder} aria-invalid={invalid} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />{field.options && <datalist id={`${id}-list`}>{field.options.map((option) => <option key={option.value} value={option.value} />)}</datalist>}</>,
   number: ({ field, id, value, onChange, invalid, describedBy }) => <NumberField {...{ field, id, value, onChange, invalid, describedBy }} />,
   textarea: ({ field, id, value, onChange, invalid, describedBy }) => <textarea id={id} rows={4} className={field.mono ? "mono" : undefined} value={String(value ?? "")} placeholder={field.placeholder} aria-invalid={invalid} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />,
   select: ({ field, id, value, onChange, invalid }) => <SelectField {...{ field, id, value, onChange, invalid }} />,

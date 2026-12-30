@@ -4,10 +4,10 @@ How to build a page that looks and works like UI Match and Device Hub. Give this
 
 ## 1. Rules
 
-1. **Neutral page, colourful content.** The page is grey, white and near black. Screens of devices are the only colourful thing, on a dark mat.
-2. **Colour has one meaning.** Green is good, red is bad, amber is an error of the system, teal is chosen or running, dark blue is progress.
+1. **Neutral page, colourful content.** The page is light grey and white, with one white row on top for the name, the tabs and who is there. No large dark areas. Blue marks what can be pressed and what is chosen. Screens of devices are the only colourful thing, on a quiet light mat.
+2. **Colour has one meaning.** Green is good, red is bad, amber is an error of the system, blue is chosen, running and progress.
 3. **Never only a colour.** A status is always an icon and a word: `✓ PASS`, `✕ FAIL`.
-4. **One primary button** on a page. It is black and says what happens: "Run tests", not "OK".
+4. **One primary button** on a page. It is blue and says what happens: "Run tests", not "OK".
 5. **Everything on top.** Navigation is at the top, so wide car screens get the full width.
 6. **Many by default.** Lists have search, filters and selection of many rows. Forms accept many devices, images and tests.
 7. **Say why.** Something that cannot be chosen stays visible with its reason. A failed check says what to correct.
@@ -35,7 +35,7 @@ Every tab is made of these four. Choose one before you write code.
 
 ![Overview](docs/images/overview.webp)
 
-**List**: `PageHead` with one "New ..." button, `Tiles` when numbers help, then `Collection`.
+**List**: `PageHead tab` (the tab already shows the name, so the page does not repeat it) with one "New ..." button, `Tiles` when numbers help, then `Collection`.
 
 ![List](docs/images/devices.webp)
 
@@ -52,6 +52,7 @@ Every tab is made of these four. Choose one before you write code.
 | Piece | Use it for |
 |---|---|
 | `PageHead`, `Panel`, `Stack`, `Row`, `Split` | layout of a page |
+| `Cells`, `PanelFoot` | the panel of one thing that is running: facts side by side, a setting below |
 | `Button`, `Segments`, `Menu`, `Dialog` | actions; `Segments` for 2 to 6 choices that exclude each other |
 | `StatusPill`, `Online`, `Tag`, `Count`, `Progress`, `Steps` | state |
 | `Tiles`, `Facts`, `Items`, `Notice`, `Empty` | information |

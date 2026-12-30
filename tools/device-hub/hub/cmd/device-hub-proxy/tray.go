@@ -32,18 +32,20 @@ var text = map[string]map[string]string{
 	"en": {
 		"open": "Open Device Hub", "quit": "Release my devices and quit", "offline": "No connection to the server", "setup": "Open Device Hub to set the server and your name",
 		"count": "%d of %d devices are free", "mine": "● %s: yours, %s left", "free": "○ %s: free", "busy": "%s: %s, %s left", "off": "%s: offline", "more": "%d more on the page",
-		"screen": "Open the screen (scrcpy)", "auto": "Open the screen when a device connects", "lost": "The connection is gone. The proxy keeps trying.", "back": "Connected again.",
+		"screen": "Open the screen (scrcpy)", "auto": "Keep the screen open", "lost": "The connection is gone. The proxy keeps trying.", "back": "Connected again.",
 		"take": "Use for %s", "extend": "Add 30 minutes", "touch": "I am still using it", "release": "Release now", "hours": "%d h %02d min", "hour": "%d h", "minutes": "%d min",
 		"time": "Released, because the time you chose is over.", "idle": "Released, because nothing happened on it.",
-		"soon-time": "Less than 5 minutes left. Add time if you still need it.", "soon-idle": "Will be released soon, because nothing happens on it.",
+		"soon-time": "Less than 1 minute left. Add time if you still need it.", "soon-idle": "Released in less than 1 minute, because nothing happens on it.", "keep": "Keep using it",
+		"ask": "%s needs this device now and wants to borrow it.", "answer": "Reply", "granted": "%s handed this device over to you.", "refused": "%s declined your request.", "silent": "%s did not reply.",
 	},
 	"vi": {
 		"open": "Mở Device Hub", "quit": "Trả device và thoát", "offline": "Chưa kết nối được server", "setup": "Mở Device Hub để nhập server và tên của bạn",
 		"count": "Rảnh %d trên %d device", "mine": "● %s: của bạn, còn %s", "free": "○ %s: đang rảnh", "busy": "%s: %s, còn %s", "off": "%s: mất kết nối", "more": "Còn %d device nữa, xem trên trang",
-		"screen": "Mở màn hình (scrcpy)", "auto": "Tự mở màn hình khi device kết nối", "lost": "Mất kết nối. Proxy đang tự kết nối lại.", "back": "Đã kết nối lại.",
+		"screen": "Mở màn hình (scrcpy)", "auto": "Luôn mở màn hình", "lost": "Mất kết nối. Proxy đang tự kết nối lại.", "back": "Đã kết nối lại.",
 		"take": "Dùng %s", "extend": "Thêm 30 phút", "touch": "Tôi vẫn đang dùng", "release": "Trả ngay", "hours": "%d giờ %02d phút", "hour": "%d giờ", "minutes": "%d phút",
 		"time": "Đã trả vì hết thời gian bạn chọn.", "idle": "Đã trả vì không có hoạt động.",
-		"soon-time": "Còn chưa đến 5 phút. Thêm giờ nếu vẫn cần dùng.", "soon-idle": "Sắp tự trả vì không có hoạt động.",
+		"soon-time": "Còn chưa đến 1 phút. Gia hạn nếu vẫn cần dùng.", "soon-idle": "Tự trả sau chưa đến 1 phút vì không có hoạt động.", "keep": "Dùng tiếp",
+		"ask": "%s đang cần gấp và muốn mượn device này.", "answer": "Trả lời", "granted": "%s đã chuyển device này cho bạn.", "refused": "%s không đồng ý cho mượn.", "silent": "%s chưa trả lời.",
 	},
 }
 

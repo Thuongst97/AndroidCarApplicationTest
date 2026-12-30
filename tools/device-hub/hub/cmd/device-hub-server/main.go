@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -22,6 +23,18 @@ func main() {
 	path := flag.String("config", "server.json", "config file; without it the defaults are used")
 	flag.Parse()
 	config := server.Defaults()
+	given := false
+	flag.Visit(func(f *flag.Flag) { given = given || f.Name == "config" })
+	if exe, err := os.Executable(); err == nil && !given { // also right when a shortcut or a task starts it
+		if err := os.Chdir(filepath.Dir(exe)); err != nil {
+			log.Fatal(err)
+		}
+		if _, err := os.Stat(*path); errors.Is(err, fs.ErrNotExist) {
+			if err := server.WriteConfig(*path); err != nil {
+				log.Print(err)
+			}
+		}
+	}
 	file, err := os.Open(*path)
 	if err == nil {
 		reader := json.NewDecoder(file)

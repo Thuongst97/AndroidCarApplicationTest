@@ -24,7 +24,7 @@ export function Settings() {
     { id: "preview", label: "", right: true, show: (type) => <Button size="small" onClick={() => preview(type)}>{t("settings.preview")}</Button> },
   ];
   return <>
-    <PageHead title={t("nav.settings")} about={t("settings.about")} />
+    <PageHead tab title={t("nav.settings")} about={t("settings.about")} />
     <Stack>
       <Notice tone="good">{t("settings.how")}</Notice>
       {lists.map((key) => <Panel key={key} title={t(`settings.${key}`)} count={config[key].length} about={<Mono>public/config/{configFiles[key]}</Mono>}><Collection name={`settings-${key}`} rows={config[key] as TypeDef[]} columns={columns} empty={{ icon: "settings", title: t("list.nothing") }} /></Panel>)}

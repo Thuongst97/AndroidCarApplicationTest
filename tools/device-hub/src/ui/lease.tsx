@@ -8,7 +8,7 @@ import { Icon } from "./icons";
 const SOON = 60_000;
 
 /** The clock of the server, so that every computer shows the same. Ticks each second. */
-function useRest(until: number) {
+export function useRest(until: number) {
   const { data } = useApp();
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
@@ -26,7 +26,7 @@ export function LeftBar({ lease }: { lease: Lease }) {
   const part = Math.max(0, Math.min(100, rest / (lease.endsAt - lease.startedAt) * 100));
   return <div className="bar" role="progressbar" aria-label={t("lease.left")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part)}><div style={{ width: `${part}%` }} /></div>;
 }
-const Person = ({ name }: { name: string }) => <span className="person"><i aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</i><b>{name}</b></span>;
+export const Person = ({ name }: { name: string }) => <span className="person"><i aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</i><b>{name}</b></span>;
 /** Who has a device, and for how long. In a table. */
 export function LeaseLine({ lease }: { lease: Lease }) {
   const { t } = useApp();
@@ -39,6 +39,7 @@ export function LeaseMeter({ lease }: { lease: Lease }) {
 /** Free, in use, or not there: the first thing that people look for. */
 export function DeviceState({ device }: { device: Device }) {
   const { t } = useApp();
+  if (device.asking) return <span className="verdict error"><Icon name="clock" />{t("borrow.waiting")} <Left until={device.borrow?.endsAt ?? 0} /></span>;
   if (device.lease) return <span className="verdict running"><Icon name="clock" />{t(device.local ? "proxy.yours" : "device.inUse")}</span>;
   if (device.online) return <span className="verdict done"><Icon name="check" />{t("device.idle")}</span>;
   return <span className="verdict error"><Icon name="warning" />{t(device.state === "unauthorized" ? "device.unauthorized" : device.state === "no-permissions" ? "device.noPermission" : "device.offline")}</span>;

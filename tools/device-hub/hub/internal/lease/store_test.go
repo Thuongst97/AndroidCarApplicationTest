@@ -251,3 +251,77 @@ func TestPluggedDevices(t *testing.T) {
 		t.Fatal(err, names())
 	}
 }
+
+func TestBorrow(t *testing.T) {
+	s, c, id, path := setup(t)
+	want := wire.TakeRequest{User: "B", Host: "pc-b", Minutes: 30}
+	if _, err := s.Ask(id, want); code(err) != "free" {
+		t.Fatal(err)
+	}
+	a := take(t, s, id, 60)
+	ask := func() wire.BorrowReply {
+		t.Helper()
+		r, err := s.Ask(id, want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	b := ask()
+	if _, err := s.Ask(id, wire.TakeRequest{User: "C", Minutes: 30}); code(err) != "asked" {
+		t.Fatal(err)
+	}
+	// Only the user who has the device can answer, and only the one who asked can take the question back.
+	if err := s.Answer(id, b.Token, wire.AnswerRequest{ID: b.Borrow.ID, Yes: true}); code(err) != "not-yours" {
+		t.Fatal(err)
+	}
+	if err := s.Withdraw(id, a.Token); code(err) != "no-question" {
+		t.Fatal(err)
+	}
+	if err := s.Answer(id, a.Token, wire.AnswerRequest{ID: b.Borrow.ID}); err != nil || device(s).Lease.User != "A" || device(s).Answer.Reason != "refused" {
+		t.Fatal(err, device(s))
+	}
+	b = ask()
+	c.pass(answerTime)
+	s.Touch(id, a.Token)
+	s.Sweep()
+	if d := device(s); d.Lease.User != "A" || d.Borrow != nil || d.Answer.Reason != "silent" {
+		t.Fatalf("no answer: %+v", d)
+	}
+	old := b
+	b = ask()
+	if err := s.Answer(id, a.Token, wire.AnswerRequest{ID: old.Borrow.ID, Yes: true}); code(err) != "no-question" {
+		t.Fatal("an answer to an old question: ", err)
+	}
+	cut := false
+	if _, err := s.Connect(id, a.Token, func() { cut = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Answer(id, a.Token, wire.AnswerRequest{ID: b.Borrow.ID, Yes: true}); err != nil {
+		t.Fatal(err)
+	}
+	d := device(s)
+	if d.Lease.ID != b.Borrow.ID || d.Lease.User != "B" || d.Lease.EndsAt-d.Lease.StartedAt != 30*60_000 || d.Borrow != nil || d.Ended.LeaseID != a.Lease.ID || d.Ended.Reason != "lent" || !cut {
+		t.Fatalf("%+v, cut %v", d, cut)
+	}
+	if code(s.Touch(id, a.Token)) != "not-yours" || s.Touch(id, b.Token) != nil {
+		t.Fatal("the wrong one has it")
+	}
+	// When the device is released while somebody waits, that person gets it.
+	want.User = "C"
+	next := ask()
+	if err := s.Release(id, b.Token); err != nil || device(s).Lease == nil || device(s).Lease.ID != next.Borrow.ID {
+		t.Fatal(err, device(s))
+	}
+	if err := s.Touch(id, next.Token); err != nil {
+		t.Fatal(err)
+	}
+	// A question does not survive a restart of the server, because its key is not in the file.
+	ask()
+	s.Release("x", "")
+	s.Extend(id, next.Token, 1)
+	again, err := Open(path, s.limits, c.now)
+	if err != nil || device(again).Borrow != nil || device(again).Lease.User != "C" {
+		t.Fatal(err, device(again))
+	}
+}

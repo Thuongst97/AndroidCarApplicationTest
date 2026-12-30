@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -28,7 +27,7 @@ func (p *Proxy) watchAdb(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(2 * time.Second):
+		case <-time.After(300 * time.Millisecond):
 		}
 		p.mu.Lock()
 		all := map[string]*session{}
@@ -50,10 +49,9 @@ func (p *Proxy) watchAdb(ctx context.Context) {
 }
 
 func (p *Proxy) follows(id string, s *session, state string) {
-	name := id
+	name := p.nameOf(id)
 	for _, d := range p.shot.Devices {
 		if d.ID == id {
-			name = d.Name
 			if !d.Online { // adb of this computer can take a while to notice
 				state = "offline"
 			}
@@ -88,7 +86,14 @@ func (p *Proxy) follows(id string, s *session, state string) {
 	}
 }
 
-// Screen opens a window with the screen of the device.
+// window is one scrcpy, from the wait for Android until it is closed.
+type window struct {
+	stop context.CancelFunc
+	gone chan struct{} // closes when its program has ended
+}
+
+// Screen opens a window with the screen of the device. A window that is there already is replaced, because the user
+// asks again only when it does not show or hangs.
 func (p *Proxy) Screen(id string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -96,30 +101,40 @@ func (p *Proxy) Screen(id string) error {
 	if s == nil || s.listener == nil {
 		return &wire.Problem{Code: "not-yours", Message: "You do not have this device any more."}
 	}
-	if s.screen != nil {
-		return nil
-	}
 	if adbtool.FindTool(p.settings.Scrcpy, "scrcpy") == "" {
 		return &wire.Problem{Code: "scrcpy", Message: "scrcpy was not found on this computer."}
 	}
-	name := id
+	p.openScreen(s, p.nameOf(id))
+	return nil
+}
+
+// CloseScreen closes the window until the user opens it, or until the device connects again.
+func (p *Proxy) CloseScreen(id string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if s := p.sessions[id]; s != nil && s.screen != nil {
+		s.screen.stop()
+	}
+	return nil
+}
+func (p *Proxy) nameOf(id string) string {
 	for _, d := range p.shot.Devices {
 		if d.ID == id {
-			name = d.Name
+			return d.Name
 		}
 	}
-	p.openScreen(s, name)
-	return nil
+	return id
 }
 
 const (
 	bootTime  = 5 * time.Minute // longest wait for Android
 	quickFail = 15 * time.Second
-	mostFails = 15 // a slow device is still busy for minutes after Android says it is ready
+	clearTime = 8 * time.Second // longest wait for the end of the last window on the device
+	mostFails = 15              // a slow device is still busy for minutes after Android says it is ready
 )
 
-// openScreen starts scrcpy as soon as Android is ready. When it breaks while the device is connected, and the
-// user wants the screen to open by itself, it starts again. After a lost connection, follows does that.
+// openScreen starts scrcpy as soon as Android is ready. When its window is gone while the device is connected, and
+// the user wants the screen to stay open, it starts again. After a lost connection, follows does that.
 func (p *Proxy) openScreen(s *session, name string) {
 	path := adbtool.FindTool(p.settings.Scrcpy, "scrcpy")
 	if path == "" {
@@ -127,8 +142,11 @@ func (p *Proxy) openScreen(s *session, name string) {
 		p.announce()
 		return
 	}
+	before := s.screen
 	ctx, stop := context.WithCancel(s.ctx)
-	s.screen = stop
+	w := &window{stop: stop, gone: make(chan struct{})}
+	s.screen = w
+	closed := s.closed
 	s.mine.Screen, s.mine.ScreenNote = "starting", ""
 	p.announce()
 	adb, address := adbtool.Find(p.settings.Adb), s.mine.Address
@@ -136,60 +154,92 @@ func (p *Proxy) openScreen(s *session, name string) {
 	show := func(state string) bool {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if s.mine.Screen != state {
+		if s.screen == w && s.mine.Screen != state {
 			s.mine.Screen, s.mine.ScreenNote = state, ""
 			p.announce()
 		}
 		return s.mine.Adb == "connected" && ctx.Err() == nil
 	}
 	go func() {
+		defer close(w.gone)
 		defer stop()
+		if before != nil {
+			before.stop()
+			<-before.gone
+			closed = time.Now()
+		}
 		fails := 0
 		for {
 			local, asked, note := localAdb(), time.Now(), ""
 			for show("starting") && !local.Booted(address) && time.Since(asked) < bootTime {
 				select {
 				case <-ctx.Done():
-				case <-time.After(2 * time.Second):
+				case <-time.After(time.Second):
+				}
+			}
+			// The last window leaves a helper on the device, which removes a file of scrcpy when it ends. A new window
+			// that starts before that finds no file and fails.
+			for time.Since(closed) < clearTime && show("starting") && local.Mirrored(address) {
+				select {
+				case <-ctx.Done():
+				case <-time.After(200 * time.Millisecond):
 				}
 			}
 			var err error
 			if show("open") {
-				// The hub does not carry adb reverse, and scrcpy works the other way round too.
-				command := exec.CommandContext(ctx, path, "-s", address, "--force-adb-forward", "--window-title", name)
-				command.Env = append(os.Environ(), "ADB="+adb)
-				command.WaitDelay = 2 * time.Second
-				adbtool.NoConsole(command)
-				var out bytes.Buffer
-				command.Stdout, command.Stderr = &out, &out
-				started := time.Now()
-				if err = command.Run(); err != nil && time.Since(started) < quickFail {
+				started, out := time.Now(), ""
+				if out, err = scrcpy(ctx, path, adb, address, name); err != nil && time.Since(started) < quickFail {
 					fails++
-					note = lastError(out.String(), err)
+					note = lastError(out, err)
 				} else {
 					fails = 0
 				}
+				closed = time.Now()
 			}
-			if p.screenEnds(s, ctx, err, note, fails) {
+			if p.screenEnds(s, w, ctx, err, note, fails) {
 				return
 			}
 			select {
 			case <-ctx.Done():
-			case <-time.After(time.Duration(min(fails, 4)+1) * 3 * time.Second):
+			case <-time.After(max(time.Second, time.Duration(min(fails, 8))*2*time.Second)):
 			}
 		}
 	}()
 }
 
-// screenEnds decides what happens after scrcpy has stopped. Without an error, the user closed the window.
-func (p *Proxy) screenEnds(s *session, ctx context.Context, err error, note string, fails int) bool {
+// scrcpy runs until its window is closed. It writes to a file and not to a pipe: the server of adb, which scrcpy may
+// start, would keep a pipe open, and the end of scrcpy would be noticed late.
+func scrcpy(ctx context.Context, path, adb, address, name string) (string, error) {
+	out, err := os.CreateTemp("", "device-hub-scrcpy-*.log")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(out.Name())
+	defer out.Close()
+	// The hub does not carry adb reverse, and scrcpy works the other way round too.
+	command := exec.CommandContext(ctx, path, "-s", address, "--force-adb-forward", "--window-title", name)
+	command.Env = append(os.Environ(), "ADB="+adb)
+	command.Stdout, command.Stderr = out, out
+	command.Cancel = func() error { return adbtool.Stop(command) }
+	command.WaitDelay = 2 * time.Second
+	adbtool.NoConsole(command)
+	err = command.Run()
+	text, _ := os.ReadFile(out.Name())
+	return string(text), err
+}
+
+// screenEnds decides what happens after scrcpy has stopped.
+func (p *Proxy) screenEnds(s *session, w *window, ctx context.Context, err error, note string, fails int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if s.screen != w { // another window took its place
+		return true
+	}
 	connected := s.mine.Adb == "connected" && ctx.Err() == nil
-	if err != nil && connected && p.settings.AutoScreen && fails < mostFails {
+	if connected && p.settings.AutoScreen && fails < mostFails {
 		return false
 	}
-	s.screen = nil
+	s.screen, s.closed = nil, time.Now()
 	s.mine.Screen, s.mine.ScreenNote = "", ""
 	if note != "" && connected {
 		s.mine.Screen, s.mine.ScreenNote = "failed", note

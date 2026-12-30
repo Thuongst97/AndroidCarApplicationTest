@@ -2,6 +2,9 @@
 // milliseconds since 1970, by the clock of the server.
 package wire
 
+// ServerMark stands before the address of the server at the end of a downloaded proxy.
+const ServerMark = "\ndevice-hub-server="
+
 // Lease says who has a device. There is at most one for each device.
 type Lease struct {
 	ID        string `json:"id"`
@@ -18,8 +21,23 @@ type Lease struct {
 // Ended tells a proxy why its lease is over.
 type Ended struct {
 	LeaseID string `json:"leaseId"`
-	Reason  string `json:"reason"` // released, time, idle
+	Reason  string `json:"reason"` // released, time, idle, lent
 	At      int64  `json:"at"`
+}
+
+// Borrow is a question to the user who has the device: may I have it now?
+type Borrow struct {
+	ID      string `json:"id"` // also the ID of the lease, when the answer is yes
+	User    string `json:"user"`
+	Host    string `json:"host"`
+	Minutes int    `json:"minutes"`
+	EndsAt  int64  `json:"endsAt"` // no answer until then means no
+}
+
+// Answer tells the proxy that asked why it did not get the device.
+type Answer struct {
+	BorrowID string `json:"borrowId"`
+	Reason   string `json:"reason"` // refused, silent, withdrawn
 }
 
 type Device struct {
@@ -36,9 +54,11 @@ type Device struct {
 	Build    string         `json:"build"`
 	Serial   string         `json:"serial"`
 	// State says why a plugged device is not online, such as unauthorized.
-	State string `json:"state,omitempty"`
-	Lease *Lease `json:"lease,omitempty"`
-	Ended *Ended `json:"ended,omitempty"`
+	State  string  `json:"state,omitempty"`
+	Lease  *Lease  `json:"lease,omitempty"`
+	Ended  *Ended  `json:"ended,omitempty"`
+	Borrow *Borrow `json:"borrow,omitempty"`
+	Answer *Answer `json:"answer,omitempty"`
 }
 
 // Limits are the rules of the server that the forms need.
@@ -50,10 +70,17 @@ type Limits struct {
 	MaxIdleMinutes int `json:"maxIdleMinutes"`
 }
 
+// Link is another web page on the machine of the server. The address is the one of the server, with this port.
+type Link struct {
+	Name string `json:"name"`
+	Port int    `json:"port"`
+}
+
 type Snapshot struct {
 	Now     int64    `json:"now"`
 	Limits  Limits   `json:"limits"`
 	Devices []Device `json:"devices"`
+	Links   []Link   `json:"links,omitempty"`
 	// Adb says why devices on USB do not work: missing or silent.
 	Adb string `json:"adb,omitempty"`
 }
@@ -67,6 +94,14 @@ type TakeRequest struct {
 type TakeReply struct {
 	Lease Lease  `json:"lease"`
 	Token string `json:"token"`
+}
+type BorrowReply struct {
+	Borrow Borrow `json:"borrow"`
+	Token  string `json:"token"`
+}
+type AnswerRequest struct {
+	ID  string `json:"id"`
+	Yes bool   `json:"yes"`
 }
 type ExtendRequest struct {
 	Minutes int `json:"minutes"`

@@ -4,6 +4,7 @@
   "web": "web",
   "downloads": "downloads",
   "tabs": ["devices"],
+  "links": [{ "name": "Robo_System", "port": 8386 }],
   "adb": {
     "server": "127.0.0.1:5037",
     "name": "adb",

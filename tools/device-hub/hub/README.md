@@ -27,7 +27,7 @@ npm run release        # makes release/: server for Linux and Windows, web page,
 
 ## 2. Run the server on the test machine
 
-Plug the devices into the test machine by USB and allow USB debugging. Copy `release/` there and start `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<test machine>:8888`.
+Plug the devices into the test machine by USB and allow USB debugging. Copy `device-hub-server.exe` (Linux: `device-hub-server`) from `release/` there and start it. This one file is enough, the page and the proxies are inside. It writes `server.json` and `data/` next to itself. Open `http://<test machine>:8888`.
 
 **Devices appear by themselves.** The server asks the adb of the test machine every 2 seconds. Use **Edit** to give a device a better name, type, place and groups. A device that still waits for permission shows "USB debugging not allowed". A device you delete stays away until you add its serial by hand. Turn this off with `adb.auto_add`.
 
@@ -36,18 +36,29 @@ The members' PCs never reach the devices: the server opens every connection thro
 | `server.json` | Meaning |
 |---|---|
 | `adb.name` | name or full path of adb on the test machine, for example `adb1` or `D:\tools\adbd.exe`. The server only runs it to start adb when it is not running. |
+| `links` | buttons in the top row for other web pages on the machine of the server, such as `{ "name": "Robo_System", "port": 8386 }`. The address is the one of the server. The proxy shows them too. `[]` shows none. |
 | `adb.server` | address of the adb server, normally `127.0.0.1:5037` |
 
 The name is only in this file and not on the web page, because the page has no login and a name there would let anyone start a program on the test machine.
 
 ## 3. Each member
 
-1. Open the page of the server and press **Get the proxy for Windows** (or Linux). Unzip, run `device-hub-proxy.exe`. The address of the server is already inside when the page was opened by that address.
+1. Open the page of the server and press **Get the proxy for Windows** . Run the downloaded `device-hub-proxy.exe`, there is nothing to unzip. On Linux it is a zip, because a plain file would lose the right to run. The proxy already knows the address of the server.
 2. Enter your name once.
 3. Choose a free device, in the page or in the menu of the tray icon, and how long you need it. The proxy runs `adb connect` by itself, and the device shows in Android Studio.
 4. Press **Release** when you are done. Quitting the proxy releases your devices too.
 
 The exe is not signed, so Windows SmartScreen may warn at the first start: More info, Run anyway. Android asks to allow each new computer (its adb key) on user builds.
+
+### Borrow a device that is in use
+
+![A question on the page of the user who has the device](../docs/images/hub-borrow.webp)
+
+1. Press **Borrow** on the device and choose a time. Only one person at a time can ask for a device.
+2. The user of the device gets a notification and presses **Accept** or **Decline**.
+3. After an accept the device is yours at once, and the old connections are cut. After a decline, or without a reply for 2 minutes, the other person keeps it and you are told.
+
+When the device is released while you wait, you are the next one.
 
 ### If adb has another name
 
@@ -56,12 +67,13 @@ Some PCs block a program called `adb`. Open **Settings** in the proxy and type t
 ### Screen with scrcpy
 
 - **Open screen** on the page or in the tray menu opens the device in [scrcpy](https://github.com/Genymobile/scrcpy).
-- **Open the screen when the device connects again** (page, settings and tray menu) opens it at every connection: when you take the device, and again after a restart or a loose cable.
+- **Keep the screen open** (page, settings and tray menu) opens scrcpy when you take the device, after a restart or a loose cable, and also when you close the window by mistake. To close it for good, press **Close screen** on the page.
+- **Open again** replaces the window with a new one, for when it hangs.
 - After a restart the proxy waits until Android has started, up to 5 minutes, and then opens the screen.
-- The proxy checks the connection every 2 seconds, shows it, and tells you when the device is gone and when it is back.
+- The proxy checks the connection all the time, shows it, and tells you when the device is gone and when it is back.
 - Watching does not count as activity, touching does. Choose **I am still using it** when you only watch.
 
-scrcpy is free (Apache 2.0) and not part of this package. Each member can install it and set its path in **Settings**. Or do it once for all: unpack the Windows release into `downloads/scrcpy-windows/` next to the server (Linux: `downloads/scrcpy-linux/`), and every proxy download contains it.
+scrcpy is free (Apache 2.0) and not part of this package. When it is in the PATH, the proxy finds it. Otherwise set its path in **Settings**. Or do it once for all: unpack the Windows release into `downloads/scrcpy-windows/` next to the server (Linux: `downloads/scrcpy-linux/`), and every proxy download contains it.
 
 ## When a device is released
 
@@ -75,7 +87,7 @@ Whatever comes first:
 
 `max_idle_minutes: 0` removes the limit, and then `0` as idle time means never. Restart the server after a change.
 
-The proxy warns 5 minutes before the end and 1 minute before an idle release. On release the server cuts the connection, also when a command is running.
+One minute before the end, or before an idle release, the proxy shows a notification of the system. Its button opens the page of the proxy, where the user adds time or keeps the device. On release the server cuts the connection, also when a command is running.
 
 **Activity** is what goes through the tunnel: commands, output, installs, files, touches of scrcpy. `activity.quiet` lists services that do not count, such as logcat of an open Android Studio. `activity.busy` lists work that keeps the device as long as it runs, even when it prints nothing, such as `am instrument`. Traffic that adb encrypts (wireless debugging with a pairing code) cannot be read: there only what the computer sends counts, so choose a longer idle time for long tests.
 

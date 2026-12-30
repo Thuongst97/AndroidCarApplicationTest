@@ -9,7 +9,7 @@ import type { Device, Field, Task, Values } from "../core/types";
 import { Button, Dialog, Empty, Facts, Mono, Muted, Online, Notice, PageHead, Panel, Row, Split, Stack, StatusPill, Tag, Two } from "../ui/basic";
 import { Collection, type Column } from "../ui/collection";
 import { Composer } from "../ui/composer";
-import { DeviceCard, Screen, TaskLine } from "../ui/device";
+import { DeviceCard, DeviceName, Screen, TaskLine } from "../ui/device";
 import { Choices, Form } from "../ui/fields";
 import { DeviceState, LeftBar, Left } from "../ui/lease";
 import { jobLink } from "./job";
@@ -36,8 +36,9 @@ export function Devices() {
   const { when } = useFormat();
   const typeName = (device: Device) => text(deviceType(config, device.typeId).label);
   const tags = [...new Set(data.devices.flatMap((device) => device.tags))];
+  const sites = [...new Set(data.devices.map((device) => device.site).filter(Boolean))].sort();
   const columns: Column<Device>[] = [
-    { id: "name", label: t("device.name"), show: (device) => <b>{device.name}</b>, sort: (device) => device.name },
+    { id: "name", label: t("device.name"), show: (device) => <DeviceName device={device} />, sort: (device) => device.name },
     { id: "online", label: t("device.connection"), show: (device) => api.demo ? <Online online={device.online} /> : <DeviceState device={device} />, sort: (device) => Number(!device.online) },
     { id: "type", label: t("device.type"), show: typeName, sort: typeName },
     { id: "build", label: "Build", show: (device) => <Mono>{device.build || device.model}</Mono>, sort: (device) => device.build },
@@ -50,14 +51,14 @@ export function Devices() {
   ];
   const add = <Button look="primary" icon="plus" to={link("devices", "new")}>{t("device.add")}</Button>;
   return <>
-    <PageHead title={t("nav.devices")} about={t(api.demo ? "device.about" : "device.hubAbout", { n: data.devices.length })} actions={<>{config.app.downloads?.map((system) => <Button key={system} icon="download" to={`./download/${system}`}>{t("device.getProxy", { system: system === "windows" ? "Windows" : "Linux" })}</Button>)}{add}</>} />
+    <PageHead tab title={t("nav.devices")} about={t(api.demo ? "device.about" : "device.hubAbout", { n: data.devices.length })} actions={<>{config.app.downloads?.map((system) => <Button key={system} icon="download" to={`./download/${system}`}>{t("device.getProxy", { system: system === "windows" ? "Windows" : "Linux" })}</Button>)}{add}</>} />
     {data.adb && <Notice tone="warn"><Two first={<b>{t("hub.adbOff")}</b>} second={t(data.adb === "missing" ? "hub.adbMissing" : "hub.adbSilent")} /></Notice>}
-    <Collection name="devices" rows={data.devices} columns={columns} card={(device) => <DeviceCard device={device} />} to={(device) => link("devices", device.id)}
+    <Collection name="devices" start={api.demo ? "cards" : "table"} rows={data.devices} columns={columns} card={(device) => <DeviceCard device={device} />} to={(device) => link("devices", device.id)}
       search={(device) => `${device.name} ${device.serial} ${device.build} ${device.site} ${device.tags.join(" ")} ${typeName(device)}`}
       filters={[
         { id: "type", label: t("device.type"), options: config.deviceTypes.map((type) => ({ value: type.id, label: text(type.label) })), match: (device, value) => device.typeId === value },
-        { id: "state", label: t("device.now"), options: [{ value: "idle", label: t("device.idle") }, { value: "busy", label: t("device.working") }, { value: "offline", label: t("device.offline") }], match: (device, value) => value === "offline" ? !device.online : device.online && (value === "busy") === !!(deviceTask(data.jobs, device.id) ?? device.lease) },
-        { id: "site", label: t("device.site"), options: config.app.sites.map((site) => ({ value: site, label: site })), match: (device, value) => device.site === value },
+        { id: "state", quick: true, label: t("device.now"), options: [{ value: "idle", label: t("device.idle") }, { value: "busy", label: t("device.working") }, { value: "offline", label: t("device.offline") }], match: (device, value) => value === "offline" ? !device.online : device.online && (value === "busy") === !!(deviceTask(data.jobs, device.id) ?? device.lease) },
+        { id: "site", label: t("device.site"), options: sites.map((site) => ({ value: site, label: site })), match: (device, value) => device.site === value },
         { id: "tag", label: t("device.tags"), options: tags.map((tag) => ({ value: tag, label: tag })), match: (device, value) => device.tags.includes(value) },
       ]}
       actions={(devices, clear) => <DeviceActions size="small" devices={devices} done={clear} />} empty={{ icon: "device", title: t(api.demo ? "device.none" : "device.plug"), action: add }} />
@@ -70,12 +71,12 @@ export function EditDevice({ id }: { id?: string }) {
   const old = data.devices.find((device) => device.id === id);
   const common: Field[] = [
     { id: "name", kind: "text", label: t("device.name"), required: true, placeholder: "AVN bench 05" },
-    { id: "site", kind: "select", label: t("device.site"), options: config.app.sites.map((site) => ({ value: site, label: site })) },
+    { id: "site", kind: "text", label: t("device.site"), placeholder: "Lab A", hint: t("device.siteHint"), options: [...new Set([...data.devices.map((device) => device.site), ...config.app.sites])].filter(Boolean).sort().map((site) => ({ value: site, label: site })) },
     { id: "tags", kind: "text", label: t("device.tags"), placeholder: "nightly, smoke", hint: t("device.tagsHint") },
   ];
   const [typeId, setTypeId] = useState(old?.typeId ?? config.deviceTypes[0].id);
   const type = deviceType(config, typeId);
-  const [about, setAbout] = useState<Values>(() => old ? { name: old.name, site: old.site || config.app.sites[0], tags: old.tags.join(", ") } : defaults(common));
+  const [about, setAbout] = useState<Values>(() => old ? { name: old.name, site: old.site, tags: old.tags.join(", ") } : defaults(common));
   const [values, setValues] = useState<Values>(() => ({ ...defaults(type.fields), ...old?.values }));
   const [checked, setChecked] = useState(false);
   const problems = check(common, about), typeProblems = check(type.fields, values);
@@ -84,7 +85,7 @@ export function EditDevice({ id }: { id?: string }) {
     setChecked(true);
     if (bad || badType) return;
     let at = id;
-    const device = { name: String(about.name).trim(), site: String(about.site), tags: String(about.tags).split(",").map((tag) => tag.trim()).filter(Boolean), typeId, values };
+    const device = { name: String(about.name).trim(), site: String(about.site).trim(), tags: String(about.tags).split(",").map((tag) => tag.trim()).filter(Boolean), typeId, values };
     if (await run(old ? api.updateDevice(old.id, device) : api.addDevice(device).then((added) => { at = added; }))) go(link("devices", at!));
   };
   const title = t(old ? "device.edit" : "device.add");

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,11 +34,14 @@ type Config struct {
 	Lease  Lease     `json:"lease"`
 	Rules  adb.Rules `json:"activity"`
 	Adb    Adb       `json:"adb"`
-	// Web is the folder with the built web page, Downloads the one with the proxies. Both can be empty.
+	// The web page and the proxies are inside the program. Web is a folder whose config/*.json replace the ones inside,
+	// Downloads one that can hold scrcpy-windows and scrcpy-linux.
 	Web       string `json:"web"`
 	Downloads string `json:"downloads"`
 	// Tabs of the web page. Only "devices" and "kit" have a backend now.
 	Tabs []string `json:"tabs"`
+	// Links are buttons in the top row, also in the proxy, for other pages on this machine.
+	Links []wire.Link `json:"links"`
 }
 type Lease struct {
 	DefaultMinutes int `json:"default_minutes"`
@@ -58,6 +62,7 @@ type Adb struct {
 func Defaults() Config {
 	return Config{
 		Listen: ":8888", Data: "data/devices.json", Web: "web", Downloads: "downloads", Tabs: []string{"devices"},
+		Links: []wire.Link{{Name: "Robo_System", Port: 8386}},
 		Adb:   Adb{Server: "127.0.0.1:5037", AutoAdd: true},
 		Lease: Lease{DefaultMinutes: 60, MaxMinutes: 480, IdleMinutes: 5, MaxIdleMinutes: 60},
 		Rules: adb.Rules{
@@ -76,6 +81,11 @@ func (c Config) Check() error {
 	}
 	if l.IdleMinutes < 0 || l.MaxIdleMinutes < 0 || l.MaxIdleMinutes > 0 && (l.IdleMinutes < 1 || l.IdleMinutes > l.MaxIdleMinutes) {
 		return errors.New("lease: idle_minutes must be from 1 to max_idle_minutes, or set max_idle_minutes to 0")
+	}
+	for _, link := range c.Links {
+		if link.Name == "" || link.Port < 1 || link.Port > 65535 {
+			return errors.New("links: each one needs a name and a port from 1 to 65535")
+		}
 	}
 	return nil
 }
@@ -171,7 +181,7 @@ func Reply(w http.ResponseWriter, value any, err error) {
 		switch p.Code {
 		case "missing":
 			status = http.StatusNotFound
-		case "taken", "double", "offline":
+		case "taken", "double", "offline", "free", "asked", "no-question":
 			status = http.StatusConflict
 		case "not-yours":
 			status = http.StatusForbidden
@@ -194,7 +204,7 @@ type none struct{}
 func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
-		shot, _ := s.store.Snapshot()
+		shot, _ := s.snapshot()
 		Reply(w, shot, nil)
 	})
 	api.HandleFunc("GET /api/events", s.events)
@@ -239,12 +249,28 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/devices/{id}/lease/touch", func(w http.ResponseWriter, r *http.Request) {
 		Reply(w, none{}, s.store.Touch(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
 	})
+	api.HandleFunc("POST /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.TakeRequest](w, r)
+		var reply wire.BorrowReply
+		if err == nil {
+			reply, err = s.store.Ask(r.PathValue("id"), request)
+		}
+		Reply(w, reply, err)
+	})
+	api.HandleFunc("DELETE /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) {
+		Reply(w, none{}, s.store.Withdraw(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
+	})
+	api.HandleFunc("POST /api/devices/{id}/borrow/answer", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.AnswerRequest](w, r)
+		if err == nil {
+			err = s.store.Answer(r.PathValue("id"), r.Header.Get(wire.TokenHeader), request)
+		}
+		Reply(w, none{}, err)
+	})
 	api.HandleFunc("GET /api/devices/{id}/tunnel", s.tunnel)
 	api.HandleFunc("GET /download/{system}", s.download)
 	api.HandleFunc("GET /config/app.json", s.appConfig)
-	if s.config.Web != "" {
-		api.Handle("GET /", http.FileServer(http.Dir(s.config.Web)))
-	}
+	api.Handle("GET /", http.FileServerFS(s.web()))
 	return OnlyFromApp(api)
 }
 
@@ -261,7 +287,12 @@ func OnlyFromApp(next http.Handler) http.Handler {
 
 // events sends everything at once, and again after each change, at most twice in a second.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
-	Stream(w, r, func() (any, <-chan struct{}) { return s.store.Snapshot() })
+	Stream(w, r, func() (any, <-chan struct{}) { return s.snapshot() })
+}
+func (s *Server) snapshot() (wire.Snapshot, <-chan struct{}) {
+	shot, changed := s.store.Snapshot()
+	shot.Links = s.config.Links
+	return shot, changed
 }
 func Stream(w http.ResponseWriter, r *http.Request, next func() (any, <-chan struct{})) {
 	c, err := websocket.Accept(w, r, nil)
@@ -357,12 +388,11 @@ func copyWatched(to io.Writer, from io.Reader, look func([]byte) error) {
 	}
 }
 
-// download packs a proxy together with the address of this server, so a member only has to enter a name.
+// download gives a proxy that knows the address of this server, so a member only has to enter a name. Windows gets the
+// program itself. A zip is for Linux, where it keeps the right to run, and for scrcpy, when an administrator adds it.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
-	names := map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"}
-	name, known := names[r.PathValue("system")]
-	file, err := os.Open(filepath.Join(s.config.Downloads, name))
-	if !known || err != nil {
+	file, err := s.openProxy(r.PathValue("system"))
+	if err != nil {
 		http.Error(w, "This server has no proxy for this system.", http.StatusNotFound)
 		return
 	}
@@ -371,23 +401,76 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
 		scheme = "https"
 	}
-	config, _ := json.MarshalIndent(map[string]string{"server": scheme + "://" + r.Host}, "", "  ")
+	address := scheme + "://" + s.reachable(r.Host)
+	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
+	scrcpy := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system"))
+	if r.PathValue("system") == "windows" && !isFolder(scrcpy) {
+		program, err := io.ReadAll(file)
+		if err != nil {
+			http.Error(w, "The proxy could not be read.", http.StatusInternalServerError)
+			return
+		}
+		program = append(program, wire.ServerMark+address...)
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy.exe"`)
+		w.Header().Set("Content-Length", strconv.Itoa(len(program)))
+		w.Write(program)
+		return
+	}
+	config, _ := json.MarshalIndent(map[string]string{"server": address}, "", "  ")
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy-`+r.PathValue("system")+`.zip"`)
 	z := zip.NewWriter(w)
-	header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+	header := &zip.FileHeader{Name: proxies[r.PathValue("system")], Method: zip.Deflate}
 	header.SetMode(0o755)
 	if part, err := z.CreateHeader(header); err == nil {
 		io.Copy(part, file)
+		io.WriteString(part, wire.ServerMark+address) // Windows and Linux ignore what follows a program
 	}
-	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
-	if folder := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system")); isFolder(folder) {
-		addFolder(z, folder, "scrcpy/")
+	if isFolder(scrcpy) {
+		addFolder(z, scrcpy, "scrcpy/")
 	}
 	if part, err := z.Create("proxy.json"); err == nil {
 		part.Write(config)
 	}
 	z.Close()
+}
+
+// reachable replaces localhost, which is only right on this computer, with the address of this computer in the network.
+func (s *Server) reachable(host string) string {
+	name, port, err := net.SplitHostPort(host)
+	if err != nil {
+		name, port = host, ""
+	}
+	listen, _, _ := net.SplitHostPort(s.config.Listen)
+	ip := net.ParseIP(strings.Trim(name, "[]"))
+	if !(strings.EqualFold(name, "localhost") || ip != nil && ip.IsLoopback()) || listen != "" && listen != "0.0.0.0" && listen != "::" {
+		return host
+	}
+	own := ownAddress()
+	if own == "" {
+		return host
+	}
+	if port == "" {
+		return own
+	}
+	return net.JoinHostPort(own, port)
+}
+
+func ownAddress() string {
+	if c, err := net.Dial("udp4", "10.255.255.255:9"); err == nil { // sends nothing, only asks which address would be used
+		defer c.Close()
+		if ip := c.LocalAddr().(*net.UDPAddr).IP; !ip.IsLoopback() && !ip.IsUnspecified() {
+			return ip.String()
+		}
+	}
+	all, _ := net.InterfaceAddrs()
+	for _, address := range all {
+		if network, ok := address.(*net.IPNet); ok && network.IP.To4() != nil && network.IP.IsGlobalUnicast() {
+			return network.IP.String()
+		}
+	}
+	return ""
 }
 
 func isFolder(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }
@@ -417,7 +500,7 @@ func addFolder(z *zip.Writer, folder, inside string) {
 
 // appConfig tells the web page to use this server, and to show only the tabs that work with it.
 func (s *Server) appConfig(w http.ResponseWriter, r *http.Request) {
-	data, err := os.ReadFile(filepath.Join(s.config.Web, "config", "app.json"))
+	data, err := fs.ReadFile(s.web(), "config/app.json")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -438,8 +521,9 @@ func (s *Server) appConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	app["nav"], app["api"] = nav, "hub"
 	downloads := []string{}
-	for system, name := range map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"} {
-		if _, err := os.Stat(filepath.Join(s.config.Downloads, name)); err == nil {
+	for system := range proxies {
+		if file, err := s.openProxy(system); err == nil {
+			file.Close()
 			downloads = append(downloads, system)
 		}
 	}

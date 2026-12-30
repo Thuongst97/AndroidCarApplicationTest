@@ -1,6 +1,6 @@
 {
   "name": "device-hub",
-  "version": "0.3.2",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "Manage devices: web page, server that lends them, and a proxy for the tray of each member",

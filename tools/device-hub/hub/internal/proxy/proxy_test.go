@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,6 +135,42 @@ func TestTwoMembers(t *testing.T) {
 	until(t, a, "A sees B", func(s State) bool { return len(s.Proxy.Mine) == 0 && s.Devices[0].Lease != nil })
 }
 
+func TestBorrow(t *testing.T) {
+	w := start(t)
+	a := member(t, w, "A", filepath.Join(t.TempDir(), "a.json"))
+	b := member(t, w, "B", filepath.Join(t.TempDir(), "b.json"))
+	if err := a.Take(w.id, 60, nil); err != nil {
+		t.Fatal(err)
+	}
+	until(t, b, "B sees A", func(s State) bool { return s.Devices[0].Lease != nil })
+	last := func(kind, user string) func(State) bool {
+		return func(s State) bool {
+			return s.Proxy.Last != nil && s.Proxy.Last.Kind == kind && s.Proxy.Last.User == user
+		}
+	}
+	for _, yes := range []bool{false, true} {
+		if err := b.Ask(w.id, 30, nil); err != nil {
+			t.Fatal(err)
+		}
+		s := until(t, a, "A is asked", func(s State) bool { return s.Devices[0].Borrow != nil && last("ask", "B")(s) })
+		if state, _ := b.State(); len(state.Proxy.Asked) != 1 {
+			t.Fatal("B does not wait")
+		}
+		if err := a.Answer(w.id, wire.AnswerRequest{ID: s.Devices[0].Borrow.ID, Yes: yes}); err != nil {
+			t.Fatal(err)
+		}
+		until(t, b, "B knows", last(map[bool]string{false: "refused", true: "granted"}[yes], "A"))
+		if state, _ := b.State(); len(state.Proxy.Asked) != 0 || (len(state.Proxy.Mine) == 1) != yes {
+			t.Fatalf("%v: %+v", yes, state.Proxy)
+		}
+	}
+	until(t, a, "A does not have it any more", func(s State) bool { return len(s.Proxy.Mine) == 0 })
+	if err := b.Release(w.id); err != nil {
+		t.Fatal(err)
+	}
+	until(t, a, "free", func(s State) bool { return s.Devices[0].Lease == nil })
+}
+
 func TestRestartOfTheProxyKeepsTheDevice(t *testing.T) {
 	w := start(t)
 	path := filepath.Join(t.TempDir(), "a.json")
@@ -223,7 +260,8 @@ func TestScreenOpensAgain(t *testing.T) {
 		ends  bool
 		shows string
 	}{
-		{"closed by the user", true, "connected", nil, 0, true, ""},
+		{"closed by mistake", true, "connected", nil, 0, false, "open"},
+		{"closed, and not automatic", false, "connected", nil, 0, true, ""},
 		{"Android was still starting", true, "connected", broken, 1, false, "open"},
 		{"broke after a long time", true, "connected", broken, 0, false, "open"},
 		{"never works", true, "connected", broken, mostFails, true, "failed"},
@@ -231,13 +269,37 @@ func TestScreenOpensAgain(t *testing.T) {
 		{"device gone, follows opens it later", true, "waiting", broken, 1, true, ""},
 	} {
 		p.settings.AutoScreen = c.auto
-		s := &session{ctx: context.Background(), mine: Mine{Adb: c.adb, Screen: "open"}, screen: func() {}}
+		s := &session{ctx: context.Background(), mine: Mine{Adb: c.adb, Screen: "open"}, screen: &window{}}
 		note := ""
 		if c.fails > 0 {
 			note = "ERROR"
 		}
-		if ends := p.screenEnds(s, s.ctx, c.err, note, c.fails); ends != c.ends || s.mine.Screen != c.shows || (s.screen == nil) != ends {
+		if ends := p.screenEnds(s, s.screen, s.ctx, c.err, note, c.fails); ends != c.ends || s.mine.Screen != c.shows || (s.screen == nil) != ends {
 			t.Error(c.name, ends, s.mine.Screen)
 		}
+	}
+}
+
+func TestServerComesWithTheDownload(t *testing.T) {
+	folder := t.TempDir()
+	path, exe := filepath.Join(folder, "user", "proxy.json"), filepath.Join(folder, "proxy.exe")
+	os.WriteFile(exe, []byte("program"+wire.ServerMark+"http://10.0.0.5:8888"), 0o700)
+	s, err := loadFor(path, exe)
+	if err != nil || s.Server != "http://10.0.0.5:8888" {
+		t.Fatal(s, err)
+	}
+	s.Server, s.Name = "http://lab:8888", "An" // changed by hand, stays
+	s.save(path)
+	if s, _ = loadFor(path, exe); s.Server != "http://lab:8888" || s.Name != "An" {
+		t.Fatal(s)
+	}
+	os.WriteFile(exe, []byte("program"+wire.ServerMark+"http://10.0.0.6:8888"), 0o700) // a new download
+	if s, _ = loadFor(path, exe); s.Server != "http://10.0.0.6:8888" || s.Name != "An" {
+		t.Fatal(s)
+	}
+	os.WriteFile(exe, []byte("program"), 0o700)
+	os.WriteFile(filepath.Join(folder, "proxy.json"), []byte(`{"server":"http://10.0.0.7:8888"}`), 0o600)
+	if given := givenServer(exe); given != "http://10.0.0.7:8888" {
+		t.Fatal(given)
 	}
 }

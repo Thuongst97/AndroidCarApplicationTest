@@ -14,6 +14,8 @@ export const icons: Record<string, string> = {
   bolt: '<path d="M9 1.8 3.5 9H8l-1 5.2L12.5 7H8z"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>', terminal: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.8 6.3 2 1.7-2 1.7M8.5 10h2.7"/>',
   run: '<path d="M5 3.2v9.6L12.5 8z"/>', pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', stop: '<rect x="4" y="4" width="8" height="8" rx="1"/>',
   cases: '<path d="m2.5 4.5 1.2 1.2L6 3.4M2.5 11l1.2 1.2L6 9.9M8.5 4.5h5M8.5 11h5"/>', compare: '<rect x="2" y="2.5" width="8" height="8" rx="1.5"/><rect x="6" y="5.5" width="8" height="8" rx="1.5"/>',
+  outside: '<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v2.5a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V6A1.5 1.5 0 0 1 4 4.5h2.5"/>',
+  person: '<circle cx="8" cy="5.3" r="2.6"/><path d="M3 13.5a5 5 0 0 1 10 0"/>',
   robot: '<rect x="3" y="5.5" width="10" height="7.5" rx="1.5"/><path d="M8 5.5V3M6 9v.1M10 9v.1M1.5 8.5v2M14.5 8.5v2"/>', gauge: '<path d="M2.8 12a6 6 0 1 1 10.4 0M8 9l2.5-3"/>',
   pointer: '<path d="m4 2.5 8.5 5.3-3.8.9-1.9 3.6z"/>', shield: '<path d="M8 2 3 4v3.7c0 3 2.1 5.2 5 6.3 2.9-1.1 5-3.3 5-6.3V4z"/>',
   schedule: '<rect x="2" y="3.5" width="12" height="10" rx="1.5"/><path d="M2 6.8h12M5.3 2v2.5M10.7 2v2.5"/>', settings: '<path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="1.7"/><circle cx="6" cy="11" r="1.7"/>',
