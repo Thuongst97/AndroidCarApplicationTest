@@ -1,0 +1,35 @@
+[
+  {
+    "id": "artifactory",
+    "label": { "vi": "Kho build", "en": "Build repository" },
+    "description": { "vi": "Chọn nhánh và số build trên Artifactory hoặc Nexus", "en": "Branch and build numbers in Artifactory or Nexus" },
+    "icon": "archive",
+    "multi": "builds",
+    "fields": [
+      { "id": "branch", "kind": "select", "label": { "vi": "Nhánh", "en": "Branch" }, "default": "main", "options": [ { "value": "main", "label": "main" }, { "value": "release-2.4", "label": "release-2.4" }, { "value": "release-2.3", "label": "release-2.3" } ] },
+      { "id": "variant", "kind": "segments", "label": { "vi": "Loại build", "en": "Variant" }, "default": "userdebug", "options": [ { "value": "userdebug", "label": "userdebug" }, { "value": "user", "label": "user" }, { "value": "eng", "label": "eng" } ] },
+      { "id": "builds", "kind": "textarea", "label": { "vi": "Số build, mỗi dòng một build", "en": "Build numbers, one per line" }, "placeholder": "1842\n1843", "required": true, "width": "full" }
+    ]
+  },
+  {
+    "id": "url",
+    "label": { "vi": "Đường dẫn", "en": "Links" },
+    "description": { "vi": "Dán một hay nhiều link HTTP, FTP", "en": "Paste one or more HTTP or FTP links" },
+    "icon": "link",
+    "multi": "urls",
+    "fields": [
+      { "id": "urls", "kind": "textarea", "label": { "vi": "Link, mỗi dòng một image", "en": "Links, one image per line" }, "placeholder": "https://server/avn/2.4.1/avn-2.4.1.zip", "required": true, "width": "full" },
+      { "id": "checksum", "kind": "toggle", "label": { "vi": "Kiểm tra SHA-256 từ file .sha256 cạnh image", "en": "Check SHA-256 against the .sha256 file next to the image" }, "default": true, "width": "full" }
+    ]
+  },
+  {
+    "id": "share",
+    "label": { "vi": "Thư mục chung", "en": "Shared folder" },
+    "description": { "vi": "Lấy file từ ổ mạng mà máy test thấy được", "en": "Files on a network drive that the test machine can read" },
+    "icon": "folder",
+    "multi": "paths",
+    "fields": [
+      { "id": "paths", "kind": "textarea", "label": { "vi": "Đường dẫn file, mỗi dòng một image", "en": "File paths, one image per line" }, "placeholder": "\\\\nas\\images\\avn-2.4.1.zip", "required": true, "width": "full" }
+    ]
+  }
+]
