@@ -21,7 +21,12 @@ export function useFormat() {
   const duration = (ms: number) => {
     const minutes = Math.floor(ms / 60_000);
     if (minutes < 1) return t("time.seconds", { n: Math.max(0, Math.floor(ms / 1000)) });
-    return minutes < 60 ? t("time.minutes", { n: minutes }) : t("time.hours", { h: Math.floor(minutes / 60), m: minutes % 60 });
+    return minutes < 60 ? t("time.minutes", { n: minutes }) : minutes % 60 === 0 ? t("time.hour", { h: minutes / 60 }) : t("time.hours", { h: Math.floor(minutes / 60), m: minutes % 60 });
   };
-  return { time, dayMonth, clock, day, weekday, duration, when: (at: number | Date) => `${day(at)} ${time(at)}` };
+  /** Time that is left. Rounded up, and with seconds in the last minutes. */
+  const left = (ms: number) => {
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    return seconds < 600 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : duration(Math.ceil(seconds / 60) * 60_000);
+  };
+  return { left, time, dayMonth, clock, day, weekday, duration, when: (at: number | Date) => `${day(at)} ${time(at)}` };
 }

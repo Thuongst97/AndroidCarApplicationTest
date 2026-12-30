@@ -12,6 +12,7 @@ const RESTART = 8000;
 /** Plays the backend in the browser: tasks move forward each second, one at a time on each device. */
 export class MockApi implements Api {
   readonly demo = true;
+  readonly canRestart = true;
   private state: Snapshot;
   private listeners = new Set<() => void>();
   private nextId = 1000;
@@ -86,6 +87,7 @@ export class MockApi implements Api {
     this.startSchedules(this.lastTick, now);
     this.lastTick = now;
 
+    if (this.state.devices.some((device) => device.lease && device.lease.endsAt <= now)) this.set({ devices: this.state.devices.map((device) => device.lease && device.lease.endsAt <= now ? { ...device, lease: undefined } : device) });
     for (const [id, until] of this.restarting) if (now >= until) {
       this.restarting.delete(id);
       this.set({ devices: this.state.devices.map((device) => device.id === id ? { ...device, online: true, lastSeen: now } : device) });

@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useApp } from "../core/app";
 import { link } from "../core/router";
-import { Count, Menu, MenuItem, Tag } from "./basic";
+import { Button, Count, Menu, MenuItem, Notice, Row, Stack, Tag } from "./basic";
 import { Icon } from "./icons";
 
 export interface NavItem { id: string; label: string; icon: string; badge?: number; aside?: boolean }
 
 /** Everything is on top, so that wide screens of cars get the whole width. */
 export function Shell({ nav, page, children }: { nav: NavItem[]; page: string; children: ReactNode }) {
-  const { config, api, lang, setLang, t } = useApp();
+  const { config, api, data, lang, setLang, t, problem, clearProblem } = useApp();
   const tabs = useRef<HTMLElement>(null);
   // On a phone the tabs scroll sideways, so the current one is brought into view.
   useEffect(() => { const tab = tabs.current?.querySelector<HTMLElement>("[aria-current]"); if (tab) tabs.current!.scrollLeft = tab.offsetLeft - 16; }, [page]);
@@ -22,6 +22,9 @@ export function Shell({ nav, page, children }: { nav: NavItem[]; page: string; c
       </div>
       <nav ref={tabs} className="pages" aria-label={t("app.pages")}>{nav.map((item, i) => <a key={item.id} href={link(item.id)} className={item.aside && !nav[i - 1]?.aside ? "aside" : undefined} aria-current={item.id === page ? "page" : undefined}><Icon name={item.icon} />{item.label}{!!item.badge && <Count n={item.badge} />}</a>)}</nav>
     </header>
-    <main className="main">{children}</main>
+    <main className="main">{(problem || !data.connected) && <div className="alerts"><Stack>
+      {!data.connected && <Notice tone="warn">{t("app.offline")}</Notice>}
+      {problem && <Notice tone="bad"><Row><span>{problem}</span><span className="gap" /><Button size="small" look="quiet" icon="close" label={t("action.close")} onClick={clearProblem} /></Row></Notice>}
+    </Stack></div>}{children}</main>
   </>;
 }

@@ -1,2 +1,6 @@
 node_modules/
 dist/
+release/
+hub/data/
+hub/internal/proxy/web/*
+!hub/internal/proxy/web/README.txt

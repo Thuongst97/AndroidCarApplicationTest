@@ -44,7 +44,8 @@ export function useSetup(setup: Setup, onChange: (setup: Setup) => void, checked
   const blocked = (device: Device) => {
     if (kind === "flash" && image && !image.deviceTypes.includes(device.typeId)) return t("pick.wrongImage");
     const test = kind === "test" && parts.map((part) => testType(config, part.typeId)).find((type) => type.deviceTypes && !type.deviceTypes.includes(device.typeId));
-    return test ? t("pick.wrongTest", { test: text(test.label) }) : undefined;
+    if (test) return t("pick.wrongTest", { test: text(test.label) });
+    return device.lease ? t("lease.with", { user: device.lease.user }) : undefined;
   };
   // A later choice, such as another image, can block a device that is already chosen.
   const usable = deviceIds.filter((id) => { const device = data.devices.find((item) => item.id === id); return device && !blocked(device); });

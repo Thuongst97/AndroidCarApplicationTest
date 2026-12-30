@@ -67,7 +67,7 @@ Every tab is made of these four. Choose one before you write code.
 ```
 public/config/   types and options, JSON, read when the page opens
 src/core/        config, forms, schedule, router. No appearance.
-src/api/         api.ts is the contract with the backend, mock.ts is the demo
+src/api/         api.ts is the contract with the backend, mock.ts is the demo, hub.ts the server of hub/
 src/ui/          shared pieces. The only place with HTML controls and class names.
 src/modules/     one file per tab, made only from src/ui
 src/locales/     words, one file per language

@@ -10,6 +10,8 @@ export interface NewJob { kind: JobKind; name: string; parts: TestPart[]; device
 export interface Api {
   /** The pages show a "demo data" note while this is true. */
   readonly demo: boolean;
+  /** False hides the button, for a backend that cannot restart a device. */
+  readonly canRestart: boolean;
   /** Must return the same object until something changes. */
   snapshot(): Snapshot;
   subscribe(listener: () => void): () => void;

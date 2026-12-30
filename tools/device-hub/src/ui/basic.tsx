@@ -36,9 +36,9 @@ export function StatusPill({ status, kind }: { status: Status; kind?: JobKind })
   const { t } = useApp();
   return <span className={`verdict ${status}`}><Icon name={statusIcon[status]} />{kind === "test" && status === "done" ? "PASS" : kind === "test" && status === "failed" ? "FAIL" : t(`status.${status}`)}</span>;
 }
-export function Online({ online }: { online: boolean }) {
+export function Online({ online, label }: { online: boolean; label?: string }) {
   const { t } = useApp();
-  return <span className={`online ${online ? "yes" : "no"}`}><i />{t(online ? "device.online" : "device.offline")}</span>;
+  return <span className={`online ${online ? "yes" : "no"}`}><i />{label ?? t(online ? "device.online" : "device.offline")}</span>;
 }
 export const Tag = ({ children }: { children: ReactNode }) => <span className="tag">{children}</span>;
 export const Count = ({ n }: { n: number }) => <span className="count">{n}</span>;

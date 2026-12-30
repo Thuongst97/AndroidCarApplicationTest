@@ -67,7 +67,7 @@ Mọi tab chỉ gồm bốn kiểu này. Chọn kiểu trước khi viết code.
 ```
 public/config/   các loại và tùy chọn, file JSON, đọc khi mở trang
 src/core/        config, form, lịch, router. Không có giao diện.
-src/api/         api.ts là hợp đồng với backend, mock.ts là dữ liệu mẫu
+src/api/         api.ts là hợp đồng với backend, mock.ts là dữ liệu mẫu, hub.ts là server trong hub/
 src/ui/          thành phần dùng chung. Nơi duy nhất có thẻ HTML và class.
 src/modules/     mỗi tab một file, chỉ ghép từ src/ui
 src/locales/     chữ trên giao diện, mỗi ngôn ngữ một file

@@ -8,7 +8,7 @@ const files = (folder: string): string[] => readdirSync(folder, { withFileTypes:
 const read = (file: string) => readFileSync(file, "utf8");
 const find = (list: string[], pattern: RegExp) => list.flatMap((file) => [...read(file).matchAll(pattern)].map((match) => `${file}: ${match[0]}`));
 const source = files("src");
-const pages = source.filter((file) => file.startsWith(join("src", "modules")));
+const pages = source.filter((file) => file.startsWith(join("src", "modules")) || file.startsWith(join("src", "proxy")));
 const css = join("src", "styles", "app.css");
 
 describe("one style for every page", () => {
@@ -33,6 +33,6 @@ describe("one style for every page", () => {
 
 it("every word of the interface is used", () => {
   const code = source.filter((file) => !file.includes("locales")).map(read).join("\n");
-  const built = /^(status|kind|new|start|repeat|settings|nav)\./;
+  const built = /^(status|kind|new|start|repeat|settings|nav|adb|problem)\./;
   expect(Object.keys(en).filter((key) => !built.test(key) && !code.includes(`"${key}"`))).toEqual([]);
 });

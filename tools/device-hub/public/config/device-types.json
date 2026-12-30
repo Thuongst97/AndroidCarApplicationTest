@@ -43,6 +43,7 @@
     "screen": { "width": 1920, "height": 720 },
     "flashMethods": ["emulator-image"],
     "fields": [
+      { "id": "address", "kind": "text", "label": { "vi": "Địa chỉ ADB", "en": "ADB address" }, "placeholder": "127.0.0.1:5555", "required": true, "pattern": "^[\\w.-]+:\\d+$" },
       { "id": "avd", "kind": "text", "label": { "vi": "Tên AVD", "en": "AVD name" }, "placeholder": "avn_api34", "required": true },
       { "id": "headless", "kind": "toggle", "label": { "vi": "Chạy không cửa sổ", "en": "Run without a window" }, "default": true }
     ]

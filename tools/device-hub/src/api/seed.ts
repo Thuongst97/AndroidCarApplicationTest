@@ -19,7 +19,7 @@ export function demoResult(config: Config, typeId: string, status: Status, salt:
 export function seed(config: Config, now: number): Snapshot {
   const device = (n: number, name: string, typeId: string, site: string, tags: string[], build: string, address: string, picture?: string, offlineFor = 0): Device => ({
     id: `d${n}`, name, typeId, site, tags, online: !offlineFor, lastSeen: now - offlineFor, build, android: typeId === "raspberry-pi" ? "16" : "14",
-    serial: `DEMO-${String(1000 + n * 37)}`, values: typeId === "emulator" ? { avd: address, headless: true } : { address }, picture,
+    serial: `DEMO-${String(1000 + n * 37)}`, values: typeId === "emulator" ? { address: `127.0.0.1:${5553 + n * 2}`, avd: address, headless: true } : { address }, picture,
   });
   const devices = [
     device(1, "AVN bench 01", "avn-wide", "Lab A", ["nightly"], "2.4.0-1838", "192.168.1.21:5555", "avn-home"),
@@ -29,7 +29,7 @@ export function seed(config: Config, now: number): Snapshot {
     device(5, "CDC ECU 01", "cdc-ecu", "Lab B", ["cluster"], "2.4.0-1838", "10.0.0.8:5555", "avn-climate_off"),
     device(6, "CDC ECU 02", "cdc-ecu", "Lab B", ["cluster"], "2.4.1-1842", "10.0.0.9:5555", "avn-home"),
     device(7, "CDC ECU 03", "cdc-ecu", "Remote bench", ["cluster", "long-run"], "2.3.7-1790", "10.8.0.4:5555", undefined, 3 * HOUR),
-    device(8, "Pi desk 01", "raspberry-pi", "Lab B", ["dev"], "lineage-23.0", "192.168.1.30:5555", "pi-manual"),
+    { ...device(8, "Pi desk 01", "raspberry-pi", "Lab B", ["dev"], "lineage-23.0", "192.168.1.30:5555", "pi-manual"), lease: { user: "An", host: "demo-pc", startedAt: now - 18 * MIN, endsAt: now + 42 * MIN, idleMinutes: 5 } },
     device(9, "Pi desk 02", "raspberry-pi", "Lab B", ["dev"], "lineage-22.2", "192.168.1.31:5555", undefined, 26 * HOUR),
     device(10, "Emulator 1", "emulator", "Remote bench", ["smoke"], "2.4.1-1842", "avn_api34_a", "avn-phone"),
     device(11, "Emulator 2", "emulator", "Remote bench", ["smoke"], "2.4.1-1842", "avn_api34_b", "avn-home"),
@@ -98,5 +98,5 @@ export function seed(config: Config, now: number): Snapshot {
     { ...all, id: "s5", name: "CDC to 2.4.1", kind: "flash", parts: [{ typeId: "ota", values: {} }], imageId: "i1", deviceIds: ["d5"], repeat: "once", date: dayKey(addDays(today, 1)), time: "18:00" },
     { ...all, id: "s6", name: "Monkey, long run", kind: "test", parts: [{ typeId: "monkey", values: {} }], deviceIds: ["d4"], repeat: "weekly", days: [0], time: "08:00", enabled: false },
   ];
-  return { devices, images, jobs: jobs.reverse(), schedules };
+  return { connected: true, clock: 0, devices, images, jobs: jobs.reverse(), schedules };
 }

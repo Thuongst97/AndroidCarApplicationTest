@@ -60,6 +60,10 @@ export interface AppConfig {
   nav: { module: string; aside?: boolean }[];
   sites: string[];
   limits: { parallelDownloads: number };
+  /** Set by the server of `hub/`: use it instead of the demo data. */
+  api?: "hub";
+  /** Set by the server too: systems that it has a proxy for. */
+  downloads?: string[];
 }
 export interface Config {
   app: AppConfig;
@@ -88,7 +92,23 @@ export interface Device {
   serial: string;
   values: Values;
   picture?: string;
+  model?: string;
+  /** Who has the device now. Nobody else can connect to it until this ends. */
+  lease?: Lease;
+  /** Only in the proxy, for a device that this computer has. */
+  local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string };
 }
+/** All times are of the clock of the server. */
+export interface Lease {
+  user: string;
+  host: string;
+  startedAt: number;
+  endsAt: number;
+  idleMinutes: number;
+  /** 0 while something is running, or when the idle time is switched off. */
+  idleEndsAt?: number;
+}
+export interface LeaseLimits { defaultMinutes: number; maxMinutes: number; idleMinutes: number; maxIdleMinutes: number }
 export interface Image {
   id: string;
   name: string;
@@ -148,4 +168,13 @@ export interface Schedule {
   whenBusy: "wait" | "skip";
   enabled: boolean;
 }
-export interface Snapshot { devices: Device[]; images: Image[]; jobs: Job[]; schedules: Schedule[] }
+export interface Snapshot {
+  devices: Device[];
+  images: Image[];
+  jobs: Job[];
+  schedules: Schedule[];
+  /** False while the backend does not answer. The page then shows the last known state. */
+  connected: boolean;
+  /** Clock of the server minus the clock of this computer, in milliseconds. */
+  clock: number;
+}

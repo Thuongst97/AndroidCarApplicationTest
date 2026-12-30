@@ -1,0 +1,17 @@
+{
+  "listen": ":8700",
+  "data": "data/devices.json",
+  "web": "web",
+  "downloads": "downloads",
+  "tabs": ["devices"],
+  "lease": {
+    "default_minutes": 60,
+    "max_minutes": 480,
+    "idle_minutes": 5,
+    "max_idle_minutes": 60
+  },
+  "activity": {
+    "quiet": ["logcat", "track-", "jdwp", "localabstract:scrcpy", "shell:getprop", "shell,v2,raw:getprop"],
+    "busy": ["am instrument", "install", "sync:", "sideload", "monkey"]
+  }
+}
