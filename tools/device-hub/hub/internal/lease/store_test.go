@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"devicehub/internal/adb"
 	"devicehub/internal/wire"
 )
 
@@ -193,5 +194,60 @@ func TestRestartKeepsTheLease(t *testing.T) {
 	}
 	if err := again.Touch(id, r.Token); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPluggedDevices(t *testing.T) {
+	s, c, _, path := setup(t)
+	see := func(all ...adb.Found) {
+		if err := s.Plugged(all, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func() (all []string) {
+		shot, _ := s.Snapshot()
+		for _, d := range shot.Devices[1:] {
+			all = append(all, d.Name)
+		}
+		return
+	}
+	last := func() wire.Device { shot, _ := s.Snapshot(); return shot.Devices[len(shot.Devices)-1] }
+	see(adb.Found{Address: "SER1234", Serial: "SER1234", State: "unauthorized"}, adb.Found{Address: "10.0.0.9:5555", Serial: "10.0.0.9:5555", State: "device", Model: "X"})
+	if d := last(); len(names()) != 1 || d.Name != "Device 1234" || d.Online || d.State != "unauthorized" {
+		t.Fatalf("%v %+v", names(), last())
+	}
+	ready := adb.Found{Address: "SER1234", Serial: "SER1234", State: "device", Model: "Pi 4", Android: "16"}
+	see(ready)
+	if d := last(); d.Name != "Pi 4 1234" || !d.Online || d.State != "" {
+		t.Fatalf("%+v", d)
+	}
+	d := last()
+	d.Name = "Bench"
+	if err := s.Update(d.ID, d); err != nil {
+		t.Fatal(err)
+	}
+	take(t, s, d.ID, 60)
+	moved := d
+	moved.Values = map[string]any{"address": "OTHER"}
+	if code(s.Update(d.ID, moved)) != "taken" {
+		t.Fatal("moved to another device while in use")
+	}
+	see()
+	if d := last(); d.Name != "Bench" || d.Online || d.Lease == nil {
+		t.Fatalf("a restart of the device must not end the lease: %+v", d)
+	}
+	c.pass(time.Hour)
+	s.Sweep()
+	if err := s.Remove(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	see(ready)
+	s, _ = Open(path, s.limits, c.now)
+	see(ready)
+	if len(names()) != 0 {
+		t.Fatal("a removed device came back: ", names())
+	}
+	if _, err := s.Add(wire.Device{Name: "Again", Values: map[string]any{"address": "SER1234"}}); err != nil || len(names()) != 1 {
+		t.Fatal(err, names())
 	}
 }

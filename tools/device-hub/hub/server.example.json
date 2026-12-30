@@ -4,6 +4,11 @@
   "web": "web",
   "downloads": "downloads",
   "tabs": ["devices"],
+  "adb": {
+    "server": "127.0.0.1:5037",
+    "name": "adb",
+    "auto_add": true
+  },
   "lease": {
     "default_minutes": 60,
     "max_minutes": 480,

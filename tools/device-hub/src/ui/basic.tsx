@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../core/app";
 import type { JobKind, Status } from "../core/types";
 import { Icon } from "./icons";
@@ -39,6 +39,13 @@ export function StatusPill({ status, kind }: { status: Status; kind?: JobKind })
 export function Online({ online, label }: { online: boolean; label?: string }) {
   const { t } = useApp();
   return <span className={`online ${online ? "yes" : "no"}`}><i />{label ?? t(online ? "device.online" : "device.offline")}</span>;
+}
+/** Text to paste into a terminal. */
+export function CopyLine({ text }: { text: string }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* The page may not use the clipboard. The text can still be selected. */ } };
+  return <div className="copy-line"><Mono>{text}</Mono><Button size="small" look="quiet" icon={copied ? "check" : "copy"} label={t(copied ? "action.copied" : "action.copy")} onClick={() => void copy()} /></div>;
 }
 export const Tag = ({ children }: { children: ReactNode }) => <span className="tag">{children}</span>;
 export const Count = ({ n }: { n: number }) => <span className="count">{n}</span>;

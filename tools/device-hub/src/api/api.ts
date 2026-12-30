@@ -17,6 +17,7 @@ export interface Api {
   subscribe(listener: () => void): () => void;
 
   addDevice(device: NewDevice): Promise<string>;
+  updateDevice(id: string, device: NewDevice): Promise<void>;
   removeDevices(ids: string[]): Promise<void>;
   restartDevices(ids: string[]): Promise<void>;
   removeImages(ids: string[]): Promise<void>;

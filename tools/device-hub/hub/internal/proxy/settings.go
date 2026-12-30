@@ -18,9 +18,13 @@ import (
 type Settings struct {
 	Server string `json:"server"`
 	Name   string `json:"name"`
-	// Adb is the path of adb. Empty means that the proxy looks for it.
+	// Adb is another name for adb, such as adb1, or its path. Empty means adb.
 	Adb      string `json:"adb"`
 	Language string `json:"language"`
+	// Scrcpy is its name or path, in the same way.
+	Scrcpy string `json:"scrcpy"`
+	// AutoScreen opens the screen each time a device connects, also after it was gone.
+	AutoScreen bool `json:"autoScreen"`
 	// Ports keeps the local port of each device, so Android Studio sees the same device each time.
 	Ports map[string]int `json:"ports"`
 	// Leases are the devices that this computer has, so they go on after a restart of the proxy.

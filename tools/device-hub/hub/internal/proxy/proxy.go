@@ -17,6 +17,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	adbtool "devicehub/internal/adb"
 	"devicehub/internal/wire"
 )
 
@@ -28,26 +29,32 @@ type Mine struct {
 	// Adb is connected, waiting, failed or missing. Note is the text of adb.
 	Adb  string `json:"adb"`
 	Note string `json:"note"`
+	// Screen is open, failed, missing or empty.
+	Screen     string `json:"screen"`
+	ScreenNote string `json:"screenNote"`
 }
 type State struct {
 	wire.Snapshot
 	Proxy ProxyState `json:"proxy"`
 }
 type ProxyState struct {
-	Server    string          `json:"server"`
-	Name      string          `json:"name"`
-	Adb       string          `json:"adb"`
-	AdbFound  string          `json:"adbFound"`
-	Language  string          `json:"language"`
-	Connected bool            `json:"connected"`
-	Mine      map[string]Mine `json:"mine"`
+	Server      string          `json:"server"`
+	Name        string          `json:"name"`
+	Adb         string          `json:"adb"`
+	AdbFound    string          `json:"adbFound"`
+	Language    string          `json:"language"`
+	Scrcpy      string          `json:"scrcpy"`
+	ScrcpyFound string          `json:"scrcpyFound"`
+	AutoScreen  bool            `json:"autoScreen"`
+	Connected   bool            `json:"connected"`
+	Mine        map[string]Mine `json:"mine"`
 	// Last is the latest event, such as a device that was released. The page shows it.
 	Last *Event `json:"last,omitempty"`
 }
 type Event struct {
 	At     int64  `json:"at"`
 	Device string `json:"device"`
-	Kind   string `json:"kind"` // time, idle, soon-time, soon-idle
+	Kind   string `json:"kind"` // time, idle, soon-time, soon-idle, lost, back
 }
 
 type session struct {
@@ -58,6 +65,9 @@ type session struct {
 	warned   map[string]int64
 	tunnels  int       // open connections of adb
 	tried    time.Time // the last adb connect
+	ctx      context.Context
+	lost     bool               // it was connected before
+	screen   context.CancelFunc // closes scrcpy, while it is open
 }
 
 type Proxy struct {
@@ -99,12 +109,13 @@ func (p *Proxy) State() (State, <-chan struct{}) {
 	}
 	shot := p.shot
 	shot.Now = time.Now().Add(p.offset).UnixMilli()
-	return State{shot, ProxyState{Server: p.settings.Server, Name: p.settings.Name, Adb: p.settings.Adb, AdbFound: findAdb(p.settings.Adb), Language: p.settings.Language, Connected: p.online, Mine: mine, Last: p.last}}, p.changed
+	return State{shot, ProxyState{Server: p.settings.Server, Name: p.settings.Name, Adb: p.settings.Adb, AdbFound: adbtool.Find(p.settings.Adb), Language: p.settings.Language, Scrcpy: p.settings.Scrcpy, ScrcpyFound: adbtool.FindTool(p.settings.Scrcpy, "scrcpy"), AutoScreen: p.settings.AutoScreen, Connected: p.online, Mine: mine, Last: p.last}}, p.changed
 }
 
 // Run follows the server until ctx ends. A lost connection is tried again, also after hours.
 func (p *Proxy) Run(ctx context.Context) {
 	go p.watchTime(ctx)
+	go p.watchAdb(ctx)
 	wait := time.Second
 	for ctx.Err() == nil {
 		p.mu.Lock()
@@ -248,7 +259,7 @@ func (p *Proxy) watchTime(ctx context.Context) {
 
 func (p *Proxy) openSession(id string, held Held) {
 	ctx, stop := context.WithCancel(context.Background())
-	s := &session{lease: held.ID, stop: stop, tried: time.Now(), warned: map[string]int64{}, mine: Mine{Adb: "waiting"}}
+	s := &session{lease: held.ID, stop: stop, ctx: ctx, tried: time.Now(), warned: map[string]int64{}, mine: Mine{Adb: "waiting"}}
 	p.sessions[id] = s
 	listener, err := p.listen(id)
 	if err != nil {
@@ -292,8 +303,8 @@ func (p *Proxy) closeSession(id string) {
 	s.stop()
 	if s.listener != nil {
 		s.listener.Close()
-		if adb := findAdb(p.settings.Adb); adb != "" {
-			go runAdb(adb, "disconnect", s.mine.Address)
+		if adb := adbtool.Find(p.settings.Adb); adb != "" {
+			go adbtool.Run(adb, "disconnect", s.mine.Address)
 		}
 	}
 }
@@ -328,25 +339,27 @@ func (p *Proxy) accept(ctx context.Context, s *session, server, id, token string
 
 func (p *Proxy) connectAdb(id string, s *session) {
 	p.mu.Lock()
-	adb, address := findAdb(p.settings.Adb), s.mine.Address
+	adb, address := adbtool.Find(p.settings.Adb), s.mine.Address
 	p.mu.Unlock()
 	state, note := "missing", ""
 	if adb != "" {
-		text, err := runAdb(adb, "connect", address)
+		text, err := adbtool.Run(adb, "connect", address)
 		state, note = "failed", text
 		if err != nil && text == "" {
 			note = err.Error()
 		}
 		if strings.HasPrefix(text, "connected") || strings.HasPrefix(text, "already connected") {
-			state = "connected"
+			state, note = "waiting", "" // watchAdb says when the device really answers
 		}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s.mine.Adb, s.mine.Note = state, note
+	if s.mine.Adb != "connected" {
+		s.mine.Adb, s.mine.Note = state, note
+	}
 	p.announce()
 	if p.sessions[id] != s && adb != "" { // released while adb was still connecting
-		go runAdb(adb, "disconnect", address)
+		go adbtool.Run(adb, "disconnect", address)
 	}
 }
 
@@ -354,7 +367,7 @@ func (p *Proxy) connectAdb(id string, s *session) {
 func (p *Proxy) Reconnect(id string) error {
 	p.mu.Lock()
 	s := p.sessions[id]
-	adb := findAdb(p.settings.Adb)
+	adb := adbtool.Find(p.settings.Adb)
 	if s == nil || s.listener == nil {
 		p.mu.Unlock()
 		return &wire.Problem{Code: "not-yours", Message: "You do not have this device any more."}
@@ -363,7 +376,7 @@ func (p *Proxy) Reconnect(id string) error {
 	p.announce()
 	p.mu.Unlock()
 	if adb != "" {
-		runAdb(adb, "disconnect", s.mine.Address)
+		adbtool.Run(adb, "disconnect", s.mine.Address)
 	}
 	p.connectAdb(id, s)
 	return nil
@@ -453,10 +466,12 @@ func (p *Proxy) ReleaseAll() {
 }
 
 type Change struct {
-	Server   *string `json:"server"`
-	Name     *string `json:"name"`
-	Adb      *string `json:"adb"`
-	Language *string `json:"language"`
+	Server     *string `json:"server"`
+	Name       *string `json:"name"`
+	Adb        *string `json:"adb"`
+	Language   *string `json:"language"`
+	Scrcpy     *string `json:"scrcpy"`
+	AutoScreen *bool   `json:"autoScreen"`
 }
 
 func (p *Proxy) Change(c Change) error {
@@ -478,21 +493,32 @@ func (p *Proxy) Change(c Change) error {
 	}
 	if c.Adb != nil {
 		next.Adb = strings.TrimSpace(*c.Adb)
-		if info, err := os.Stat(next.Adb); next.Adb != "" && (err != nil || info.IsDir()) {
-			return &wire.Problem{Code: "adb", Message: "There is no adb at this path."}
+		if next.Adb != "" && adbtool.Find(next.Adb) == "" {
+			return &wire.Problem{Code: "adb", Message: "There is no adb with this name or path."}
 		}
 	}
 	if c.Language != nil {
 		next.Language = *c.Language
+	}
+	if c.Scrcpy != nil {
+		next.Scrcpy = strings.TrimSpace(*c.Scrcpy)
+		if next.Scrcpy != "" && adbtool.FindTool(next.Scrcpy, "") == "" {
+			return &wire.Problem{Code: "scrcpy", Message: "There is no scrcpy with this name or path."}
+		}
+	}
+	if c.AutoScreen != nil {
+		next.AutoScreen = *c.AutoScreen
 	}
 	moved := next.Server != p.settings.Server
 	p.settings = next
 	if moved {
 		p.shot, p.online = wire.Snapshot{Devices: []wire.Device{}}, false
 	}
-	select {
-	case p.redial <- struct{}{}:
-	default:
+	if moved || !p.online {
+		select {
+		case p.redial <- struct{}{}:
+		default:
+		}
 	}
 	p.announce()
 	return next.save(p.path)

@@ -50,6 +50,7 @@ func (p *Proxy) Handler() http.Handler {
 		return p.Extend(r.PathValue("id"), request.Minutes)
 	})
 	do("POST /api/devices/{id}/lease/touch", func(w http.ResponseWriter, r *http.Request) error { return p.Touch(r.PathValue("id")) })
+	do("POST /api/devices/{id}/screen", func(w http.ResponseWriter, r *http.Request) error { return p.Screen(r.PathValue("id")) })
 	do("POST /api/devices/{id}/adb", func(w http.ResponseWriter, r *http.Request) error { return p.Reconnect(r.PathValue("id")) })
 	// Types that were added on the server show here too. Without the server, the ones from the build are used.
 	mux.HandleFunc("GET /config/{file}", func(w http.ResponseWriter, r *http.Request) {

@@ -41,6 +41,7 @@ export class MockApi implements Api {
     this.set({ devices: [...this.state.devices, { ...device, id, online: true, lastSeen: Date.now(), build: "2.4.1-1842", android: "14", serial: `DEMO-${id.slice(1)}` }] });
     return id;
   }
+  async updateDevice(id: string, change: NewDevice) { this.set({ devices: this.state.devices.map((device) => device.id === id ? { ...device, ...change } : device) }); }
   async removeDevices(ids: string[]) {
     await this.cancelTasks(this.state.jobs.flatMap((job) => job.tasks).filter((task) => task.deviceId && ids.includes(task.deviceId)).map((task) => task.id));
     this.set({
