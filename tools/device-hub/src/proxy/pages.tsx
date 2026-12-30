@@ -26,8 +26,8 @@ const CHOICES = [30, 60, 120, 240, 480];
 function TakeDialog({ device, onClose }: { device?: Device; onClose(): void }) {
   const { api, t, run } = useProxy();
   const { duration } = useFormat();
-  const { maxMinutes, idleMinutes, maxIdleMinutes } = api.limits;
-  const [values, setValues] = useState<Values>({ time: "60", minutes: 90, idle: idleMinutes });
+  const { defaultMinutes, maxMinutes, idleMinutes, maxIdleMinutes } = api.limits;
+  const [values, setValues] = useState<Values>({ time: CHOICES.includes(defaultMinutes) ? String(defaultMinutes) : "other", minutes: defaultMinutes, idle: idleMinutes });
   const [checked, setChecked] = useState(false);
   const fields: Field[] = [
     { id: "time", kind: "segments", label: t("proxy.howLong"), width: "full", options: [...CHOICES.filter((minutes) => minutes <= maxMinutes).map((minutes) => ({ value: String(minutes), label: duration(minutes * 60_000) })), { value: "other", label: t("proxy.other") }] },
