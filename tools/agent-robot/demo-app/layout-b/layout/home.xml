@@ -1,0 +1,12 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#20242c">
+    <ScrollView android:layout_width="360dp" android:layout_height="match_parent">
+        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:text="Settings" android:layout_width="match_parent" android:layout_height="80dp" />
+            <LinearLayout android:id="@+id/open_climate" android:clickable="true" android:focusable="true" android:gravity="center" android:background="#354050" android:layout_width="match_parent" android:layout_height="80dp">
+                <TextView android:text="Climate" android:textColor="#ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <Button android:text="Phone" android:layout_width="match_parent" android:layout_height="80dp" />
+            <Button android:text="Media" android:layout_width="match_parent" android:layout_height="80dp" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

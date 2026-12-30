@@ -3,6 +3,7 @@
 | Folder | What it is |
 |---|---|
 | [`tools/ui-match`](tools/ui-match/README.md) | **UI Match**: compares the UI on a device with its Figma design, creates test cases from Figma, and verifies screens |
+| [`tools/agent-robot`](tools/agent-robot/README.md) | **agent-robot**: Robot Framework library, an AI agent finds, taps and verifies UI items from a prompt, for items that Appium cannot find reliably |
 | `app`, `manual` | The Android apps under test. `manual` is the example for the Figma workflow ([docs](doc/manual-app)) |
 | `robot-engine`, `robot-tests`, `robot-tests-manual` | Runs Compose tests with Robot Framework |
 | [`doc`](doc/README.md) | Guides for writing and running Compose tests |

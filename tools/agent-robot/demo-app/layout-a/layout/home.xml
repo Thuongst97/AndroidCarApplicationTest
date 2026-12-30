@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#101418" android:gravity="center">
+    <Button android:text="Media" android:layout_width="180dp" android:layout_height="120dp" />
+    <Button android:text="Phone" android:layout_width="180dp" android:layout_height="120dp" />
+    <Button android:id="@+id/open_climate" android:text="Climate" android:layout_width="180dp" android:layout_height="120dp" />
+    <Button android:text="Settings" android:layout_width="180dp" android:layout_height="120dp" />
+</LinearLayout>
