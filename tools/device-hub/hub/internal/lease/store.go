@@ -33,6 +33,9 @@ type entry struct {
 	busy   int       // open streams of work, such as a test run
 	open   map[int]func()
 	next   int
+
+	asked wire.TakeRequest // what the user of Device.Borrow wants
+	key   string           // proves that the caller asked, and is the token of the lease later
 }
 
 type Store struct {
@@ -65,7 +68,7 @@ func Open(path string, limits wire.Limits, now func() time.Time) (*Store, error)
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	for _, e := range s.list {
-		e.active, e.Device.Online = now(), false
+		e.active, e.Device.Online, e.Device.Borrow = now(), false, nil
 	}
 	return s, nil
 }
@@ -288,32 +291,107 @@ func (s *Store) Take(id string, r wire.TakeRequest) (wire.TakeReply, error) {
 	if l := e.Device.Lease; l != nil {
 		return wire.TakeReply{}, problem("taken", "%s uses %s now.", l.User, e.Device.Name)
 	}
-	r.User = strings.TrimSpace(r.User)
-	if r.User == "" || len(r.User) > 80 || len(r.Host) > 80 {
-		return wire.TakeReply{}, problem("user", "Enter your name first.")
-	}
-	if !e.Device.Online {
-		return wire.TakeReply{}, problem("offline", "%s is offline.", e.Device.Name)
-	}
-	if err := s.checkMinutes(r.Minutes); err != nil {
+	if err := s.checkTake(e, &r); err != nil {
 		return wire.TakeReply{}, err
 	}
-	idle := s.limits.IdleMinutes
-	if r.IdleMinutes != nil {
-		idle = *r.IdleMinutes
-	}
-	if limit := s.limits.MaxIdleMinutes; idle < 0 || limit > 0 && (idle == 0 || idle > limit) {
-		return wire.TakeReply{}, problem("idle", "The idle time must be from 1 to %d minutes.", limit)
-	}
-	now := s.now()
-	e.Device.Lease = &wire.Lease{ID: newID(6), User: r.User, Host: r.Host, StartedAt: now.UnixMilli(), EndsAt: now.Add(time.Duration(r.Minutes) * time.Minute).UnixMilli(), IdleMinutes: idle}
-	e.Device.Ended, e.Token, e.active, e.busy, e.open = nil, newID(24), now, 0, nil
-	s.announce()
+	e.Device.Ended = nil
+	s.give(e, r, newID(6), newID(24))
 	if err := s.save(); err != nil {
 		e.Device.Lease, e.Token = nil, ""
 		return wire.TakeReply{}, err
 	}
 	return wire.TakeReply{Lease: *e.Device.Lease, Token: e.Token}, nil
+}
+func (s *Store) checkTake(e *entry, r *wire.TakeRequest) error {
+	r.User = strings.TrimSpace(r.User)
+	if r.User == "" || len(r.User) > 80 || len(r.Host) > 80 {
+		return problem("user", "Enter your name first.")
+	}
+	if !e.Device.Online {
+		return problem("offline", "%s is offline.", e.Device.Name)
+	}
+	if err := s.checkMinutes(r.Minutes); err != nil {
+		return err
+	}
+	if r.IdleMinutes == nil {
+		r.IdleMinutes = &s.limits.IdleMinutes
+	}
+	if limit, idle := s.limits.MaxIdleMinutes, *r.IdleMinutes; idle < 0 || limit > 0 && (idle == 0 || idle > limit) {
+		return problem("idle", "The idle time must be from 1 to %d minutes.", limit)
+	}
+	return nil
+}
+func (s *Store) give(e *entry, r wire.TakeRequest, id, token string) {
+	now := s.now()
+	e.Device.Lease = &wire.Lease{ID: id, User: r.User, Host: r.Host, StartedAt: now.UnixMilli(), EndsAt: now.Add(time.Duration(r.Minutes) * time.Minute).UnixMilli(), IdleMinutes: *r.IdleMinutes}
+	e.Device.Borrow, e.Device.Answer, e.key = nil, nil, ""
+	e.Token, e.active, e.busy, e.open = token, now, 0, nil
+	s.announce()
+}
+
+// answerTime is how long the user of a device can think about a question.
+const answerTime = 2 * time.Minute
+
+// Ask puts a question to the user who has the device. Only one person at a time can ask.
+func (s *Store) Ask(id string, r wire.TakeRequest) (wire.BorrowReply, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.find(id)
+	if err != nil {
+		return wire.BorrowReply{}, err
+	}
+	if e.Device.Lease == nil {
+		return wire.BorrowReply{}, problem("free", "%s is free now. You can take it.", e.Device.Name)
+	}
+	if b := e.Device.Borrow; b != nil {
+		return wire.BorrowReply{}, problem("asked", "%s has already asked for %s.", b.User, e.Device.Name)
+	}
+	if err := s.checkTake(e, &r); err != nil {
+		return wire.BorrowReply{}, err
+	}
+	b := wire.Borrow{ID: newID(6), User: r.User, Host: r.Host, Minutes: r.Minutes, EndsAt: s.now().Add(answerTime).UnixMilli()}
+	e.Device.Borrow, e.Device.Answer, e.asked, e.key = &b, nil, r, newID(24)
+	s.announce()
+	return wire.BorrowReply{Borrow: b, Token: e.key}, nil
+}
+
+// Answer is for the user who has the device. Yes gives the device to the other one at once.
+func (s *Store) Answer(id, token string, r wire.AnswerRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.held(id, token)
+	if err != nil {
+		return err
+	}
+	if b := e.Device.Borrow; b == nil || b.ID != r.ID {
+		return problem("no-question", "Nobody is asking for this device any more.")
+	}
+	if !r.Yes {
+		s.noBorrow(e, "refused")
+		return nil
+	}
+	s.end(e, "lent")
+	return s.save()
+}
+
+// Withdraw takes a question back.
+func (s *Store) Withdraw(id, key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.find(id)
+	if err != nil {
+		return err
+	}
+	if e.Device.Borrow == nil || subtle.ConstantTimeCompare([]byte(e.key), []byte(key)) != 1 {
+		return problem("no-question", "Nobody is asking for this device any more.")
+	}
+	s.noBorrow(e, "withdrawn")
+	return nil
+}
+func (s *Store) noBorrow(e *entry, reason string) {
+	e.Device.Answer = &wire.Answer{BorrowID: e.Device.Borrow.ID, Reason: reason}
+	e.Device.Borrow, e.key = nil, ""
+	s.announce()
 }
 func (s *Store) checkMinutes(minutes int) error {
 	if minutes < 1 || minutes > s.limits.MaxMinutes {
@@ -368,6 +446,9 @@ func (s *Store) end(e *entry, reason string) {
 	}
 	e.Device.Ended = &wire.Ended{LeaseID: e.Device.Lease.ID, Reason: reason, At: s.now().UnixMilli()}
 	e.Device.Lease, e.Token, e.busy, e.open = nil, "", 0, nil
+	if b := e.Device.Borrow; b != nil { // whoever waits for the device is the next
+		s.give(e, e.asked, b.ID, e.key)
+	}
 	s.announce()
 }
 
@@ -377,6 +458,9 @@ func (s *Store) Sweep() error {
 	defer s.mu.Unlock()
 	now, some := s.now(), false
 	for _, e := range s.list {
+		if b := e.Device.Borrow; b != nil && now.UnixMilli() >= b.EndsAt {
+			s.noBorrow(e, "silent")
+		}
 		l := e.Device.Lease
 		switch {
 		case l == nil:

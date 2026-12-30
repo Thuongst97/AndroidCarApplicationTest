@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -57,7 +59,21 @@ func main() {
 	beeep.AppName = "Device Hub"
 	app.Notify = func(e proxy.Event) {
 		state, _ := app.State()
-		if err := beeep.Notify(e.Device, words(state.Proxy.Language)[e.Kind], iconPNG); err != nil {
+		w := words(state.Proxy.Language)
+		body, button := w[e.Kind], ""
+		switch {
+		case e.User != "":
+			body = fmt.Sprintf(body, e.User)
+			if e.Kind == "ask" {
+				button = w["answer"]
+			}
+		case strings.HasPrefix(e.Kind, "soon-"):
+			button = w["keep"]
+		}
+		if button != "" && remind(e.Device, body, button, page) == nil {
+			return
+		}
+		if err := beeep.Notify(e.Device, body, iconPNG); err != nil {
 			log.Print("notification: ", err)
 		}
 	}

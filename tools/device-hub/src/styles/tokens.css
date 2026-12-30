@@ -1,22 +1,22 @@
 /* Change the look of the whole app here. No other file holds a colour, a font or a text size. */
 :root {
   /* Surfaces */
-  --page: #f4f5f8; --surface: #ffffff; --sunken: #f1f1f3; --mat: #17181b; --mat-2: #26282d; --shade: rgb(23 24 27 / .45);
-  --line: #e2e4ea; --line-strong: #c3c6cd;
+  --page: #f5f7fb; --surface: #ffffff; --sunken: #f0f3f8; --mat: #e9eef7; --mat-2: #dde5f2; --shade: rgb(30 41 66 / .32);
+  --line: #e3e8f0; --line-strong: #c6cedb;
   /* Text */
-  --ink: #17181b; --ink-2: #575c66; --ink-3: #757a85; --ink-hover: #34363c; --on-ink: #ffffff; --on-mat: #e6e8ec; --on-mat-2: #a5acb6;
+  --ink: #1c2434; --ink-2: #556074; --ink-3: #6f7a8e; --on-ink: #ffffff;
   /* Meaning. Each one always comes with an icon or a word. */
-  --accent: #1e40af; --accent-hover: #18348f; --accent-soft: #eaeffc; --accent-line: #b9c8f2;
+  --accent: #2450c8; --accent-hover: #1c41a8; --accent-soft: #e9effd; --accent-line: #b7c8f5;
   --good: #17663d; --good-soft: #e3f3ea; --good-line: #b5dcc6;
-  --bad: #b3261e; --bad-soft: #fcebe9; --bad-line: #f0b8b3; --bad-on-mat: #ffb4ab;
+  --bad: #b3261e; --bad-soft: #fcebe9; --bad-line: #f0b8b3;
   --warn: #7a4b00; --warn-soft: #fcf1d9; --warn-line: #ecd49c;
-  --progress: #1e40af; --live: #17803f; --live-on-mat: #4ade80; --warn-on-mat: #fbbf24;
+  --progress: #2450c8; --live: #17803f;
   /* Text sizes: six, and no others */
   --text-xs: 12px; --text-s: 13px; --text-m: 14px; --text-l: 16px; --text-xl: 24px; --text-2xl: 32px;
   --sans: "Be Vietnam Pro", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
   /* Space: steps of 4 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
   /* Shape */
-  --r-s: 6px; --r-m: 8px; --r-l: 12px; --r-full: 999px;
-  --shadow: 0 12px 32px rgb(23 24 27 / .14); --shadow-s: 0 1px 2px rgb(23 24 27 / .06);
+  --r-s: 6px; --r-m: 8px; --r-l: 14px; --r-full: 999px;
+  --shadow: 0 16px 40px rgb(30 41 66 / .16); --shadow-s: 0 1px 3px rgb(30 41 66 / .07);
 }

@@ -17,7 +17,9 @@ export interface ProxyState {
   /** To the server of the hub. */
   connected: boolean;
   mine: Record<string, NonNullable<Device["local"]>>;
-  last?: { at: number; device: string; kind: "time" | "idle" | "soon-time" | "soon-idle" | "lost" | "back" };
+  /** Devices that this computer has asked for. */
+  asked: Record<string, number>;
+  last?: { at: number; device: string; user?: string; kind: "time" | "idle" | "soon-time" | "soon-idle" | "lost" | "back" | "ask" | "granted" | "refused" | "silent" };
 }
 export class HubProblem extends Error { constructor(public code: string, message: string) { super(message); } }
 
@@ -55,7 +57,7 @@ export class HubApi implements Api {
       heard(); this.wait = 1000;
       const { now, limits, devices, proxy, adb } = JSON.parse(event.data) as Message;
       this.limits = limits.maxMinutes ? limits : this.limits; this.proxy = proxy;
-      this.set({ adb, connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!] }) as Device) });
+      this.set({ adb, connected: proxy?.connected ?? true, clock: now - Date.now(), devices: devices.map((device) => ({ build: "", android: "", serial: "", ...device, local: proxy?.mine[device.id!], asking: !!proxy?.asked[device.id!] }) as Device) });
     };
     socket.onclose = () => {
       clearTimeout(quiet);
@@ -89,10 +91,14 @@ export class HubApi implements Api {
 /** The page of the proxy talks to the proxy on the same computer. Only the proxy can take a device. */
 export class ProxyApi extends HubApi {
   take = (id: string, minutes: number, idleMinutes: number) => this.call("POST", `devices/${id}/lease`, { minutes, idleMinutes });
+  borrow = (id: string, minutes: number, idleMinutes: number) => this.call("POST", `devices/${id}/borrow`, { minutes, idleMinutes });
+  withdraw = (id: string) => this.call("DELETE", `devices/${id}/borrow`);
+  answer = (id: string, borrow: string, yes: boolean) => this.call("POST", `devices/${id}/borrow/answer`, { id: borrow, yes });
   extend = (id: string, minutes: number) => this.call("POST", `devices/${id}/lease/extend`, { minutes });
   touch = (id: string) => this.call("POST", `devices/${id}/lease/touch`);
   release = (id: string) => this.call("DELETE", `devices/${id}/lease`);
   openScreen = (id: string) => this.call("POST", `devices/${id}/screen`);
+  closeScreen = (id: string) => this.call("DELETE", `devices/${id}/screen`);
   connectAdb = (id: string) => this.call("POST", `devices/${id}/adb`);
   settings = (change: Partial<Pick<ProxyState, "server" | "name" | "adb" | "language" | "scrcpy" | "autoScreen">>) => {
     // The switch moves at once. The proxy sends the true state right after.

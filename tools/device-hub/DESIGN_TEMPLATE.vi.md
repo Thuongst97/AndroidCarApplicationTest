@@ -4,10 +4,10 @@ Cách làm một trang có giao diện và cách dùng giống UI Match và Devi
 
 ## 1. Nguyên tắc
 
-1. **Trang trung tính, nội dung mới có màu.** Trang chỉ có xám nhạt và trắng, trên cùng là một hàng tối có tên app, các tab và người đang dùng. Xanh dương đậm là thứ bấm được hoặc đang chọn. Màn hình device là thứ duy nhất nhiều màu, đặt trên nền tối.
-2. **Mỗi màu một nghĩa.** Xanh lá là đạt, đỏ là không đạt, vàng nâu là lỗi hệ thống, xanh dương đậm là đang chọn, đang chạy và tiến độ.
+1. **Trang trung tính, nội dung mới có màu.** Trang chỉ có xám nhạt và trắng, trên cùng là một hàng trắng có tên app, các tab và người đang dùng. Không có mảng tối lớn. Xanh dương là thứ bấm được hoặc đang chọn. Màn hình device là thứ duy nhất nhiều màu, đặt trên nền sáng nhạt.
+2. **Mỗi màu một nghĩa.** Xanh lá là đạt, đỏ là không đạt, vàng nâu là lỗi hệ thống, xanh dương là đang chọn, đang chạy và tiến độ.
 3. **Không bao giờ chỉ dùng màu.** Trạng thái luôn có icon và chữ: `✓ PASS`, `✕ FAIL`.
-4. **Mỗi trang một nút chính**, màu xanh dương đậm, nói rõ việc sẽ làm: "Chạy test", không phải "OK".
+4. **Mỗi trang một nút chính**, màu xanh dương, nói rõ việc sẽ làm: "Chạy test", không phải "OK".
 5. **Menu nằm trên cùng**, để màn hình xe rất rộng có đủ chiều ngang.
 6. **Mặc định là nhiều.** Danh sách có tìm, lọc, chọn nhiều dòng. Form nhận nhiều device, nhiều image, nhiều test.
 7. **Nói rõ lý do.** Thứ không chọn được vẫn hiện, kèm lý do. Ô nhập sai thì nói cần sửa gì.

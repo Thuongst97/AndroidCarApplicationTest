@@ -50,7 +50,23 @@ func (p *Proxy) Handler() http.Handler {
 		return p.Extend(r.PathValue("id"), request.Minutes)
 	})
 	do("POST /api/devices/{id}/lease/touch", func(w http.ResponseWriter, r *http.Request) error { return p.Touch(r.PathValue("id")) })
+	do("POST /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) error {
+		request, err := server.Body[wire.TakeRequest](w, r)
+		if err != nil {
+			return err
+		}
+		return p.Ask(r.PathValue("id"), request.Minutes, request.IdleMinutes)
+	})
+	do("DELETE /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) error { return p.Withdraw(r.PathValue("id")) })
+	do("POST /api/devices/{id}/borrow/answer", func(w http.ResponseWriter, r *http.Request) error {
+		request, err := server.Body[wire.AnswerRequest](w, r)
+		if err != nil {
+			return err
+		}
+		return p.Answer(r.PathValue("id"), request)
+	})
 	do("POST /api/devices/{id}/screen", func(w http.ResponseWriter, r *http.Request) error { return p.Screen(r.PathValue("id")) })
+	do("DELETE /api/devices/{id}/screen", func(w http.ResponseWriter, r *http.Request) error { return p.CloseScreen(r.PathValue("id")) })
 	do("POST /api/devices/{id}/adb", func(w http.ResponseWriter, r *http.Request) error { return p.Reconnect(r.PathValue("id")) })
 	// Types that were added on the server show here too. Without the server, the ones from the build are used.
 	mux.HandleFunc("GET /config/{file}", func(w http.ResponseWriter, r *http.Request) {

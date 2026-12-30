@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -172,7 +173,7 @@ func Reply(w http.ResponseWriter, value any, err error) {
 		switch p.Code {
 		case "missing":
 			status = http.StatusNotFound
-		case "taken", "double", "offline":
+		case "taken", "double", "offline", "free", "asked", "no-question":
 			status = http.StatusConflict
 		case "not-yours":
 			status = http.StatusForbidden
@@ -239,6 +240,24 @@ func (s *Server) Handler() http.Handler {
 	})
 	api.HandleFunc("POST /api/devices/{id}/lease/touch", func(w http.ResponseWriter, r *http.Request) {
 		Reply(w, none{}, s.store.Touch(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
+	})
+	api.HandleFunc("POST /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.TakeRequest](w, r)
+		var reply wire.BorrowReply
+		if err == nil {
+			reply, err = s.store.Ask(r.PathValue("id"), request)
+		}
+		Reply(w, reply, err)
+	})
+	api.HandleFunc("DELETE /api/devices/{id}/borrow", func(w http.ResponseWriter, r *http.Request) {
+		Reply(w, none{}, s.store.Withdraw(r.PathValue("id"), r.Header.Get(wire.TokenHeader)))
+	})
+	api.HandleFunc("POST /api/devices/{id}/borrow/answer", func(w http.ResponseWriter, r *http.Request) {
+		request, err := Body[wire.AnswerRequest](w, r)
+		if err == nil {
+			err = s.store.Answer(r.PathValue("id"), r.Header.Get(wire.TokenHeader), request)
+		}
+		Reply(w, none{}, err)
 	})
 	api.HandleFunc("GET /api/devices/{id}/tunnel", s.tunnel)
 	api.HandleFunc("GET /download/{system}", s.download)
@@ -356,7 +375,8 @@ func copyWatched(to io.Writer, from io.Reader, look func([]byte) error) {
 	}
 }
 
-// download packs a proxy together with the address of this server, so a member only has to enter a name.
+// download gives a proxy that knows the address of this server, so a member only has to enter a name. Windows gets the
+// program itself. A zip is for Linux, where it keeps the right to run, and for scrcpy, when an administrator adds it.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	file, err := s.openProxy(r.PathValue("system"))
 	if err != nil {
@@ -369,6 +389,21 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		scheme = "https"
 	}
 	address := scheme + "://" + s.reachable(r.Host)
+	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
+	scrcpy := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system"))
+	if r.PathValue("system") == "windows" && !isFolder(scrcpy) {
+		program, err := io.ReadAll(file)
+		if err != nil {
+			http.Error(w, "The proxy could not be read.", http.StatusInternalServerError)
+			return
+		}
+		program = append(program, wire.ServerMark+address...)
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy.exe"`)
+		w.Header().Set("Content-Length", strconv.Itoa(len(program)))
+		w.Write(program)
+		return
+	}
 	config, _ := json.MarshalIndent(map[string]string{"server": address}, "", "  ")
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy-`+r.PathValue("system")+`.zip"`)
@@ -379,9 +414,8 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		io.Copy(part, file)
 		io.WriteString(part, wire.ServerMark+address) // Windows and Linux ignore what follows a program
 	}
-	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
-	if folder := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system")); isFolder(folder) {
-		addFolder(z, folder, "scrcpy/")
+	if isFolder(scrcpy) {
+		addFolder(z, scrcpy, "scrcpy/")
 	}
 	if part, err := z.Create("proxy.json"); err == nil {
 		part.Write(config)

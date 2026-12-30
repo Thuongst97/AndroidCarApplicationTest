@@ -90,7 +90,6 @@ export function Panel({ title, icon, about, count, actions, flush, slim, childre
 }
 /** Facts side by side with lines between them, for the panel of one thing that is running. */
 export const Cells = ({ items }: { items: { label: string; value: ReactNode }[] }) => <dl className="cells">{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
-export const PanelFoot = ({ children }: { children: ReactNode }) => <div className="panel-foot">{children}</div>;
 /** The numbers of a page. A zero stays grey, so that the eye goes to what happened. */
 export function Tiles({ items }: { items: { icon: string; value: ReactNode; label: string; tone?: "good" | "bad" | "warn" | "info"; to?: string }[] }) {
   return <div className="tiles">{items.map((item) => {

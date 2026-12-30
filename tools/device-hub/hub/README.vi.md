@@ -42,12 +42,22 @@ Tên này chỉ có trong file, không có trên trang web, vì trang không có
 
 ## 3. Mỗi thành viên
 
-1. Mở trang của server, bấm **Tải proxy cho Windows** (hoặc Linux). Giải nén, chạy `device-hub-proxy.exe`. Proxy đã biết sẵn địa chỉ server.
+1. Mở trang của server, bấm **Tải proxy cho Windows** rồi chạy file `device-hub-proxy.exe` vừa tải, không cần giải nén. Bản Linux vẫn là zip, vì file tải lẻ sẽ mất quyền chạy. Proxy đã biết sẵn địa chỉ server.
 2. Nhập tên của bạn, chỉ một lần.
 3. Chọn device đang rảnh, trên trang hoặc trong menu của icon ở khay, và chọn dùng bao lâu. Proxy tự chạy `adb connect`, device hiện ra trong Android Studio.
 4. Dùng xong thì bấm **Trả device**. Thoát proxy cũng trả luôn device.
 
 File exe chưa được ký, nên Windows SmartScreen có thể cảnh báo ở lần đầu: More info, Run anyway. Device USB chỉ cần cho phép máy test một lần. Device nối bằng `IP:cổng` thì hỏi từng máy tính mới.
+
+### Mượn device đang có người dùng
+
+![Yêu cầu mượn hiện ở người đang giữ device](../docs/images/hub-borrow.webp)
+
+1. Bấm **Hỏi mượn** trên device đó và chọn thời gian. Mỗi device chỉ có một người hỏi mượn tại một thời điểm.
+2. Người đang dùng nhận thông báo và chọn **Đồng ý** hoặc **Từ chối**.
+3. Đồng ý thì device chuyển sang bạn ngay, các kết nối cũ bị cắt. Từ chối, hoặc không trả lời trong 2 phút, thì người kia vẫn giữ device và bạn được báo.
+
+Nếu device được trả trong lúc bạn đang đợi, bạn là người nhận tiếp theo.
 
 ### Khi adb có tên khác
 
@@ -56,9 +66,10 @@ Một số máy chặn chương trình tên `adb`. Mở **Cấu hình** của pr
 ### Màn hình với scrcpy
 
 - **Mở màn hình** trên trang hoặc trong menu ở khay sẽ mở device bằng [scrcpy](https://github.com/Genymobile/scrcpy).
-- **Tự mở màn hình khi device kết nối lại** (trên trang, trong cấu hình và menu ở khay) mở scrcpy mỗi lần kết nối: khi bạn nhận device, và sau khi device khởi động lại hoặc lỏng cáp.
+- **Luôn mở màn hình** (trên trang, trong cấu hình và menu ở khay) mở scrcpy khi bạn nhận device, sau khi device khởi động lại hoặc lỏng cáp, và cả khi bạn lỡ tắt cửa sổ. Muốn tắt hẳn thì bấm **Đóng màn hình** trên trang.
+- **Mở lại** thay cửa sổ đang có bằng cửa sổ mới, dùng khi nó bị treo.
 - Sau khi khởi động lại, proxy đợi Android khởi động xong, tối đa 5 phút, rồi mới mở màn hình.
-- Proxy kiểm tra kết nối mỗi 2 giây, hiện trạng thái, và báo khi mất device cũng như khi có lại.
+- Proxy kiểm tra kết nối liên tục, hiện trạng thái, và báo khi mất device cũng như khi có lại.
 - Chỉ xem thì không tính là hoạt động, chạm thì có. Nếu chỉ xem, bấm **Tôi vẫn đang dùng**.
 
 scrcpy miễn phí (Apache 2.0) và không nằm trong gói này. Nếu scrcpy có trong PATH thì proxy tự tìm thấy. Nếu không thì nhập đường dẫn trong **Cấu hình**. Hoặc làm một lần cho cả team: giải nén bản Windows vào `downloads/scrcpy-windows/` cạnh server (Linux: `downloads/scrcpy-linux/`), khi đó mọi bản tải proxy đều có sẵn.
@@ -75,7 +86,7 @@ Theo điều kiện nào đến trước:
 
 `max_idle_minutes: 0` là bỏ giới hạn, khi đó chọn `0` nghĩa là không bao giờ tự trả. Sửa xong thì chạy lại server.
 
-Proxy báo trước 5 phút khi sắp hết giờ và trước 1 phút khi sắp tự trả. Khi trả, server cắt kết nối ngay, kể cả đang có lệnh chạy.
+Trước khi hết giờ hoặc tự trả 1 phút, proxy hiện thông báo của hệ thống. Nút trên thông báo mở trang của proxy để gia hạn hoặc bấm dùng tiếp. Khi trả, server cắt kết nối ngay, kể cả đang có lệnh chạy.
 
 **Hoạt động** là những gì đi qua proxy: lệnh, kết quả lệnh, cài app, chép file, chạm màn hình qua scrcpy. `activity.quiet` là những dịch vụ không tính, ví dụ logcat của Android Studio đang mở. `activity.busy` là việc giữ device suốt lúc chạy dù không in ra gì, ví dụ `am instrument`. Dữ liệu mà adb mã hóa (wireless debugging dùng mã ghép nối) thì không đọc được: khi đó chỉ tính những gì máy tính gửi đi, nên hãy chọn thời gian dài hơn cho test dài.
 

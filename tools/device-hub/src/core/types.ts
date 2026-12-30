@@ -11,6 +11,7 @@ export interface Field {
   label: Text;
   hint?: Text;
   placeholder?: string;
+  /** What can be chosen. A text field only suggests them, any other text is fine too. */
   options?: { value: string; label: Text }[];
   default?: Value;
   required?: boolean;
@@ -58,6 +59,7 @@ export interface AppConfig {
   languages: Record<string, string>;
   defaultLanguage: string;
   nav: { module: string; aside?: boolean }[];
+  /** Suggested while someone types the site of a device. Names that are in use are suggested by themselves. */
   sites: string[];
   limits: { parallelDownloads: number };
   /** Set by the server of `hub/`: use it instead of the demo data. */
@@ -97,6 +99,10 @@ export interface Device {
   state?: string;
   /** Who has the device now. Nobody else can connect to it until this ends. */
   lease?: Lease;
+  /** Somebody who asks the user of the device to hand it over. Without an answer until `endsAt` it means no. */
+  borrow?: { id: string; user: string; host: string; minutes: number; endsAt: number };
+  /** Only in the proxy: this computer is the one who asks. */
+  asking?: boolean;
   /** Only in the proxy, for a device that this computer has. */
   local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string; screen: "" | "starting" | "open" | "failed" | "missing"; screenNote: string };
 }

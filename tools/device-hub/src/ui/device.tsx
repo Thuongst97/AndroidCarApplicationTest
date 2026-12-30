@@ -10,7 +10,7 @@ import { MANY } from "./fields";
 import { Icon } from "./icons";
 import { DeviceState, LeaseLine, LeaseMeter } from "./lease";
 
-/** The screen of a device is the only colourful thing on a page. It stays whole and on a dark mat. */
+/** The screen of a device is the only colourful thing on a page. It stays whole and on a quiet mat. */
 export function Screen({ device, large }: { device: Device; large?: boolean }) {
   const { config, t, text } = useApp();
   const { screen, label } = deviceType(config, device.typeId);
@@ -35,6 +35,19 @@ export function DeviceCard({ device }: { device: Device }) {
   </div></>;
 }
 
+/** The shape of its screen, and in its colour whether the device is free. */
+export function Sketch({ device, size }: { device: Device; size?: boolean }) {
+  const { config } = useApp();
+  const { screen, icon } = deviceType(config, device.typeId);
+  return <div className={["sketch", !device.online ? "away" : device.lease && !device.local && "busy"].filter(Boolean).join(" ")} aria-hidden="true"><i style={{ "--ratio": screen.width / screen.height } as CSSProperties}><Icon name={icon} />{size && <span className="small num">{screen.width} × {screen.height}</span>}</i></div>;
+}
+/** The device that this person has now: its screen on the left, time and address on the right. */
+export function MyDevice({ device, screen, actions, foot, children }: { device: Device; screen: ReactNode; actions: ReactNode; foot: ReactNode; children: ReactNode }) {
+  const { config, text } = useApp();
+  return <section className="mine"><div className="stage"><Sketch size device={device} /><div className="do">{screen}</div></div>
+    <div className="about"><div className="panel-head"><div><div className="row"><h2>{device.name}</h2><DeviceState device={device} /></div><p className="muted small">{[device.model || text(deviceType(config, device.typeId).label), device.android && `Android ${device.android}`, device.site].filter(Boolean).join(" · ")}</p></div><div className="row">{actions}</div></div>{children}<div className="panel-foot">{foot}</div></div>
+  </section>;
+}
 /** The first cell of a table of devices. */
 export function DeviceName({ device }: { device: Device }) {
   const { config, text } = useApp();
@@ -45,12 +58,12 @@ export function DeviceName({ device }: { device: Device }) {
 export function DeviceUnit({ device, to, action }: { device: Device; to?: string; action?: ReactNode }) {
   const { config, text } = useApp();
   const type = deviceType(config, device.typeId);
-  return <div className="unit">
-    <div className="who"><span className="mark-icon"><Icon name={type.icon} /></span><Two first={<h3>{to ? <a className="plain cover" href={to}>{device.name}</a> : device.name}</h3>} second={[text(type.label), device.site].filter(Boolean).join(", ")} /></div>
+  return <><Sketch device={device} /><div className="unit">
+    <div className="who"><Two first={<h3>{to ? <a className="plain cover" href={to}>{device.name}</a> : device.name}</h3>} second={[device.model || text(type.label), device.android && `Android ${device.android}`, device.site].filter(Boolean).join(" · ")} /></div>
     <span className="row tight"><DeviceState device={device} />{device.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}</span>
-    {device.lease ? <LeaseMeter lease={device.lease} /> : <Muted>{[device.model, device.android && `Android ${device.android}`, device.serial].filter(Boolean).join(" · ")}</Muted>}
+    {device.lease && <LeaseMeter lease={device.lease} />}
     {action && <div className="do">{action}</div>}
-  </div>;
+  </div></>;
 }
 
 /** Choose one or many devices. `blocked` says why a device cannot take part, and the reason is shown on it. */
