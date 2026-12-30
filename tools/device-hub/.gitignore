@@ -1,6 +1,8 @@
 node_modules/
 dist/
-release/
+# release/ is in the repository, ready to run. What a server adds there is not.
+release/data/
+release/downloads/scrcpy-*/
 hub/data/
 hub/internal/proxy/web/*
 !hub/internal/proxy/web/README.txt

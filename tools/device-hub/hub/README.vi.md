@@ -16,6 +16,8 @@ scrcpy                 127.0.0.1:15555         ai đang giữ gì           USB 
 
 ## 1. Build một lần
 
+Bỏ qua bước này nếu dùng bản đã build sẵn trong repo, thư mục `tools/device-hub/release/`.
+
 Cần Node 22+ và Go 1.26+. Trong `tools/device-hub`:
 
 ```
@@ -55,6 +57,7 @@ Một số máy chặn chương trình tên `adb`. Mở **Cấu hình** của pr
 
 - **Mở màn hình** trên trang hoặc trong menu ở khay sẽ mở device bằng [scrcpy](https://github.com/Genymobile/scrcpy).
 - **Tự mở màn hình khi device kết nối lại** (trên trang, trong cấu hình và menu ở khay) mở scrcpy mỗi lần kết nối: khi bạn nhận device, và sau khi device khởi động lại hoặc lỏng cáp.
+- Sau khi khởi động lại, proxy đợi Android khởi động xong, tối đa 5 phút, rồi mới mở màn hình.
 - Proxy kiểm tra kết nối mỗi 2 giây, hiện trạng thái, và báo khi mất device cũng như khi có lại.
 - Chỉ xem thì không tính là hoạt động, chạm thì có. Nếu chỉ xem, bấm **Tôi vẫn đang dùng**.
 

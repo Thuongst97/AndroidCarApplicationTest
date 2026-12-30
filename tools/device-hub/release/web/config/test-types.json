@@ -1,0 +1,107 @@
+[
+  {
+    "id": "compose-ui",
+    "group": "functional",
+    "label": "Compose UI test",
+    "description": { "vi": "Chạy instrumentation test của app, báo cáo Robot Framework", "en": "Instrumentation tests of the app, with a Robot Framework report" },
+    "icon": "cases",
+    "minutes": 8,
+    "result": "cases",
+    "steps": [ { "vi": "Cài app và test APK", "en": "Install app and test APK" }, { "vi": "Chạy test", "en": "Run tests" }, { "vi": "Lấy báo cáo", "en": "Collect report" } ],
+    "fields": [
+      { "id": "module", "kind": "select", "label": "Module", "default": "manual", "options": [ { "value": "manual", "label": ":manual" }, { "value": "app", "label": ":app" } ] },
+      { "id": "suite", "kind": "segments", "label": { "vi": "Bộ test", "en": "Suite" }, "default": "all", "options": [ { "value": "smoke", "label": "Smoke" }, { "value": "all", "label": { "vi": "Tất cả", "en": "All" } }, { "value": "filter", "label": { "vi": "Lọc", "en": "Filter" } } ] },
+      { "id": "filter", "kind": "text", "label": { "vi": "Lọc theo class hoặc package", "en": "Class or package filter" }, "placeholder": "com.example.HomeScreenTest", "required": true, "mono": true, "showIf": { "field": "suite", "is": "filter" } },
+      { "id": "retry", "kind": "number", "label": { "vi": "Chạy lại khi FAIL", "en": "Retries after FAIL" }, "default": 1, "min": 0, "max": 5 },
+      { "id": "video", "kind": "toggle", "label": { "vi": "Quay video từng test", "en": "Record a video of each test" }, "default": true }
+    ]
+  },
+  {
+    "id": "ui-match",
+    "group": "visual",
+    "label": "UI Match",
+    "description": { "vi": "So màn hình trên device với thiết kế Figma", "en": "Compares the screens on the device with the Figma design" },
+    "icon": "compare",
+    "minutes": 6,
+    "result": "score",
+    "steps": [ { "vi": "Mở màn hình", "en": "Open screens" }, { "vi": "Chụp ảnh", "en": "Capture" }, { "vi": "So với Figma", "en": "Compare with Figma" } ],
+    "fields": [
+      { "id": "screens", "kind": "multi", "label": { "vi": "Màn hình cần so", "en": "Screens to compare" }, "default": ["home", "climate", "media"], "required": true, "width": "full", "options": [ { "value": "home", "label": "home_default" }, { "value": "climate", "label": "climate_default" }, { "value": "media", "label": "media_playing" }, { "value": "seats", "label": "seats_massage" } ] },
+      { "id": "threshold", "kind": "number", "label": { "vi": "Ngưỡng PASS", "en": "PASS threshold" }, "default": 95, "min": 50, "max": 100, "unit": "%" }
+    ]
+  },
+  {
+    "id": "robot",
+    "group": "functional",
+    "label": "Robot Framework",
+    "description": { "vi": "Kịch bản đầu cuối, từ mở app tới kiểm tra kết quả", "en": "End to end scenarios, from opening the app to checking the result" },
+    "icon": "robot",
+    "minutes": 15,
+    "result": "cases",
+    "steps": [ { "vi": "Chuẩn bị device", "en": "Prepare device" }, { "vi": "Chạy kịch bản", "en": "Run scenarios" }, { "vi": "Lấy báo cáo", "en": "Collect report" } ],
+    "fields": [
+      { "id": "path", "kind": "text", "label": { "vi": "Thư mục kịch bản", "en": "Scenario folder" }, "default": "robot-tests", "required": true, "mono": true },
+      { "id": "tags", "kind": "text", "label": { "vi": "Tag", "en": "Tags" }, "placeholder": "smoke AND NOT slow", "mono": true }
+    ]
+  },
+  {
+    "id": "boot-time",
+    "group": "performance",
+    "label": { "vi": "Thời gian khởi động", "en": "Boot time" },
+    "description": { "vi": "Khởi động lại nhiều lần và đo tới khi màn chính hiện", "en": "Restarts many times and measures until the home screen shows" },
+    "icon": "gauge",
+    "minutes": 10,
+    "result": "metric",
+    "unit": "s",
+    "steps": [ { "vi": "Khởi động lại", "en": "Restart" }, { "vi": "Đo", "en": "Measure" }, { "vi": "Tính kết quả", "en": "Calculate" } ],
+    "fields": [
+      { "id": "times", "kind": "number", "label": { "vi": "Số lần", "en": "Repeats" }, "default": 10, "min": 1, "max": 100 },
+      { "id": "limit", "kind": "number", "label": { "vi": "Tối đa", "en": "Limit" }, "default": 25, "min": 1, "max": 300, "unit": "s" },
+      { "id": "cold", "kind": "toggle", "label": { "vi": "Tắt nguồn hẳn giữa các lần", "en": "Power off between repeats" }, "default": false }
+    ]
+  },
+  {
+    "id": "monkey",
+    "group": "stability",
+    "label": "Monkey",
+    "description": { "vi": "Chạm ngẫu nhiên để tìm crash và ANR", "en": "Random touches to find crashes and ANRs" },
+    "icon": "pointer",
+    "minutes": 30,
+    "result": "cases",
+    "steps": [ { "vi": "Khóa app", "en": "Pin app" }, { "vi": "Chạm ngẫu nhiên", "en": "Random touches" }, { "vi": "Tìm crash", "en": "Look for crashes" } ],
+    "fields": [
+      { "id": "package", "kind": "text", "label": "Package", "placeholder": "com.example.manual", "required": true, "default": "com.example.manual", "mono": true },
+      { "id": "events", "kind": "number", "label": { "vi": "Số thao tác", "en": "Events" }, "default": 50000, "min": 100, "max": 1000000, "step": 100 },
+      { "id": "seed", "kind": "number", "label": "Seed", "default": 42, "min": 0, "hint": { "vi": "Cùng seed thì lặp lại được lỗi", "en": "The same seed repeats a failure" } }
+    ]
+  },
+  {
+    "id": "cts",
+    "group": "platform",
+    "label": "CTS / VTS",
+    "description": { "vi": "Bộ test tương thích của Android", "en": "Compatibility tests of Android" },
+    "icon": "shield",
+    "minutes": 90,
+    "result": "cases",
+    "deviceTypes": ["avn-wide", "cdc-ecu", "emulator"],
+    "steps": [ { "vi": "Chuẩn bị tradefed", "en": "Prepare tradefed" }, { "vi": "Chạy module", "en": "Run modules" }, { "vi": "Lấy báo cáo", "en": "Collect report" } ],
+    "fields": [
+      { "id": "plan", "kind": "segments", "label": { "vi": "Bộ", "en": "Plan" }, "default": "cts", "options": [ { "value": "cts", "label": "CTS" }, { "value": "vts", "label": "VTS" }, { "value": "gts", "label": "GTS" } ] },
+      { "id": "modules", "kind": "textarea", "label": { "vi": "Module, mỗi dòng một module", "en": "Modules, one per line" }, "placeholder": "CtsMediaTestCases", "mono": true, "width": "full", "hint": { "vi": "Để trống là chạy tất cả", "en": "Leave empty to run all" } }
+    ]
+  },
+  {
+    "id": "command",
+    "group": "platform",
+    "label": { "vi": "Lệnh tùy ý", "en": "Custom command" },
+    "description": { "vi": "Chạy script riêng, exit code 0 là PASS", "en": "Your own script, exit code 0 means PASS" },
+    "icon": "terminal",
+    "minutes": 5,
+    "result": "exit",
+    "steps": [ { "vi": "Chạy lệnh", "en": "Run command" } ],
+    "fields": [
+      { "id": "script", "kind": "textarea", "label": { "vi": "Lệnh", "en": "Command" }, "default": "./scripts/check.sh {serial}", "required": true, "mono": true, "width": "full", "hint": { "vi": "{serial} được thay bằng device đang chạy", "en": "{serial} is replaced by the device" } },
+      { "id": "timeout", "kind": "number", "label": { "vi": "Dừng sau", "en": "Stop after" }, "default": 10, "min": 1, "max": 600, "unit": { "vi": "phút", "en": "min" } }
+    ]
+  }
+]

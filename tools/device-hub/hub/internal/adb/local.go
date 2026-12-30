@@ -104,6 +104,21 @@ func (l *Local) open(transport, service string) (net.Conn, error) {
 	c.SetDeadline(time.Time{})
 	return c, nil
 }
+
+// Booted tells whether Android has finished starting. adb answers long before that.
+func (l *Local) Booted(serial string) bool {
+	c, err := l.dial()
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(10 * time.Second))
+	if ask(c, "host:transport:"+serial) != nil || ask(c, "shell:getprop sys.boot_completed") != nil {
+		return false
+	}
+	data, _ := io.ReadAll(io.LimitReader(c, 1<<10))
+	return strings.TrimSpace(string(data)) == "1"
+}
 func (l *Local) shell(transport, command string) (string, error) {
 	c, err := l.open(transport, "shell:"+command)
 	if err != nil {

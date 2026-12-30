@@ -98,7 +98,7 @@ export interface Device {
   /** Who has the device now. Nobody else can connect to it until this ends. */
   lease?: Lease;
   /** Only in the proxy, for a device that this computer has. */
-  local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string; screen: "" | "open" | "failed" | "missing"; screenNote: string };
+  local?: { address: string; adb: "connected" | "waiting" | "failed" | "missing"; note: string; screen: "" | "starting" | "open" | "failed" | "missing"; screenNote: string };
 }
 /** All times are of the clock of the server. */
 export interface Lease {

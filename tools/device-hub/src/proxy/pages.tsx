@@ -54,7 +54,7 @@ function Mine({ device }: { device: Device }) {
   const { address, adb, note, screen, screenNote } = device.local!;
   const lease = device.lease;
   return <Panel title={device.name} about={[device.model, device.site].filter(Boolean).join(", ")} actions={<>
-    <Button icon="window" disabled={adb !== "connected" || screen === "open"} onClick={() => void run(api.openScreen(device.id))}>{t(screen === "open" ? "proxy.screenOpen" : "proxy.screen")}</Button>
+    <Button icon="window" disabled={adb !== "connected" || screen === "open" || screen === "starting"} onClick={() => void run(api.openScreen(device.id))}>{t(screen === "open" ? "proxy.screenOpen" : screen === "starting" ? "proxy.screenStarting" : "proxy.screen")}</Button>
     <Button icon="plus" onClick={() => void run(api.extend(device.id, 30))}>{t("proxy.extend")}</Button>
     <Button icon="stop" look="primary" onClick={() => void run(api.release(device.id))}>{t("proxy.release")}</Button>
   </>}>
