@@ -65,7 +65,7 @@ def test_find_by_position_uses_model_coordinates():
 
 
 def test_only_the_newest_picture_and_two_screens_are_sent():
-    a, llm = agent(FakeApp(), *[("wait", {"seconds": 0})] * 4, ("finish", {"status": "blocked", "reason": ""}))
+    a, llm = agent(FakeApp(), *[("wait", {"seconds": i}) for i in (0, 0.01, 0.02, 0.03)], ("finish", {"status": "blocked", "reason": ""}))
     a.run("the task")
     messages = llm.asked[-1][0]
     assert sum(images for *_, images in messages) == 1 and messages[-1][2] == 1
@@ -114,3 +114,9 @@ def test_every_prompt_is_complete():
         system = llm.asked[0][0][0][1]
         assert "{" not in system and "It is a car." in system
         assert ("tap_xy" in system) == (mode == "do")
+
+
+def test_a_model_that_goes_in_circles_is_stopped():
+    a, _ = agent(FakeApp(), *[("scroll", {"direction": "down"})] * 9)
+    result = a.run("the delete button of Profile9", "find")
+    assert (result.status, result.steps) == ("blocked", 4) and "without an effect" in result.reason

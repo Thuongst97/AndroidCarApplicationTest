@@ -14,6 +14,7 @@ PROMPTS = Path(__file__).parent / "prompts"
 SEEN = {"type": "array", "items": {"type": "string"}, "description": "exact texts from the element lists that prove it"}
 IN_PICTURE = string("what the picture shows, only when no element text can prove it")
 MAX_BAD_ANSWERS = 3
+MAX_REPEATS = 3  # the same action again, after the hint, with an unchanged screen
 
 TASK = {"do": "Task", "verify": "Statement to check", "get": "Value to read", "find": "Element to find"}
 
@@ -181,6 +182,10 @@ class Agent:
                 text += "\nYou did this several times without an effect. Try another way, or finish."
             step.result = text
             self.on_step(step)
+            if repeats >= MAX_REPEATS:
+                result.seconds = time.monotonic() - start
+                result.reason = f"{action} was repeated without an effect. The last thought: {step.thought}"
+                return result
             run.messages.append(Message("tool", text, tool_call_id=call.id))
             self._add_screen(run, "The screen now:")
 
