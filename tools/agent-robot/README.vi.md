@@ -49,6 +49,10 @@ Test fail với `FAILED:` khi app sai, và với `BLOCKED:` khi agent không tes
 
 Nên dùng cái nào: với giá trị chính xác, để agent đọc và để Robot Framework so sánh (`Agent Get` và `Should Be Equal`). Một `Agent Click` gọi LLM ít hơn `Agent Do` và dễ lặp lại hơn.
 
+### Nhiều item giống nhau
+
+Nói rõ item nằm ở hàng nào hoặc vị trí nào: `Agent Click    nút xoá của Profile2`, hoặc `nút xoá thứ ba từ trên xuống`. Agent được cho biết chữ nằm cạnh mỗi icon và thứ tự của nó trong cột, còn một ảnh thứ hai phóng to từng icon không có tên. Khi chỉ ảnh mới cho biết điều này (không có id, chữ hay mô tả) thì LLM phải xem được ảnh.
+
 ## Trong test Appium đang có
 
 Chỉ thay dòng không ổn định:

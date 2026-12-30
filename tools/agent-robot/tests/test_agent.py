@@ -103,6 +103,8 @@ def test_find_wants_number_and_name_of_the_same_element():
     a, llm = agent(FakeApp(), passed(element=1, name="Climate"), passed(element=2, name="Climate"))
     assert a.run("the Climate app", "find").element.label == "Climate"
     assert 'Element 1 is Button "Media", not "Climate"' in llm.asked[1][0][-1][1]
+    # A description in the words of the model does not point to another element.
+    assert agent(FakeApp(), passed(element=1, name="music symbol"))[0].run("music", "find").steps == 1
 
 
 def test_every_prompt_is_complete():

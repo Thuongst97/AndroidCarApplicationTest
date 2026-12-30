@@ -49,6 +49,10 @@ A test fails with `FAILED:` when the app is wrong and with `BLOCKED:` when the a
 
 Which one to use: for exact values, let the agent read and let Robot Framework compare (`Agent Get` and `Should Be Equal`). One `Agent Click` needs fewer model calls than an `Agent Do`, and is easier to repeat.
 
+### Several items that look the same
+
+Say in which row or place the item is: `Agent Click    the delete button of Profile2`, or `the third delete button from the top`. The agent gets the text beside each icon and its place in the column, and a second picture shows every icon without a name enlarged. When only the picture shows that (no id, text or description), the model must be able to see pictures.
+
 ## In an existing Appium test
 
 Replace only the unstable line:

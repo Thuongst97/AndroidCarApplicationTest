@@ -56,3 +56,43 @@ def test_describe_and_picture():
     assert '2: Button "Climate" [clickable] at 300,50' in screen.describe()
     assert screen.jpeg() != screen.jpeg(marks=False)
     assert screen.shows("climate") and not screen.shows("radio") and not screen.shows(" ")
+
+
+def test_icons_without_names_are_told_apart_by_their_row():
+    body = ""
+    for i, name in enumerate(("Jazz", "Rock", "Pop")):
+        y = 100 * i
+        body += (node("TextView", name, (0, y + 20, 200, y + 80)) + node("ImageButton", "", (300, y, 400, y + 100), click=True)
+                 + node("ImageButton", "", (400, y, 500, y + 100), click=True))
+    elements = parse_tree(tree(body), 500, 300)
+    icons = [e for e in elements if e.cls.endswith("ImageButton")]
+    assert [(e.near, e.alike) for e in icons] == [
+        (n, f"{i} of 3 in this column") for i, n in enumerate(("Jazz", "Rock", "Pop"), 1) for _ in range(2)]
+    assert str(icons[3]) == 'ImageButton beside "Rock" (2 of 3 in this column)'
+    assert icons[3].is_called("the delete button of Rock") and not icons[3].is_called("Rock2")
+    assert icons[3].is_called("Rock") and not icons[3].is_called("Jazz")
+
+
+def test_a_button_with_its_own_name_needs_no_help():
+    (text, button) = parse_tree(tree(node("TextView", "Title", (0, 0, 50, 50)) + node("Button", "OK", (50, 0, 99, 50), click=True)), 100, 100)
+    assert str(button) == 'Button "OK"'
+
+
+def test_icon_in_a_row_that_is_itself_a_button():
+    inner = node("TextView", "Jazz", (0, 0, 50, 40)) + node("ImageButton", "", (60, 0, 90, 40), click=True)
+    icon = parse_tree(tree(node("View", "", (0, 0, 100, 40), click=True, inner=inner)), 100, 100)[-1]
+    assert (icon.near, icon.alike) == ("Jazz", "")
+
+
+def test_same_pictures_get_the_same_letter():
+    from PIL import ImageDraw
+    image, body = Image.new("RGB", (500, 300)), ""
+    draw = ImageDraw.Draw(image)
+    for y in (0, 100, 200):
+        draw.line((310, y + 10, 330, y + 30), fill="white", width=3)
+        draw.rectangle((410, y + 10, 430, y + 30), fill="white")
+        body += (node("ImageButton", "", (300, y, 340, y + 40), click=True) + node("ImageButton", "", (400, y, 440, y + 40), click=True))
+    screen = Screen(image, parse_tree(tree(body), 500, 300))
+    assert [e.icon for e in screen.elements] == ["A", "B"] * 3
+    assert "ImageButton icon B" in screen.describe() and screen.icon_sheet()
+    assert Screen(FakeApp().screenshot(), parse_tree(FakeApp().xml(), 800, 480)).icon_sheet() is None

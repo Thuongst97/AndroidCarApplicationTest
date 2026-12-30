@@ -186,8 +186,12 @@ class Agent:
 
     def _add_screen(self, run: _Run, intro: str) -> None:
         run.seen.append(run.screen)
+        more = ""
         images = [run.screen.jpeg()] if self.llm.supports_images else []
-        run.messages.append(Message("user", f"{intro}\n\n{run.screen.describe()}", images))
+        if images and run.screen.icons:
+            images.append(run.screen.icon_sheet())
+            more = "\nThe second picture shows the icons without a name, enlarged."
+        run.messages.append(Message("user", f"{intro}{more}\n\n{run.screen.describe()}", images))
         run.screens.append((len(run.messages) - 1, intro))
         # Old screens cost many tokens and their element numbers mislead the model.
         for index, _ in run.screens[:-1]:
@@ -210,7 +214,8 @@ class Agent:
                 if element is not None:
                     result.element = run.screen.element(element)
                     # Catches a model that means the right element and gives the wrong number.
-                    if name and not result.element.is_called(str(name)):
+                    if name and not result.element.is_called(str(name)) and any(
+                            e.is_called(str(name)) for e in run.screen.elements):
                         raise ValueError(f'Element {element} is {result.element}, not "{name}". Give the number and the '
                                          "name of the same element, or status blocked.")
                 elif x is not None and y is not None:
@@ -239,7 +244,7 @@ def finish_tool(mode: str) -> Tool:
         properties["value"] = string("the value that was asked for")
     if mode == "find":
         properties |= {"element": {"type": "integer", "description": "number of the element"},
-                       "name": string("its text or id, copied from the list"), "x": number(""), "y": number("")}
+                       "name": string("its text, id or beside text, copied from the list"), "x": number(""), "y": number("")}
     else:
         properties |= {"seen": SEEN, "seen_in_picture": IN_PICTURE}
     return Tool("finish", "Give the result. This ends the task.", params(("status", "reason"), **properties), lambda: "")
