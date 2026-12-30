@@ -4,10 +4,10 @@ Cách làm một trang có giao diện và cách dùng giống UI Match và Devi
 
 ## 1. Nguyên tắc
 
-1. **Trang trung tính, nội dung mới có màu.** Trang chỉ có xám, trắng và gần đen. Màn hình device là thứ duy nhất nhiều màu, đặt trên nền tối.
-2. **Mỗi màu một nghĩa.** Xanh lá là đạt, đỏ là không đạt, vàng nâu là lỗi hệ thống, xanh ngọc là đang chọn hoặc đang chạy, xanh dương đậm là tiến độ.
+1. **Trang trung tính, nội dung mới có màu.** Trang chỉ có xám nhạt và trắng, trên cùng là một hàng tối có tên app, các tab và người đang dùng. Xanh dương đậm là thứ bấm được hoặc đang chọn. Màn hình device là thứ duy nhất nhiều màu, đặt trên nền tối.
+2. **Mỗi màu một nghĩa.** Xanh lá là đạt, đỏ là không đạt, vàng nâu là lỗi hệ thống, xanh dương đậm là đang chọn, đang chạy và tiến độ.
 3. **Không bao giờ chỉ dùng màu.** Trạng thái luôn có icon và chữ: `✓ PASS`, `✕ FAIL`.
-4. **Mỗi trang một nút chính**, màu đen, nói rõ việc sẽ làm: "Chạy test", không phải "OK".
+4. **Mỗi trang một nút chính**, màu xanh dương đậm, nói rõ việc sẽ làm: "Chạy test", không phải "OK".
 5. **Menu nằm trên cùng**, để màn hình xe rất rộng có đủ chiều ngang.
 6. **Mặc định là nhiều.** Danh sách có tìm, lọc, chọn nhiều dòng. Form nhận nhiều device, nhiều image, nhiều test.
 7. **Nói rõ lý do.** Thứ không chọn được vẫn hiện, kèm lý do. Ô nhập sai thì nói cần sửa gì.
@@ -35,7 +35,7 @@ Mọi tab chỉ gồm bốn kiểu này. Chọn kiểu trước khi viết code.
 
 ![Tổng quan](docs/images/overview.webp)
 
-**Danh sách**: `PageHead` với một nút "... mới", `Tiles` nếu con số có ích, rồi `Collection`.
+**Danh sách**: `PageHead tab` (thanh tab đã ghi tên nên trang không lặp lại) với một nút "... mới", `Tiles` nếu con số có ích, rồi `Collection`.
 
 ![Danh sách](docs/images/devices.webp)
 
@@ -52,6 +52,7 @@ Mọi tab chỉ gồm bốn kiểu này. Chọn kiểu trước khi viết code.
 | Thành phần | Dùng cho |
 |---|---|
 | `PageHead`, `Panel`, `Stack`, `Row`, `Split` | bố cục trang |
+| `Cells`, `PanelFoot` | panel của một việc đang chạy: các con số cạnh nhau, thiết lập ở dưới |
 | `Button`, `Segments`, `Menu`, `Dialog` | hành động; `Segments` khi chọn một trong 2 đến 6 thứ |
 | `StatusPill`, `Online`, `Tag`, `Count`, `Progress`, `Steps` | trạng thái |
 | `Tiles`, `Facts`, `Items`, `Notice`, `Empty` | thông tin |

@@ -14,7 +14,9 @@ export interface Column<T> {
   hidden?: boolean;
   right?: boolean;
 }
-export interface Filter<T> { id: string; label: string; options: { value: string; label: string }[]; match(row: T, value: string): boolean }
+export interface Filter<T> { id: string; label: string; options: { value: string; label: string }[]; match(row: T, value: string): boolean;
+  /** Shown as buttons with numbers instead of a menu. For the one filter that people use most. */
+  quick?: boolean }
 interface Props<T extends { id: string }> {
   /** The browser remembers columns and view under this name. */
   name: string;
@@ -27,13 +29,15 @@ interface Props<T extends { id: string }> {
   to?(row: T): string;
   /** Buttons for the chosen rows. Without it there are no checkboxes. */
   actions?(rows: T[], clear: () => void): ReactNode;
+  /** The view until the user chooses one. Small screens start with cards. */
+  start?: "cards" | "table";
   empty: { icon: string; title: string; action?: ReactNode };
 }
 
 /** The list of every page: search, filters, cards or table, choice of columns, sorting, and actions on many rows. */
-export function Collection<T extends { id: string }>({ name, rows, columns, filters = [], search, card, to, actions, empty }: Props<T>) {
+export function Collection<T extends { id: string }>({ name, rows, columns, filters = [], search, card, to, actions, start = "cards", empty }: Props<T>) {
   const { t } = useApp();
-  const [view, setView] = useSaved<"cards" | "table">(`${name}.view`, card ? "cards" : "table");
+  const [view, setView] = useSaved<"cards" | "table">(`${name}.view`, card && (start === "cards" || window.innerWidth < 800) ? "cards" : "table");
   const [hidden, setHidden] = useSaved<string[]>(`${name}.hidden`, columns.filter((column) => column.hidden).map((column) => column.id));
   const [sort, setSort] = useSaved<{ id: string; down: boolean } | null>(`${name}.sort`, null);
   const [query, setQuery] = useState("");
@@ -59,8 +63,9 @@ export function Collection<T extends { id: string }>({ name, rows, columns, filt
   const box = (row: T) => <input type="checkbox" checked={chosen.has(row.id)} aria-label={t("list.choose")} onChange={() => toggle(row.id)} />;
   return <section className="collection">
     {(search || filters.length > 0 || card) && <div className="tools">
+      {filters.filter((filter) => filter.quick).map((filter) => <Segments key={filter.id} label={filter.label} value={picked[filter.id] ?? ""} options={[{ value: "", label: t("list.all"), count: rows.length }, ...filter.options.map((option) => ({ ...option, count: rows.filter((row) => filter.match(row, option.value)).length }))]} onChange={(value) => setPicked({ ...picked, [filter.id]: value })} />)}
       {search && <SearchBox value={query} onChange={setQuery} />}
-      {filters.map((filter) => <select key={filter.id} aria-label={filter.label} value={picked[filter.id] ?? ""} onChange={(event) => setPicked({ ...picked, [filter.id]: event.target.value })}><option value="">{filter.label}: {t("list.all")}</option>{filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>)}
+      {filters.filter((filter) => !filter.quick).map((filter) => <select key={filter.id} aria-label={filter.label} value={picked[filter.id] ?? ""} onChange={(event) => setPicked({ ...picked, [filter.id]: event.target.value })}><option value="">{filter.label}: {t("list.all")}</option>{filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>)}
       <span className="gap" />
       {card && <Segments label={t("list.view")} value={view} options={[{ value: "cards", label: t("list.cards"), icon: "overview" }, { value: "table", label: t("list.table"), icon: "list" }]} onChange={setView} />}
       {!asCards && <Menu end icon="columns" label={t("list.columns")}>{columns.map((column) => <label key={column.id} className="menu-item"><span className="row"><input type="checkbox" checked={!hidden.includes(column.id)} disabled={visible.length === 1 && visible[0].id === column.id} onChange={() => setHidden(hidden.includes(column.id) ? hidden.filter((id) => id !== column.id) : [...hidden, column.id])} />{column.label}</span></label>)}</Menu>}

@@ -26,7 +26,7 @@ export function LeftBar({ lease }: { lease: Lease }) {
   const part = Math.max(0, Math.min(100, rest / (lease.endsAt - lease.startedAt) * 100));
   return <div className="bar" role="progressbar" aria-label={t("lease.left")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part)}><div style={{ width: `${part}%` }} /></div>;
 }
-const Person = ({ name }: { name: string }) => <span className="person"><i aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</i><b>{name}</b></span>;
+export const Person = ({ name }: { name: string }) => <span className="person"><i aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</i><b>{name}</b></span>;
 /** Who has a device, and for how long. In a table. */
 export function LeaseLine({ lease }: { lease: Lease }) {
   const { t } = useApp();

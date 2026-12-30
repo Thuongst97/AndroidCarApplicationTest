@@ -24,9 +24,9 @@ export function Button({ children, icon, look, size, label, to, submit, disabled
   return <button type={submit ? "submit" : "button"} className={className} aria-label={label} title={label} disabled={disabled} aria-pressed={pressed} onClick={onClick}>{inside}</button>;
 }
 
-export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: string }[]; onChange(value: T): void }) {
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: string; count?: number }[]; onChange(value: T): void }) {
   return <div className="segments" role="group" aria-label={label}>
-    {options.map((option) => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.icon && <Icon name={option.icon} />}{option.label}</button>)}
+    {options.map((option) => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.icon && <Icon name={option.icon} />}{option.label}{option.count !== undefined && <span className="num">{option.count}</span>}</button>)}
   </div>;
 }
 
@@ -38,7 +38,7 @@ export function StatusPill({ status, kind }: { status: Status; kind?: JobKind })
 }
 export function Online({ online, label }: { online: boolean; label?: string }) {
   const { t } = useApp();
-  return <span className={`online ${online ? "yes" : "no"}`}><i />{label ?? t(online ? "device.online" : "device.offline")}</span>;
+  return <span className={`online ${online ? "yes" : "no"}`}><i /><span>{label ?? t(online ? "device.online" : "device.offline")}</span></span>;
 }
 /** Text to paste into a terminal. */
 export function CopyLine({ text }: { text: string }) {
@@ -72,20 +72,25 @@ export const Row = ({ children, end }: { children: ReactNode; end?: boolean }) =
 /** Main content on the left, side content on the right. One column on a small screen. */
 export const Split = ({ children, side }: { children: ReactNode; side: ReactNode }) => <div className="split"><div className="stack">{children}</div><aside className="stack">{side}</aside></div>;
 
-export function PageHead({ title, about, crumbs, status, actions }: { title: string; about?: ReactNode; crumbs?: { label: string; to: string }[]; status?: ReactNode; actions?: ReactNode }) {
+/** `tab` is for the first page of a tab: the tab already shows its name, so the title is only for screen readers. */
+export function PageHead({ title, tab, about, crumbs, status, actions }: { title: string; tab?: boolean; about?: ReactNode; crumbs?: { label: string; to: string }[]; status?: ReactNode; actions?: ReactNode }) {
   const { config } = useApp();
   useEffect(() => { document.title = `${title} · ${config.app.name}`; }, [title, config]);
+  if (tab) return <header className="page-head tab"><h1 className="hide">{title}</h1>{(about || actions) && <div className="head"><p>{about}</p>{actions && <div className="row">{actions}</div>}</div>}</header>;
   return <header className="page-head">
     {crumbs && <nav className="crumbs">{crumbs.map((crumb) => <span key={crumb.to}><a href={crumb.to}>{crumb.label}</a> / </span>)}{title}</nav>}
     <div className="head"><div><div className="row"><h1>{title}</h1>{status}</div>{about && <p>{about}</p>}</div>{actions && <div className="row">{actions}</div>}</div>
   </header>;
 }
-export function Panel({ title, about, count, actions, flush, children }: { title?: ReactNode; about?: ReactNode; count?: number; actions?: ReactNode; flush?: boolean; children: ReactNode }) {
-  return <section className={flush ? "panel flush" : "panel"}>
-    {title && <div className="panel-head"><div><h2>{title}{count !== undefined && <Count n={count} />}</h2>{about && <p className="muted small">{about}</p>}</div>{actions && <div className="row">{actions}</div>}</div>}
+export function Panel({ title, icon, about, count, actions, flush, slim, children }: { title?: ReactNode; icon?: string; slim?: boolean; about?: ReactNode; count?: number; actions?: ReactNode; flush?: boolean; children: ReactNode }) {
+  return <section className={["panel", flush && "flush", slim && "slim"].filter(Boolean).join(" ")}>
+    {title && <div className="panel-head"><div className={icon && "who"}>{icon && <span className="mark-icon"><Icon name={icon} /></span>}<div><h2>{title}{count !== undefined && <Count n={count} />}</h2>{about && <p className="muted small">{about}</p>}</div></div>{actions && <div className="row">{actions}</div>}</div>}
     {children}
   </section>;
 }
+/** Facts side by side with lines between them, for the panel of one thing that is running. */
+export const Cells = ({ items }: { items: { label: string; value: ReactNode }[] }) => <dl className="cells">{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
+export const PanelFoot = ({ children }: { children: ReactNode }) => <div className="panel-foot">{children}</div>;
 /** The numbers of a page. A zero stays grey, so that the eye goes to what happened. */
 export function Tiles({ items }: { items: { icon: string; value: ReactNode; label: string; tone?: "good" | "bad" | "warn" | "info"; to?: string }[] }) {
   return <div className="tiles">{items.map((item) => {

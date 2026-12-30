@@ -4,5 +4,7 @@ dist/
 release/data/
 release/downloads/scrcpy-*/
 hub/data/
+hub/internal/server/assets/*
+!hub/internal/server/assets/README.txt
 hub/internal/proxy/web/*
 !hub/internal/proxy/web/README.txt

@@ -2,6 +2,9 @@
 // milliseconds since 1970, by the clock of the server.
 package wire
 
+// ServerMark stands before the address of the server at the end of a downloaded proxy.
+const ServerMark = "\ndevice-hub-server="
+
 // Lease says who has a device. There is at most one for each device.
 type Lease struct {
 	ID        string `json:"id"`

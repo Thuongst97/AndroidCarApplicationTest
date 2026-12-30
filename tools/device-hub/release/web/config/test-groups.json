@@ -1,7 +1,0 @@
-[
-  { "id": "functional", "label": { "vi": "Chức năng", "en": "Functional" } },
-  { "id": "visual", "label": { "vi": "Giao diện", "en": "Visual" } },
-  { "id": "performance", "label": { "vi": "Hiệu năng", "en": "Performance" } },
-  { "id": "stability", "label": { "vi": "Độ ổn định", "en": "Stability" } },
-  { "id": "platform", "label": { "vi": "Nền tảng", "en": "Platform" } }
-]

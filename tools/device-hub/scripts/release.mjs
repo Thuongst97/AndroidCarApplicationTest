@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const servers = process.argv.slice(2).length ? process.argv.slice(2) : ["linux/amd64", "windows/amd64"];
 const run = (command, args, options = {}) => { console.log("$", command, ...args); execFileSync(command, args, { stdio: "inherit", shell: process.platform === "win32" && command.startsWith("np"), ...options }); };
@@ -12,12 +13,20 @@ const go = (system, name, out, flags = "") => {
 };
 // A server can run right in release/, so its device list, its settings and an added scrcpy stay.
 for (const old of ["web", "downloads/device-hub-proxy", "downloads/device-hub-proxy.exe"]) rmSync(join("release", old), { recursive: true, force: true });
-mkdirSync("release/downloads", { recursive: true });
+// The server carries the page and the proxies inside, so one file is enough on the test machine.
+const inside = "hub/internal/server/assets";
+for (const old of ["web", "proxy", "server.json"]) rmSync(join(inside, old), { recursive: true, force: true });
+mkdirSync(join(inside, "proxy"), { recursive: true });
+mkdirSync("release", { recursive: true });
 run("npx", ["tsc", "--noEmit"]);
-run("npx", ["vite", "build", "--outDir", "release/web"]);
+run("npx", ["vite", "build", "--outDir", `${inside}/web`, "--emptyOutDir"]);
 run("npx", ["vite", "build", "--mode", "proxy"]);
-go("windows/amd64", "device-hub-proxy", "downloads/device-hub-proxy", "-H=windowsgui");
-go("linux/amd64", "device-hub-proxy", "downloads/device-hub-proxy");
+for (const [system, file, flags] of [["windows/amd64", "device-hub-proxy.exe", "-H=windowsgui"], ["linux/amd64", "device-hub-proxy", ""]]) {
+  go(system, "device-hub-proxy", "device-hub-proxy", flags);
+  writeFileSync(join(inside, "proxy", `${file}.gz`), gzipSync(readFileSync(join("release", file)), { level: 9 }));
+  rmSync(join("release", file));
+}
+cpSync("hub/server.example.json", join(inside, "server.json"));
 for (const system of servers) go(system, "device-hub-server", `device-hub-server${servers.filter((other) => other.split("/")[0] === system.split("/")[0]).length > 1 ? `-${system.split("/")[1]}` : ""}`);
 if (!existsSync("release/server.json")) cpSync("hub/server.example.json", "release/server.json");
 else if (!readFileSync("release/server.json").equals(readFileSync("hub/server.example.json"))) console.log("kept release/server.json, it differs from hub/server.example.json");

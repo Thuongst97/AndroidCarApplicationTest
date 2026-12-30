@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -239,5 +240,29 @@ func TestScreenOpensAgain(t *testing.T) {
 		if ends := p.screenEnds(s, s.ctx, c.err, note, c.fails); ends != c.ends || s.mine.Screen != c.shows || (s.screen == nil) != ends {
 			t.Error(c.name, ends, s.mine.Screen)
 		}
+	}
+}
+
+func TestServerComesWithTheDownload(t *testing.T) {
+	folder := t.TempDir()
+	path, exe := filepath.Join(folder, "user", "proxy.json"), filepath.Join(folder, "proxy.exe")
+	os.WriteFile(exe, []byte("program"+wire.ServerMark+"http://10.0.0.5:8888"), 0o700)
+	s, err := loadFor(path, exe)
+	if err != nil || s.Server != "http://10.0.0.5:8888" {
+		t.Fatal(s, err)
+	}
+	s.Server, s.Name = "http://lab:8888", "An" // changed by hand, stays
+	s.save(path)
+	if s, _ = loadFor(path, exe); s.Server != "http://lab:8888" || s.Name != "An" {
+		t.Fatal(s)
+	}
+	os.WriteFile(exe, []byte("program"+wire.ServerMark+"http://10.0.0.6:8888"), 0o700) // a new download
+	if s, _ = loadFor(path, exe); s.Server != "http://10.0.0.6:8888" || s.Name != "An" {
+		t.Fatal(s)
+	}
+	os.WriteFile(exe, []byte("program"), 0o700)
+	os.WriteFile(filepath.Join(folder, "proxy.json"), []byte(`{"server":"http://10.0.0.7:8888"}`), 0o600)
+	if given := givenServer(exe); given != "http://10.0.0.7:8888" {
+		t.Fatal(given)
 	}
 }

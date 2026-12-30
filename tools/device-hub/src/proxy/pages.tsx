@@ -7,11 +7,11 @@ import { useFormat } from "../core/format";
 import { go, link } from "../core/router";
 import type { Device, Field, Values } from "../core/types";
 import type { Module } from "../modules";
-import { Button, CopyLine, Dialog, Muted, Notice, PageHead, Panel, Row, Stack, Tiles, Two } from "../ui/basic";
+import { Button, Cells, CopyLine, Dialog, Mono, Notice, Online, PageHead, Panel, PanelFoot, Row, Stack, Two } from "../ui/basic";
 import { Collection, type Column } from "../ui/collection";
 import { Form } from "../ui/fields";
-import { DeviceUnit } from "../ui/device";
-import { DeviceState, Left, LeaseLine, LeftBar } from "../ui/lease";
+import { DeviceName, DeviceUnit } from "../ui/device";
+import { DeviceState, LeaseMeter, Left, LeftBar, Person } from "../ui/lease";
 
 function useProxy() {
   const app = useApp();
@@ -48,27 +48,29 @@ function TakeDialog({ device, onClose }: { device?: Device; onClose(): void }) {
 }
 
 function Mine({ device }: { device: Device }) {
-  const { api, proxy, t, run } = useProxy();
+  const { api, config, proxy, t, text, run } = useProxy();
   // The name that this computer uses, without its folder.
   const tool = proxy?.adbFound.split(/[\\/]/).pop()?.replace(/\.exe$/i, "") ?? "adb";
   const { address, adb, note, screen, screenNote } = device.local!;
   const lease = device.lease;
-  return <Panel title={device.name} about={[device.model, device.site].filter(Boolean).join(", ")} actions={<>
-    <Button icon="window" disabled={adb !== "connected" || screen === "open" || screen === "starting"} onClick={() => void run(api.openScreen(device.id))}>{t(screen === "open" ? "proxy.screenOpen" : screen === "starting" ? "proxy.screenStarting" : "proxy.screen")}</Button>
+  const type = deviceType(config, device.typeId);
+  return <Panel flush icon={type.icon} title={device.name} about={[device.model || text(type.label), device.android && `Android ${device.android}`, device.site].filter(Boolean).join(" · ")} actions={<>
+    <Online online={adb === "connected"} label={t(adb === "connected" ? "proxy.connected" : "proxy.notConnected")} />
     <Button icon="plus" onClick={() => void run(api.extend(device.id, 30))}>{t("proxy.extend")}</Button>
-    <Button icon="stop" look="primary" onClick={() => void run(api.release(device.id))}>{t("proxy.release")}</Button>
+    <Button icon="stop" onClick={() => void run(api.release(device.id))}>{t("proxy.release")}</Button>
+    <Button icon="window" look="primary" disabled={adb !== "connected" || screen === "open" || screen === "starting"} onClick={() => void run(api.openScreen(device.id))}>{t(screen === "open" ? "proxy.screenOpen" : screen === "starting" ? "proxy.screenStarting" : "proxy.screen")}</Button>
   </>}>
-    <Stack>
-      {lease && <div className="mine">
-        <div className="clock"><Muted>{t("lease.left")}</Muted><Left big until={lease.endsAt} /><LeftBar lease={lease} /><Row>{lease.idleEndsAt ? <><Muted>{t("lease.idle")} <Left until={lease.idleEndsAt} /></Muted><Button size="small" look="quiet" icon="refresh" onClick={() => void run(api.touch(device.id))}>{t("proxy.touch")}</Button></> : <Muted>{t("lease.active")}</Muted>}</Row></div>
-        <div className="clock">{adb === "connected"
-          ? <><Muted>{t("proxy.use")}</Muted><CopyLine text={`${tool} -s ${address} shell`} /></>
-          : adb === "waiting" ? <Notice tone={device.online ? undefined : "warn"}>{t(device.online ? "adb.waiting" : "proxy.lost")}</Notice>
-          : <Notice tone="warn"><Row><Two first={t(adb === "failed" ? "proxy.adbFailed" : "proxy.adbMissing")} second={note === "unauthorized" ? t("proxy.allow") : note} />{adb === "failed" ? <Button size="small" icon="refresh" onClick={() => void run(api.connectAdb(device.id))}>{t("action.retry")}</Button> : <Button size="small" to={link("settings")}>{t("nav.settings")}</Button>}</Row></Notice>}
-          {(screen === "failed" || screen === "missing") && <Notice tone="warn"><Two first={t(screen === "failed" ? "proxy.screenFailed" : "problem.scrcpy")} second={screenNote} /></Notice>}
-          <Form prefix={`auto-${device.id}`} fields={[{ id: "on", kind: "toggle", label: t("proxy.autoScreen") }]} values={{ on: proxy?.autoScreen ?? false }} onChange={(values) => void run(api.settings({ autoScreen: values.on === true }))} /></div>
-      </div>}
-    </Stack>
+    {lease && <Cells items={[
+      { label: t("lease.left"), value: <><Left big until={lease.endsAt} /><LeftBar lease={lease} /></> },
+      { label: t("lease.idle"), value: lease.idleEndsAt ? <Row><Left big until={lease.idleEndsAt} /><Button size="small" icon="refresh" onClick={() => void run(api.touch(device.id))}>{t("proxy.touch")}</Button></Row> : <b>{t("lease.active")}</b> },
+      { label: t("proxy.use"), value: adb === "connected" ? <CopyLine text={`${tool} -s ${address} shell`} />
+        : adb === "waiting" ? <Notice tone={device.online ? undefined : "warn"}>{t(device.online ? "adb.waiting" : "proxy.lost")}</Notice>
+        : <Notice tone="warn"><Row><Two first={t(adb === "failed" ? "proxy.adbFailed" : "proxy.adbMissing")} second={note === "unauthorized" ? t("proxy.allow") : note} />{adb === "failed" ? <Button size="small" icon="refresh" onClick={() => void run(api.connectAdb(device.id))}>{t("action.retry")}</Button> : <Button size="small" to={link("settings")}>{t("nav.settings")}</Button>}</Row></Notice> },
+    ]} />}
+    <PanelFoot><Stack>
+      {(screen === "failed" || screen === "missing") && <Notice tone="warn"><Two first={t(screen === "failed" ? "proxy.screenFailed" : "problem.scrcpy")} second={screenNote} /></Notice>}
+      <Form prefix={`auto-${device.id}`} fields={[{ id: "on", kind: "toggle", label: t("proxy.autoScreen") }]} values={{ on: proxy?.autoScreen ?? false }} onChange={(values) => void run(api.settings({ autoScreen: values.on === true }))} />
+    </Stack></PanelFoot>
   </Panel>;
 }
 
@@ -79,34 +81,31 @@ function Devices() {
   if (!proxy?.server || !proxy.name) return <Settings first />;
   const typeName = (device: Device) => text(deviceType(config, device.typeId).label);
   const mine = data.devices.filter((device) => device.local);
-  const free = data.devices.filter((device) => device.online && !device.lease);
-  const used = data.devices.filter((device) => device.lease);
   const rank = (device: Device) => device.local ? 0 : device.lease ? 2 : device.online ? 1 : 3;
+  const others = data.devices.filter((device) => !device.local).sort((a, b) => rank(a) - rank(b));
   const take = (device: Device, size?: "small") => <Button size={size} icon="link" disabled={!!device.lease || !device.online || !data.connected} onClick={() => setTaking(device)}>{t("proxy.take")}</Button>;
+  const canTake = (device: Device) => device.online && !device.lease;
   const columns: Column<Device>[] = [
-    { id: "name", label: t("device.name"), show: (device) => <Two first={<b>{device.name}</b>} second={device.model} />, sort: (device) => device.name },
-    { id: "state", label: t("proxy.state"), show: (device) => device.lease ? <LeaseLine lease={device.lease} /> : <DeviceState device={device} />, sort: rank },
+    { id: "name", label: "Device", show: (device) => <DeviceName device={device} />, sort: (device) => device.name },
+    { id: "state", label: t("proxy.state"), show: (device) => <DeviceState device={device} />, sort: rank },
+    { id: "user", label: t("proxy.user"), show: (device) => device.lease && <LeaseMeter lease={device.lease} />, sort: (device) => device.lease?.user ?? "" },
     { id: "type", label: t("device.type"), show: typeName, sort: typeName },
     { id: "site", label: t("device.site"), show: (device) => device.site, sort: (device) => device.site },
-    { id: "take", label: t("proxy.connect"), right: true, show: (device) => device.local ? <Muted>{t("proxy.yours")}</Muted> : take(device, "small") },
+    { id: "serial", label: "Serial", show: (device) => <Mono>{device.serial}</Mono>, sort: (device) => device.serial, hidden: true },
+    { id: "take", label: t("proxy.connect"), right: true, show: (device) => canTake(device) && take(device, "small") },
   ];
   const last = proxy.last && (proxy.last.kind === "time" || proxy.last.kind === "idle") && Date.now() + data.clock - proxy.last.at < 600_000 ? proxy.last : undefined;
   return <>
-    <PageHead title={t("nav.devices")} about={t("proxy.about", { name: proxy.name })} />
+    <PageHead tab title={t("nav.devices")} />
     <Stack>
       {last && <Notice tone="warn">{t(last.kind === "time" ? "proxy.endedTime" : "proxy.endedIdle", { name: last.device, at: when(last.at - data.clock) })}</Notice>}
-      <Tiles items={[
-        { icon: "check", value: free.length, label: t("device.idle"), tone: "good" },
-        { icon: "clock", value: used.length, label: t("proxy.inUse"), tone: "info" },
-        { icon: "link", value: mine.length, label: t("proxy.yours") },
-      ]} />
       {mine.map((device) => <Mine key={device.id} device={device} />)}
-      <Collection name="proxy-devices" rows={data.devices.filter((device) => !device.local).sort((a, b) => rank(a) - rank(b))} columns={columns} card={(device) => <DeviceUnit device={device} action={take(device)} />} empty={{ icon: "device", title: t("device.none") }}
+      {(others.length > 0 || !mine.length) && <Collection name="proxy-devices" start="table" rows={others} columns={columns} card={(device) => <DeviceUnit device={device} action={canTake(device) && take(device)} />} empty={{ icon: "device", title: t("device.none") }}
         search={(device) => `${device.name} ${device.site} ${device.tags.join(" ")} ${device.lease?.user ?? ""} ${typeName(device)}`}
         filters={[
-          { id: "state", label: t("proxy.state"), options: [{ value: "1", label: t("device.idle") }, { value: "2", label: t("proxy.inUse") }, { value: "3", label: t("device.offline") }], match: (device, value) => value === "2" ? !!device.lease : String(rank(device)) === value },
+          { id: "state", quick: true, label: t("proxy.state"), options: [{ value: "1", label: t("device.idle") }, { value: "2", label: t("proxy.inUse") }, { value: "3", label: t("device.offline") }], match: (device, value) => value === "2" ? !!device.lease : String(rank(device)) === value },
           { id: "type", label: t("device.type"), options: config.deviceTypes.map((type) => ({ value: type.id, label: text(type.label) })), match: (device, value) => device.typeId === value },
-        ]} />
+        ]} />}
     </Stack>
     <TakeDialog key={taking?.id} device={taking} onClose={() => setTaking(undefined)} />
   </>;
@@ -119,19 +118,29 @@ function Settings({ first }: { first?: boolean }) {
   const fields: Field[] = [
     { id: "name", kind: "text", label: t("proxy.name"), hint: t("proxy.nameHint"), required: true },
     { id: "server", kind: "text", label: t("proxy.server"), placeholder: "http://10.0.0.5:8888", mono: true, required: true },
-    { id: "adb", kind: "text", label: t("proxy.adb"), placeholder: "adb1", mono: true, hint: proxy?.adbFound ? t("proxy.adbFound", { path: proxy.adbFound }) : t("proxy.adbMissing") },
-    { id: "scrcpy", kind: "text", label: t("proxy.scrcpy"), placeholder: "scrcpy", mono: true, hint: proxy?.scrcpyFound ? t("proxy.scrcpyFound", { path: proxy.scrcpyFound }) : t("proxy.scrcpyMissing") },
+    { id: "adb", kind: "text", label: t("proxy.adb"), placeholder: t("proxy.finds"), mono: true, hint: proxy?.adbFound ? t("proxy.adbFound", { path: proxy.adbFound }) : t("proxy.adbMissing") },
+    { id: "scrcpy", kind: "text", label: t("proxy.scrcpy"), placeholder: t("proxy.finds"), mono: true, hint: proxy?.scrcpyFound ? t("proxy.scrcpyFound", { path: proxy.scrcpyFound }) : t("proxy.scrcpyMissing") },
     { id: "autoScreen", kind: "toggle", label: t("proxy.autoScreen"), hint: t("proxy.autoScreenHint") },
   ];
-  const problems = check(fields, values);
+  // The first start asks only for what the proxy could not find out by itself.
+  const known: Record<string, unknown> = { server: proxy?.server, adb: proxy?.adbFound, scrcpy: true, autoScreen: true };
+  const shown = first ? fields.filter((field) => !known[field.id]) : fields;
+  const problems = check(shown, values);
   const save = async () => {
     setChecked(true);
     if (!Object.keys(problems).length && await run(api.settings({ name: String(values.name), server: String(values.server), adb: String(values.adb), scrcpy: String(values.scrcpy), autoScreen: values.autoScreen === true }))) go(link("devices"));
   };
   return <>
-    <PageHead title={t(first ? "proxy.welcome" : "nav.settings")} about={t(first ? "proxy.welcomeAbout" : "proxy.settingsAbout")} />
-    <Panel><Stack><Form prefix="settings" fields={fields} values={values} onChange={setValues} problems={checked ? problems : {}} /><Row end><Button look="primary" icon="check" onClick={() => void save()}>{t("action.save")}</Button></Row></Stack></Panel>
+    <PageHead tab={!first} title={t(first ? "proxy.welcome" : "nav.settings")} about={first ? t(proxy?.server ? "proxy.welcomeName" : "proxy.welcomeAbout", { server: proxy?.server ?? "" }) : t("proxy.settingsAbout")} />
+    <Panel slim><Stack><Form prefix="settings" fields={shown} values={values} onChange={setValues} problems={checked ? problems : {}} /><Row end><Button look="primary" icon="check" onClick={() => void save()}>{t("action.save")}</Button></Row></Stack></Panel>
   </>;
+}
+
+/** In the top row: is the server there, and as whom this computer takes devices. */
+export function Status() {
+  const { proxy, data, t } = useProxy();
+  if (!proxy?.name) return null;
+  return <><Online online={data.connected} label={t(data.connected ? "proxy.serverOn" : "proxy.serverOff")} /><Person name={proxy.name} /></>;
 }
 
 export const modules: Module[] = [

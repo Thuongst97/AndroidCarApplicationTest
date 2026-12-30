@@ -44,7 +44,7 @@ export function JobList({ kind }: { kind: "flash" | "test" }) {
   const all = jobs.flatMap((job) => job.tasks);
   const create = <Button look="primary" icon="plus" to={link(home[kind], "new")}>{t(`new.${kind}`)}</Button>;
   return <>
-    <PageHead title={t(kind === "flash" ? "nav.flashing" : "nav.testing")} about={t(kind === "flash" ? "flash.about" : "test.about")} actions={create} />
+    <PageHead tab title={t(kind === "flash" ? "nav.flashing" : "nav.testing")} about={t(kind === "flash" ? "flash.about" : "test.about")} actions={create} />
     <Stack>
       <Tiles items={[
         { icon: "refresh", value: count(all, "running"), label: t("job.runningNow"), tone: "info" }, { icon: "clock", value: count(all, "queued"), label: t("job.waiting") },

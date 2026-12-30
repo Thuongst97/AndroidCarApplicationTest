@@ -27,7 +27,7 @@ npm run release        # tạo release/: server cho Linux và Windows, trang web
 
 ## 2. Chạy server trên máy test
 
-Cắm device vào máy test qua USB và cho phép USB debugging. Chép `release/` sang máy đó rồi chạy `./device-hub-server` (Windows: `device-hub-server.exe`). Mở `http://<máy test>:8888`.
+Cắm device vào máy test qua USB và cho phép USB debugging. Chép `device-hub-server.exe` (Linux: `device-hub-server`) trong `release/` sang máy đó rồi chạy. Chỉ cần một file này, trang web và proxy nằm sẵn bên trong. Nó tự tạo `server.json` và `data/` cạnh nó. Mở `http://<máy test>:8888`.
 
 **Device tự hiện ra.** Server hỏi adb của máy test mỗi 2 giây. Bấm **Sửa** để đặt tên, loại, vị trí và nhóm cho device. Device chưa được cho phép sẽ hiện "Chưa cho phép USB debugging". Device đã xóa thì không tự hiện lại, trừ khi bạn thêm serial của nó bằng tay. Tắt tính năng này bằng `adb.auto_add`.
 
@@ -42,7 +42,7 @@ Tên này chỉ có trong file, không có trên trang web, vì trang không có
 
 ## 3. Mỗi thành viên
 
-1. Mở trang của server, bấm **Tải proxy cho Windows** (hoặc Linux). Giải nén, chạy `device-hub-proxy.exe`. Địa chỉ server đã có sẵn, đúng địa chỉ bạn dùng để mở trang.
+1. Mở trang của server, bấm **Tải proxy cho Windows** (hoặc Linux). Giải nén, chạy `device-hub-proxy.exe`. Proxy đã biết sẵn địa chỉ server.
 2. Nhập tên của bạn, chỉ một lần.
 3. Chọn device đang rảnh, trên trang hoặc trong menu của icon ở khay, và chọn dùng bao lâu. Proxy tự chạy `adb connect`, device hiện ra trong Android Studio.
 4. Dùng xong thì bấm **Trả device**. Thoát proxy cũng trả luôn device.
@@ -61,7 +61,7 @@ Một số máy chặn chương trình tên `adb`. Mở **Cấu hình** của pr
 - Proxy kiểm tra kết nối mỗi 2 giây, hiện trạng thái, và báo khi mất device cũng như khi có lại.
 - Chỉ xem thì không tính là hoạt động, chạm thì có. Nếu chỉ xem, bấm **Tôi vẫn đang dùng**.
 
-scrcpy miễn phí (Apache 2.0) và không nằm trong gói này. Mỗi người tự cài và nhập đường dẫn trong **Cấu hình**. Hoặc làm một lần cho cả team: giải nén bản Windows vào `downloads/scrcpy-windows/` cạnh server (Linux: `downloads/scrcpy-linux/`), khi đó mọi bản tải proxy đều có sẵn.
+scrcpy miễn phí (Apache 2.0) và không nằm trong gói này. Nếu scrcpy có trong PATH thì proxy tự tìm thấy. Nếu không thì nhập đường dẫn trong **Cấu hình**. Hoặc làm một lần cho cả team: giải nén bản Windows vào `downloads/scrcpy-windows/` cạnh server (Linux: `downloads/scrcpy-linux/`), khi đó mọi bản tải proxy đều có sẵn.
 
 ## Khi nào device được trả
 

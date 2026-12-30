@@ -27,7 +27,7 @@ npm run release        # makes release/: server for Linux and Windows, web page,
 
 ## 2. Run the server on the test machine
 
-Plug the devices into the test machine by USB and allow USB debugging. Copy `release/` there and start `./device-hub-server` (Windows: `device-hub-server.exe`). Open `http://<test machine>:8888`.
+Plug the devices into the test machine by USB and allow USB debugging. Copy `device-hub-server.exe` (Linux: `device-hub-server`) from `release/` there and start it. This one file is enough, the page and the proxies are inside. It writes `server.json` and `data/` next to itself. Open `http://<test machine>:8888`.
 
 **Devices appear by themselves.** The server asks the adb of the test machine every 2 seconds. Use **Edit** to give a device a better name, type, place and groups. A device that still waits for permission shows "USB debugging not allowed". A device you delete stays away until you add its serial by hand. Turn this off with `adb.auto_add`.
 
@@ -42,7 +42,7 @@ The name is only in this file and not on the web page, because the page has no l
 
 ## 3. Each member
 
-1. Open the page of the server and press **Get the proxy for Windows** (or Linux). Unzip, run `device-hub-proxy.exe`. The address of the server is already inside when the page was opened by that address.
+1. Open the page of the server and press **Get the proxy for Windows** (or Linux). Unzip, run `device-hub-proxy.exe`. The proxy already knows the address of the server.
 2. Enter your name once.
 3. Choose a free device, in the page or in the menu of the tray icon, and how long you need it. The proxy runs `adb connect` by itself, and the device shows in Android Studio.
 4. Press **Release** when you are done. Quitting the proxy releases your devices too.
@@ -61,7 +61,7 @@ Some PCs block a program called `adb`. Open **Settings** in the proxy and type t
 - The proxy checks the connection every 2 seconds, shows it, and tells you when the device is gone and when it is back.
 - Watching does not count as activity, touching does. Choose **I am still using it** when you only watch.
 
-scrcpy is free (Apache 2.0) and not part of this package. Each member can install it and set its path in **Settings**. Or do it once for all: unpack the Windows release into `downloads/scrcpy-windows/` next to the server (Linux: `downloads/scrcpy-linux/`), and every proxy download contains it.
+scrcpy is free (Apache 2.0) and not part of this package. When it is in the PATH, the proxy finds it. Otherwise set its path in **Settings**. Or do it once for all: unpack the Windows release into `downloads/scrcpy-windows/` next to the server (Linux: `downloads/scrcpy-linux/`), and every proxy download contains it.
 
 ## When a device is released
 

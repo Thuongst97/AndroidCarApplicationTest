@@ -33,7 +33,8 @@ type Config struct {
 	Lease  Lease     `json:"lease"`
 	Rules  adb.Rules `json:"activity"`
 	Adb    Adb       `json:"adb"`
-	// Web is the folder with the built web page, Downloads the one with the proxies. Both can be empty.
+	// The web page and the proxies are inside the program. Web is a folder whose config/*.json replace the ones inside,
+	// Downloads one that can hold scrcpy-windows and scrcpy-linux.
 	Web       string `json:"web"`
 	Downloads string `json:"downloads"`
 	// Tabs of the web page. Only "devices" and "kit" have a backend now.
@@ -242,9 +243,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/devices/{id}/tunnel", s.tunnel)
 	api.HandleFunc("GET /download/{system}", s.download)
 	api.HandleFunc("GET /config/app.json", s.appConfig)
-	if s.config.Web != "" {
-		api.Handle("GET /", http.FileServer(http.Dir(s.config.Web)))
-	}
+	api.Handle("GET /", http.FileServerFS(s.web()))
 	return OnlyFromApp(api)
 }
 
@@ -359,10 +358,8 @@ func copyWatched(to io.Writer, from io.Reader, look func([]byte) error) {
 
 // download packs a proxy together with the address of this server, so a member only has to enter a name.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
-	names := map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"}
-	name, known := names[r.PathValue("system")]
-	file, err := os.Open(filepath.Join(s.config.Downloads, name))
-	if !known || err != nil {
+	file, err := s.openProxy(r.PathValue("system"))
+	if err != nil {
 		http.Error(w, "This server has no proxy for this system.", http.StatusNotFound)
 		return
 	}
@@ -371,14 +368,16 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
 		scheme = "https"
 	}
-	config, _ := json.MarshalIndent(map[string]string{"server": scheme + "://" + r.Host}, "", "  ")
+	address := scheme + "://" + s.reachable(r.Host)
+	config, _ := json.MarshalIndent(map[string]string{"server": address}, "", "  ")
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="device-hub-proxy-`+r.PathValue("system")+`.zip"`)
 	z := zip.NewWriter(w)
-	header := &zip.FileHeader{Name: name, Method: zip.Deflate}
+	header := &zip.FileHeader{Name: proxies[r.PathValue("system")], Method: zip.Deflate}
 	header.SetMode(0o755)
 	if part, err := z.CreateHeader(header); err == nil {
 		io.Copy(part, file)
+		io.WriteString(part, wire.ServerMark+address) // Windows and Linux ignore what follows a program
 	}
 	// An administrator can put scrcpy into downloads/scrcpy-windows, so that members get it too.
 	if folder := filepath.Join(s.config.Downloads, "scrcpy-"+r.PathValue("system")); isFolder(folder) {
@@ -388,6 +387,43 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		part.Write(config)
 	}
 	z.Close()
+}
+
+// reachable replaces localhost, which is only right on this computer, with the address of this computer in the network.
+func (s *Server) reachable(host string) string {
+	name, port, err := net.SplitHostPort(host)
+	if err != nil {
+		name, port = host, ""
+	}
+	listen, _, _ := net.SplitHostPort(s.config.Listen)
+	ip := net.ParseIP(strings.Trim(name, "[]"))
+	if !(strings.EqualFold(name, "localhost") || ip != nil && ip.IsLoopback()) || listen != "" && listen != "0.0.0.0" && listen != "::" {
+		return host
+	}
+	own := ownAddress()
+	if own == "" {
+		return host
+	}
+	if port == "" {
+		return own
+	}
+	return net.JoinHostPort(own, port)
+}
+
+func ownAddress() string {
+	if c, err := net.Dial("udp4", "10.255.255.255:9"); err == nil { // sends nothing, only asks which address would be used
+		defer c.Close()
+		if ip := c.LocalAddr().(*net.UDPAddr).IP; !ip.IsLoopback() && !ip.IsUnspecified() {
+			return ip.String()
+		}
+	}
+	all, _ := net.InterfaceAddrs()
+	for _, address := range all {
+		if network, ok := address.(*net.IPNet); ok && network.IP.To4() != nil && network.IP.IsGlobalUnicast() {
+			return network.IP.String()
+		}
+	}
+	return ""
 }
 
 func isFolder(path string) bool { info, err := os.Stat(path); return err == nil && info.IsDir() }
@@ -417,7 +453,7 @@ func addFolder(z *zip.Writer, folder, inside string) {
 
 // appConfig tells the web page to use this server, and to show only the tabs that work with it.
 func (s *Server) appConfig(w http.ResponseWriter, r *http.Request) {
-	data, err := os.ReadFile(filepath.Join(s.config.Web, "config", "app.json"))
+	data, err := fs.ReadFile(s.web(), "config/app.json")
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -438,8 +474,9 @@ func (s *Server) appConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	app["nav"], app["api"] = nav, "hub"
 	downloads := []string{}
-	for system, name := range map[string]string{"windows": "device-hub-proxy.exe", "linux": "device-hub-proxy"} {
-		if _, err := os.Stat(filepath.Join(s.config.Downloads, name)); err == nil {
+	for system := range proxies {
+		if file, err := s.openProxy(system); err == nil {
+			file.Close()
 			downloads = append(downloads, system)
 		}
 	}

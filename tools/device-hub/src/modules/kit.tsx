@@ -19,7 +19,7 @@ export function Kit() {
   const [choice, setChoice] = useState("a");
   const [open, setOpen] = useState(false);
   return <>
-    <PageHead title={t("nav.kit")} about={t("kit.about")} />
+    <PageHead tab title={t("nav.kit")} about={t("kit.about")} />
     <Stack>
       <Panel title={t("kit.colors")} about={<Mono>src/styles/tokens.css</Mono>}><div className="choices">{colors.map((name) => <Swatch key={name} name={name} />)}</div></Panel>
       <Panel title={t("kit.text")}><Stack><h1>H1, 24px, 600: {t("kit.sample")}</h1><h2>H2, 16px, 600: {t("kit.sample")}</h2><h3>H3, 14px, 600: {t("kit.sample")}</h3><p>14px, 400: {t("kit.sample")}</p><p className="muted small">13px: {t("kit.sample")}</p><Mono>IBM Plex Mono: avn-main-1842-userdebug.zip</Mono></Stack></Panel>

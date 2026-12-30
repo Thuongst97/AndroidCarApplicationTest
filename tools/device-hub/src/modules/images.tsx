@@ -34,7 +34,7 @@ export function Images() {
   ];
   const create = <Button look="primary" icon="plus" to={link("images", "new")}>{t("new.download")}</Button>;
   return <>
-    <PageHead title={t("nav.images")} about={t("image.about")} actions={create} />
+    <PageHead tab title={t("nav.images")} about={t("image.about")} actions={create} />
     <Stack>
       <Panel flush title={t("image.downloads")} count={downloads.length} about={t("image.parallel", { n: config.app.limits.parallelDownloads })} actions={moving.length > 0 && <Button size="small" icon="pause" onClick={() => void api.pauseTasks(moving.map((task) => task.id))}>{t("image.pauseAll")}</Button>}>
         <Items empty={t("image.noDownloads")} items={downloads.map((task) => ({ key: task.id, icon: "download", first: <Mono>{task.name}</Mono>, second: isActive(task.status) ? <Progress value={task.progress} label={`${Math.floor(task.progress)}%`} /> : undefined, end: <span className="row"><span className="muted small num">{task.sizeMb ? `${size(task.sizeMb * task.progress / 100)} / ${size(task.sizeMb)}` : ""}</span><Download task={task} /></span> }))} />

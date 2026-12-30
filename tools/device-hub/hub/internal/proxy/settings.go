@@ -3,6 +3,7 @@
 package proxy
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -17,7 +18,9 @@ import (
 // Settings is the file proxy.json in the config folder of the user.
 type Settings struct {
 	Server string `json:"server"`
-	Name   string `json:"name"`
+	// Given is the address that came with the download. A new download from another address replaces Server.
+	Given string `json:"given,omitempty"`
+	Name  string `json:"name"`
 	// Adb is another name for adb, such as adb1, or its path. Empty means adb.
 	Adb      string `json:"adb"`
 	Language string `json:"language"`
@@ -44,19 +47,21 @@ func SettingsPath() string {
 	return filepath.Join(folder, "device-hub", "proxy.json")
 }
 
-// load reads the settings. On the first start the address of the server comes from the proxy.json of the download.
+// load reads the settings. The address of the server comes with the download, so nobody has to type it.
 func load(path string) (Settings, error) {
+	exe, _ := os.Executable()
+	return loadFor(path, exe)
+}
+func loadFor(path, exe string) (Settings, error) {
 	s := Settings{Language: "vi"}
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if exe, e := os.Executable(); e == nil {
-			data, err = os.ReadFile(filepath.Join(filepath.Dir(exe), "proxy.json"))
-		}
-	}
 	if err == nil {
 		err = json.Unmarshal(data, &s)
 	} else if errors.Is(err, fs.ErrNotExist) {
 		err = nil
+	}
+	if given := givenServer(exe); given != "" && given != s.Given {
+		s.Server, s.Given = given, given
 	}
 	if s.Ports == nil {
 		s.Ports = map[string]int{}
@@ -65,6 +70,30 @@ func load(path string) (Settings, error) {
 		s.Leases = map[string]Held{}
 	}
 	return s, err
+}
+
+// givenServer finds the address that the server wrote at the end of this program, or in proxy.json next to it.
+// The end of the program also works when somebody starts it inside the zip, without unpacking.
+func givenServer(exe string) string {
+	if file, err := os.Open(exe); err == nil {
+		defer file.Close()
+		if info, err := file.Stat(); err == nil {
+			end := make([]byte, min(info.Size(), 1<<10))
+			file.ReadAt(end, info.Size()-int64(len(end)))
+			if at := bytes.LastIndex(end, []byte(wire.ServerMark)); at >= 0 {
+				if address, err := cleanServer(string(end[at+len(wire.ServerMark):])); err == nil && address != "" {
+					return address
+				}
+			}
+		}
+	}
+	var next Settings
+	if data, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "proxy.json")); err == nil && json.Unmarshal(data, &next) == nil {
+		if address, err := cleanServer(next.Server); err == nil {
+			return address
+		}
+	}
+	return ""
 }
 func (s Settings) save(path string) error {
 	data, _ := json.MarshalIndent(s, "", "  ")

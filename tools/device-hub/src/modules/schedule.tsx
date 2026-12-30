@@ -45,7 +45,7 @@ export function Schedules() {
   ];
   const create = <Button look="primary" icon="plus" to={link("schedule", "new")}>{t("schedule.new")}</Button>;
   return <>
-    <PageHead title={t("nav.schedule")} about={t("schedule.about")} actions={create} />
+    <PageHead tab title={t("nav.schedule")} about={t("schedule.about")} actions={create} />
     <Stack>
       <Panel flush title={`${dayMonth(monday)} – ${dayMonth(addDays(monday, 6))}`} actions={<Row><Button size="small" icon="back" label={t("schedule.before")} onClick={() => setWeek(week - 1)} /><Button size="small" disabled={week === 0} onClick={() => setWeek(0)}>{t("schedule.thisWeek")}</Button><Button size="small" icon="right" label={t("schedule.after")} onClick={() => setWeek(week + 1)} /></Row>}>
         <Week schedules={data.schedules} day={shown} icon={(schedule) => kindIcon[schedule.kind]} to={(schedule) => link("schedule", schedule.id)} />

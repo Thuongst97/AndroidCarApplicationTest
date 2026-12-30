@@ -26,7 +26,7 @@ export function Overview() {
     ...recentBad.slice(0, 5).map((task) => { const job = data.jobs.find((item) => item.id === task.jobId)!; return { key: task.id, icon: kindIcon[task.kind], first: task.name, second: `${deviceName(data, task.deviceId)}, ${job.name}`, end: <StatusPill status={task.status} kind={task.kind} />, to: jobLink(job) }; }),
   ];
   return <>
-    <PageHead title={t("nav.overview")} about={t("overview.about")} actions={<><Button icon="download" to={link("images", "new")}>{t("new.download")}</Button><Button icon="bolt" to={link("flashing", "new")}>{t("new.flash")}</Button><Button look="primary" icon="plus" to={link("testing", "new")}>{t("new.test")}</Button></>} />
+    <PageHead tab title={t("nav.overview")} about={t("overview.about")} actions={<><Button icon="download" to={link("images", "new")}>{t("new.download")}</Button><Button icon="bolt" to={link("flashing", "new")}>{t("new.flash")}</Button><Button look="primary" icon="plus" to={link("testing", "new")}>{t("new.test")}</Button></>} />
     <Stack>
       <Tiles items={[
         { icon: "device", value: `${data.devices.length - offline.length}/${data.devices.length}`, label: t("overview.online"), tone: "good", to: link("devices") },

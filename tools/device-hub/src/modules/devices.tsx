@@ -9,7 +9,7 @@ import type { Device, Field, Task, Values } from "../core/types";
 import { Button, Dialog, Empty, Facts, Mono, Muted, Online, Notice, PageHead, Panel, Row, Split, Stack, StatusPill, Tag, Two } from "../ui/basic";
 import { Collection, type Column } from "../ui/collection";
 import { Composer } from "../ui/composer";
-import { DeviceCard, Screen, TaskLine } from "../ui/device";
+import { DeviceCard, DeviceName, Screen, TaskLine } from "../ui/device";
 import { Choices, Form } from "../ui/fields";
 import { DeviceState, LeftBar, Left } from "../ui/lease";
 import { jobLink } from "./job";
@@ -37,7 +37,7 @@ export function Devices() {
   const typeName = (device: Device) => text(deviceType(config, device.typeId).label);
   const tags = [...new Set(data.devices.flatMap((device) => device.tags))];
   const columns: Column<Device>[] = [
-    { id: "name", label: t("device.name"), show: (device) => <b>{device.name}</b>, sort: (device) => device.name },
+    { id: "name", label: t("device.name"), show: (device) => <DeviceName device={device} />, sort: (device) => device.name },
     { id: "online", label: t("device.connection"), show: (device) => api.demo ? <Online online={device.online} /> : <DeviceState device={device} />, sort: (device) => Number(!device.online) },
     { id: "type", label: t("device.type"), show: typeName, sort: typeName },
     { id: "build", label: "Build", show: (device) => <Mono>{device.build || device.model}</Mono>, sort: (device) => device.build },
@@ -50,13 +50,13 @@ export function Devices() {
   ];
   const add = <Button look="primary" icon="plus" to={link("devices", "new")}>{t("device.add")}</Button>;
   return <>
-    <PageHead title={t("nav.devices")} about={t(api.demo ? "device.about" : "device.hubAbout", { n: data.devices.length })} actions={<>{config.app.downloads?.map((system) => <Button key={system} icon="download" to={`./download/${system}`}>{t("device.getProxy", { system: system === "windows" ? "Windows" : "Linux" })}</Button>)}{add}</>} />
+    <PageHead tab title={t("nav.devices")} about={t(api.demo ? "device.about" : "device.hubAbout", { n: data.devices.length })} actions={<>{config.app.downloads?.map((system) => <Button key={system} icon="download" to={`./download/${system}`}>{t("device.getProxy", { system: system === "windows" ? "Windows" : "Linux" })}</Button>)}{add}</>} />
     {data.adb && <Notice tone="warn"><Two first={<b>{t("hub.adbOff")}</b>} second={t(data.adb === "missing" ? "hub.adbMissing" : "hub.adbSilent")} /></Notice>}
-    <Collection name="devices" rows={data.devices} columns={columns} card={(device) => <DeviceCard device={device} />} to={(device) => link("devices", device.id)}
+    <Collection name="devices" start={api.demo ? "cards" : "table"} rows={data.devices} columns={columns} card={(device) => <DeviceCard device={device} />} to={(device) => link("devices", device.id)}
       search={(device) => `${device.name} ${device.serial} ${device.build} ${device.site} ${device.tags.join(" ")} ${typeName(device)}`}
       filters={[
         { id: "type", label: t("device.type"), options: config.deviceTypes.map((type) => ({ value: type.id, label: text(type.label) })), match: (device, value) => device.typeId === value },
-        { id: "state", label: t("device.now"), options: [{ value: "idle", label: t("device.idle") }, { value: "busy", label: t("device.working") }, { value: "offline", label: t("device.offline") }], match: (device, value) => value === "offline" ? !device.online : device.online && (value === "busy") === !!(deviceTask(data.jobs, device.id) ?? device.lease) },
+        { id: "state", quick: true, label: t("device.now"), options: [{ value: "idle", label: t("device.idle") }, { value: "busy", label: t("device.working") }, { value: "offline", label: t("device.offline") }], match: (device, value) => value === "offline" ? !device.online : device.online && (value === "busy") === !!(deviceTask(data.jobs, device.id) ?? device.lease) },
         { id: "site", label: t("device.site"), options: config.app.sites.map((site) => ({ value: site, label: site })), match: (device, value) => device.site === value },
         { id: "tag", label: t("device.tags"), options: tags.map((tag) => ({ value: tag, label: tag })), match: (device, value) => device.tags.includes(value) },
       ]}

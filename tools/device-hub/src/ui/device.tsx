@@ -35,6 +35,12 @@ export function DeviceCard({ device }: { device: Device }) {
   </div></>;
 }
 
+/** The first cell of a table of devices. */
+export function DeviceName({ device }: { device: Device }) {
+  const { config, text } = useApp();
+  const type = deviceType(config, device.typeId);
+  return <div className="who"><span className="mark-icon"><Icon name={type.icon} /></span><Two first={<b>{device.name}</b>} second={[device.model || text(type.label), device.android && `Android ${device.android}`].filter(Boolean).join(" · ")} /></div>;
+}
 /** A card for a device without a live screen: what it is, if it is free, who has it, and what to do with it. */
 export function DeviceUnit({ device, to, action }: { device: Device; to?: string; action?: ReactNode }) {
   const { config, text } = useApp();
