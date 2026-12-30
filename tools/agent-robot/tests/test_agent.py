@@ -97,3 +97,18 @@ def test_adb_shell_only_reads():
     app = FakeApp()
     agent(app, ("adb_shell", {"command": "adb shell getprop ro.build.id"}), ("finish", {"status": "blocked", "reason": ""}))[0].run("x")
     assert app.done == [("shell", "getprop ro.build.id")]
+
+
+def test_find_wants_number_and_name_of_the_same_element():
+    a, llm = agent(FakeApp(), passed(element=1, name="Climate"), passed(element=2, name="Climate"))
+    assert a.run("the Climate app", "find").element.label == "Climate"
+    assert 'Element 1 is Button "Media", not "Climate"' in llm.asked[1][0][-1][1]
+
+
+def test_every_prompt_is_complete():
+    for mode in ("do", "verify", "get", "find"):
+        a, llm = agent(FakeApp(), ("finish", {"status": "blocked", "reason": ""}), instructions="It is a car.")
+        a.run("x", mode)
+        system = llm.asked[0][0][0][1]
+        assert "{" not in system and "It is a car." in system
+        assert ("tap_xy" in system) == (mode == "do")

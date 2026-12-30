@@ -10,27 +10,22 @@ from .device import AdbDevice, DeviceError, Element, Screen, parse_tree
 from .llm import LLM, Message
 from .tools import DeviceTools, Tool, check_args, number, params, string
 
-PROMPT = (Path(__file__).parent / "prompts" / "system.md").read_text(encoding="utf-8")
+PROMPTS = Path(__file__).parent / "prompts"
 SEEN = {"type": "array", "items": {"type": "string"}, "description": "exact texts from the element lists that prove it"}
 IN_PICTURE = string("what the picture shows, only when no element text can prove it")
 MAX_BAD_ANSWERS = 3
 
-FINISH = {
-    "do": """- Call `finish` when the whole task is done, or cannot be done.
-- status "passed": every step is done and the screen shows the result that the task asks for.
-- status "failed": the app behaves wrongly, for example the value does not change. A failed test is a useful result, so say it plainly.
-- status "blocked": you could not test it, for example the app or the element is not there.""",
-    "verify": """- Only look, do not change anything. Then call `finish`.
-- status "passed": the screen shows that ALL of the statement is true.
-- status "failed": any part of it is not true.
-- status "blocked": the screen does not let you decide.""",
-    "get": """- Only look, do not change anything. Then call `finish` with the value that was asked for.
-- status "passed": you found it. `value` is only the value, without other words, written as on the screen.
-- status "blocked": it is not there.""",
-    "find": """- Only look, do not change anything. Scroll if it is not visible yet. Then call `finish` with the element that was asked for.
-- status "passed": give its number in `element`. Prefer the element that reacts to a tap. If it is not in the list but is in the picture, give `x` and `y`.
-- status "blocked": it is not there. Never give the closest other element instead.""",
-}
+TASK = {"do": "Task", "verify": "Statement to check", "get": "Value to read", "find": "Element to find"}
+
+
+def read_prompt(name: str) -> str:
+    return (PROMPTS / f"{name}.md").read_text(encoding="utf-8").strip()
+
+
+def system_prompt(mode: str, picture: bool, instructions: str) -> str:
+    text = read_prompt("system").replace("{picture}", " and a picture with the same numbers" if picture else "")
+    text = text.replace("{mode}", read_prompt(mode)).replace("{proof}", read_prompt("proof"))
+    return text + (f"\n\nAbout this device and app\n{instructions.strip()}" if instructions.strip() else "")
 
 
 class AgentError(Exception):
@@ -117,12 +112,9 @@ class Agent:
         max_steps, timeout = max_steps or s.max_steps, timeout or s.timeout
         start = time.monotonic()
         result = Result("blocked")
-        system = PROMPT.format(picture=" and a picture with the same numbers" if self.llm.supports_images else "",
-                               finish=FINISH[mode])
-        if s.instructions.strip():
-            system += f"\nAbout this device and app\n{s.instructions.strip()}\n"
+        system = system_prompt(mode, self.llm.supports_images, s.instructions)
         run = _Run(mode, self.look(), [Message("system", system)])
-        self._add_screen(run, f"Task: {task}")
+        self._add_screen(run, f"{TASK[mode]}: {task}")
         device_tools = DeviceTools(self.device, self.tree, lambda: run.screen, s.adb_allow)
         tools = {t.name: t for t in (device_tools.all() if mode == "do" else device_tools.look_only())}
         tools["finish"] = finish_tool(mode)
@@ -182,7 +174,9 @@ class Agent:
             changes = describe_changes(before, run.screen)
             repeats = repeats + 1 if (call.name, args) == last_call and not changes else 0
             last_call = (call.name, args)
-            text = f"{text}\n{changes or 'The screen did not change.'}"
+            unchanged = "The screen did not change" + (
+                ", so there is nothing more in this direction." if call.name == "scroll" else ".")
+            text = f"{text}\n{changes or unchanged}"
             if repeats >= 2:
                 text += "\nYou did this several times without an effect. Try another way, or finish."
             step.result = text
@@ -202,7 +196,7 @@ class Agent:
             run.messages[index].text = f"{old_intro}\n(old screen, removed)"
 
     def _finish(self, run: _Run, result: Result, status, reason="", seen=None, seen_in_picture="",
-                value="", element=None, x=None, y=None) -> None:
+                value="", element=None, name="", x=None, y=None) -> None:
         """Checks the answer before it counts. ValueError sends it back to the model."""
         seen = [seen] if isinstance(seen, str) else [str(t) for t in seen or []]
         if status == "passed":
@@ -215,6 +209,10 @@ class Agent:
             if run.mode == "find":
                 if element is not None:
                     result.element = run.screen.element(element)
+                    # Catches a model that means the right element and gives the wrong number.
+                    if name and not result.element.is_called(str(name)):
+                        raise ValueError(f'Element {element} is {result.element}, not "{name}". Give the number and the '
+                                         "name of the same element, or status blocked.")
                 elif x is not None and y is not None:
                     px, py = run.screen.to_device(x, y)
                     result.element = Element(bounds=(px, py, px, py), label=str(reason))
@@ -240,7 +238,8 @@ def finish_tool(mode: str) -> Tool:
     if mode == "get":
         properties["value"] = string("the value that was asked for")
     if mode == "find":
-        properties |= {"element": {"type": "integer", "description": "number of the element"}, "x": number(""), "y": number("")}
+        properties |= {"element": {"type": "integer", "description": "number of the element"},
+                       "name": string("its text or id, copied from the list"), "x": number(""), "y": number("")}
     else:
         properties |= {"seen": SEEN, "seen_in_picture": IN_PICTURE}
     return Tool("finish", "Give the result. This ends the task.", params(("status", "reason"), **properties), lambda: "")

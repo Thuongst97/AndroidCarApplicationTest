@@ -1,0 +1,2 @@
+- `seen`: copy the texts from the element lists that prove your answer, exactly as they are written. They are checked against the device tree.
+- `seen_in_picture`: only for something that the element lists cannot show, such as a color or an icon.

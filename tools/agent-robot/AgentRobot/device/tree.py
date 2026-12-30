@@ -146,7 +146,15 @@ class AutoTree:
         return self.current.name
 
     def xml(self) -> str:
-        return self.current.xml()
+        current = self.current
+        try:
+            return current.xml()
+        except DeviceError:
+            if current.name != "uiautomator2":
+                raise
+        # For example a device that does not allow the helper of uiautomator2.
+        self.other = AdbTree(self.device)
+        return self.other.xml()
 
     def type_text(self, text: str) -> None:
         self.current.type_text(text)

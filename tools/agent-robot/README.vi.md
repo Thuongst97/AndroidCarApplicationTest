@@ -60,7 +60,7 @@ Agent Click         icon sưởi ghế của ghế lái
 Element Should Be Visible    id=com.car:id/seat_level
 ```
 
-Android chỉ cho một kết nối UI Automator tại một thời điểm. Với `tree: auto`, agent đọc device tree từ phiên Appium đang mở nên hai bên chạy chung được. Thao tác bấm và chụp màn hình đi qua adb. Phiên Appium và `agent-robot.yaml` phải dùng cùng một thiết bị.
+Android chỉ cho một kết nối UI Automator tại một thời điểm. Với `tree: auto`, agent đọc device tree từ phiên Appium đang mở nên hai bên chạy chung được. Thao tác bấm và chụp màn hình đi qua adb. Phiên Appium và `agent-robot.yaml` phải dùng cùng một thiết bị. Nếu đã cài uiautomator2, hãy mở phiên Appium trước keyword agent đầu tiên của test.
 
 ## Cách hoạt động
 
@@ -76,7 +76,7 @@ Các tool: `tap`, `tap_xy`, `long_press`, `swipe`, `scroll`, `type_text`, `press
 | Thư mục | Nội dung |
 |---|---|
 | `AgentRobot/llm` | LLM. Phần duy nhất cần đổi khi dùng LLM khác |
-| `AgentRobot/prompts/system.md` | Các quy tắc cho agent |
+| `AgentRobot/prompts` | Các quy tắc cho agent |
 | `AgentRobot/tools.py` | Các tool mà LLM gọi được |
 | `AgentRobot/device` | adb, device tree, chụp màn hình |
 | `AgentRobot/agent.py`, `library.py`, `cli.py` | Vòng lặp, keyword Robot, dòng lệnh |

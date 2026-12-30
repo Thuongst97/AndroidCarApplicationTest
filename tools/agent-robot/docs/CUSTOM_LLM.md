@@ -92,5 +92,5 @@ class CompanyLLM(LLM):
 
 - Raise `LLMError("…")` when the service gives no answer. The text is shown in the report, so do not put a key into it.
 - The model taps next to the item with `tap_xy`: try `agent.coordinates: "1000"`.
-- The model does too much or too little: add the knowledge about your app to `agent.instructions`. To change the rules themselves, edit `AgentRobot/prompts/system.md`.
+- The model does too much or too little: add the knowledge about your app to `agent.instructions`. To change the rules themselves, edit the files in `AgentRobot/prompts`.
 - Slow: a smaller `agent.max_side`, or `Agent Click` instead of a long `Agent Do`.

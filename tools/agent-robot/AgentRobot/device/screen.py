@@ -35,6 +35,11 @@ class Element:
         x1, y1, x2, y2 = self.bounds
         return (x1 + x2) // 2, (y1 + y2) // 2
 
+    def is_called(self, name: str) -> bool:
+        own = _simple(str(self))
+        # A model may also copy the whole line of the list.
+        return _simple(name) in own or any(_simple(n) in _simple(name) for n in (self.label, self.id.rsplit("/", 1)[-1]) if n)
+
     def as_dict(self) -> dict:
         x, y = self.center
         return {"text": self.text, "description": self.desc, "label": self.label, "id": self.id,

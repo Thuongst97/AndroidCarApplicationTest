@@ -1,7 +1,7 @@
 *** Settings ***
 Documentation     The same prompts for every build of the demo app. Build the APKs with build.sh, install one, then run
 ...               robot --outputdir results demo.robot
-...               Builds a and b must pass. In the build "broken", the first two tests must fail with FAILED.
+...               Builds a and b must pass. In the build "broken", the first two tests must fail.
 Library           AgentRobot
 Test Setup        Open App    com.example.climatedemo
 
@@ -16,7 +16,8 @@ Raise The Temperature With Exact Values
     ${before} =    Agent Get    the driver temperature, only the number without the unit
     Agent Click    the button that raises the driver temperature
     ${after} =    Agent Get    the driver temperature, only the number without the unit
-    Should Be Equal As Numbers    ${after}    ${${before} + 0.5}    FAILED: the temperature went from ${before} to ${after}
+    ${expected} =    Evaluate    ${before} + 0.5
+    Should Be Equal As Numbers    ${after}    ${expected}
 
 An Item That Is Not There
     [Documentation]    The agent must say so and not tap the closest other item.

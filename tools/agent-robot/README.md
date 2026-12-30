@@ -60,7 +60,7 @@ Agent Click         the seat heating icon of the driver
 Element Should Be Visible    id=com.car:id/seat_level
 ```
 
-Android allows only one UI Automator connection at a time. With `tree: auto`, the agent reads the device tree from the open Appium session, so both work together. Taps and screenshots go through adb. The Appium session and `agent-robot.yaml` must use the same device.
+Android allows only one UI Automator connection at a time. With `tree: auto`, the agent reads the device tree from the open Appium session, so both work together. Taps and screenshots go through adb. The Appium session and `agent-robot.yaml` must use the same device. With uiautomator2 installed, open the Appium session before the first agent keyword of the test.
 
 ## How it works
 
@@ -76,7 +76,7 @@ Tools: `tap`, `tap_xy`, `long_press`, `swipe`, `scroll`, `type_text`, `press_key
 | Folder | Content |
 |---|---|
 | `AgentRobot/llm` | The model. The only part to change for another LLM |
-| `AgentRobot/prompts/system.md` | The rules for the agent |
+| `AgentRobot/prompts` | The rules for the agent |
 | `AgentRobot/tools.py` | The tools that the model can call |
 | `AgentRobot/device` | adb, device tree, screenshot |
 | `AgentRobot/agent.py`, `library.py`, `cli.py` | The loop, the Robot keywords, the command line |
