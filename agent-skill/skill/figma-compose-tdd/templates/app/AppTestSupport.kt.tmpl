@@ -1,0 +1,53 @@
+package __PACKAGE__
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.unit.dp
+import __PACKAGE__.testing.ComposeTestConfig
+import __PACKAGE__.testing.ScreenContractTest
+import __PACKAGE__.testing.createAppComposeRule
+import org.junit.Test
+
+/**
+ * __APP__ UI standards (UX_SPEC §7): minimum touch target, font scales and the theme wrapper.
+ * TODO(agent): wrap content in the app theme, e.g. `{ dark, content -> __APP__Theme(darkTheme = dark) { content() } }`.
+ */
+val __APP__TestConfig = ComposeTestConfig(
+    minTouchTarget = __MIN_TOUCH__.dp,
+    defaultFontScale = 1f,
+    maxFontScale = 1.3f,
+    themeWrapper = { _, content -> content() },
+)
+
+/** `@get:Rule val rule = __app__ComposeRule()` */
+fun __app__ComposeRule() = createAppComposeRule(__APP__TestConfig)
+
+/**
+ * Base class for per-screen contract tests. On top of the generic UI standards it checks that the
+ * screen shows every tag of its test contract (UX_SPEC §6), so a stub screen fails here too.
+ */
+abstract class __APP__ScreenContract : ScreenContractTest(__APP__TestConfig) {
+
+    /** Tags from UX_SPEC §6 that must be on screen with the sample data. */
+    abstract val requiredTags: List<String>
+
+    @Test
+    fun contract_showsRequiredTags() {
+        rule.setContent { Content() }
+        requiredTags.forEach { tag -> rule.onNode(hasTestTag(tag)).assertIsDisplayed() }
+    }
+}
+
+/** Records callback invocations so tests can assert on them: `calls.last()`, `calls.count`. */
+class Calls<T> {
+    val values = mutableListOf<T>()
+    operator fun invoke(value: T) { values += value }
+    val count get() = values.size
+    fun last(): T? = values.lastOrNull()
+}
+
+/**
+ * Shared fixtures. Prefer the app's real sample data/catalog so tests and app agree on ids and texts.
+ * TODO(agent): add fixtures, e.g. `val items = SampleData.items`.
+ */
+object TestData

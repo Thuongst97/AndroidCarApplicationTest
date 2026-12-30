@@ -1,0 +1,34 @@
+package __PACKAGE__
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import __PACKAGE__.robots.__screen__
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** UX_SPEC §7.<n>: behaviour of __Screen__Screen. Name: subject_condition_expectedResult. */
+@RunWith(AndroidJUnit4::class)
+class __Screen__Test {
+    @get:Rule val rule = __app__ComposeRule()
+
+    @Test
+    fun __screen___opened_showsTitle() = rule.__screen__ {
+        // Given
+        launch()
+
+        // Then
+        assertTitle("TODO from Figma")
+    }
+
+    @Test
+    fun item_tapped_opensIt() = rule.__screen__ {
+        // Given
+        launch()
+
+        // When
+        tapItem("first")
+
+        // Then
+        assertOpened("first")
+    }
+}
