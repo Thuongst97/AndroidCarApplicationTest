@@ -27,13 +27,13 @@ def test_which_devices_are_taken():
     pick = cli.pick_devices
     assert pick(["a", "a"], False, ["a", "b"]) == ["a"] and pick(None, True, ["a", "b"]) == ["a", "b"]
     assert pick(None, False, ["a", "b"], "b") == ["b"] and pick(None, False, ["a"]) == ["a"]
-    for wanted, serials, words in ((["x"], ["a"], "Không thấy device x"), (None, [], "Không có device"), (None, ["a", "b"], "nhiều device")):
+    for wanted, serials, words in ((["x"], ["a"], "Không thấy thiết bị x"), (None, [], "Không có thiết bị"), (None, ["a", "b"], "nhiều thiết bị")):
         with pytest.raises(UserError, match=words):
             pick(wanted, False, serials)
 
 
 def test_what_changed_in_the_design(ui):
-    assert ui("changes", "--screen", "climate_default")[0] == 2 and "chưa có spec" in ui.err
+    assert ui("changes", "--screen", "climate_default")[0] == 2 and "chưa có thông số" in ui.err
     ui("sync"), ui("gen"), ui("run", "--on-device", "--build")
     confirm(ui)
     assert ui("verify")[0] == 0
@@ -52,7 +52,7 @@ def test_a_project_without_a_repository(ui, tmp_path, monkeypatch):
         create_project(s, "alone")
         s.commit()
     assert ui("status", "--project", "alone")[0] == 2 and "chưa gắn" in ui.err
-    assert ui("verify", "--project", "alone")[0] == 2 and "verify cần repo" in ui.err
+    assert ui("verify", "--project", "alone")[0] == 2 and "nghiệm thu cần kho mã" in ui.err
 
 
 def test_an_unknown_screen_and_a_code_problem_are_named(ui):
@@ -124,7 +124,7 @@ def test_the_server_is_open_to_the_network_and_says_where(ui, started, monkeypat
 def test_setup_opens_the_web_app(ui, started):
     (ui.root / "settings.gradle").touch()
     assert ui("setup")[0] == 0
-    assert started["url"] == "http://127.0.0.1:8000/projects/1/pipeline"
+    assert started["url"].startswith("http://127.0.0.1:8000/?repo=")
 
 
 def test_the_main_address_comes_first(monkeypatch):

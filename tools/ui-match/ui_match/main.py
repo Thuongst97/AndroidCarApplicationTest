@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from .chat.agent import Chats
 from .i18n import LANGUAGES, current, t
 from .jobs import Jobs
 from .services import device as device_service
@@ -23,7 +24,7 @@ LOCAL = {"127.0.0.1", "localhost", "::1"}
 
 def create_app(store: Store | None = None, *, list_devices=device_service.list_devices, list_serials=device_service.list_serials,
                device_factory=device_service.Device, live_screen=live.Screen, figma_client=figma.FigmaClient,
-               jobs_options: dict | None = None, shared: bool = False) -> FastAPI:
+               jobs_options: dict | None = None, shared: bool = False, make_llm=None) -> FastAPI:
     app = FastAPI(title="UI Match", docs_url=None, redoc_url=None)
     app.state.store = store or Store()
     app.state.jobs = Jobs(app.state.store, device_factory=device_factory, **(jobs_options or {}))
@@ -33,8 +34,11 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
     app.state.live_screen, app.state.encoders = live_screen, app.state.store.encoders()  # serial -> which of live.ENCODERS works
     app.state.watched, app.state.agents = {}, {}  # project -> when a page was last open, and when an agent last waited for a review
     app.state.figma = lambda value=None: figma_client(value or token.get(app.state.store) or "")
+    app.state.chats = Chats(app.state.store, {"figma": app.state.figma, "serials": lambda: app.state.serials(), "execution": {"device_factory": device_factory, **(jobs_options or {})}},
+                            app.state.agents, make_llm)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     release_stale(app.state.store)
+    app.state.chats.recover()
 
     def allowed(connection, changes: bool = True) -> bool:
         """Other websites open in the same browser must not read or change anything here."""
@@ -72,7 +76,7 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
             return render(request, "error.html", {"message": said, "back": back}, 400)
         return JSONResponse({"detail": said}, 400)
 
-    from .routes import designs, live as live_routes, mapping, pages, runs
-    for module in (pages, designs, mapping, runs, live_routes):
+    from .routes import chat, designs, live as live_routes, mapping, pages, runs
+    for module in (chat, pages, designs, mapping, runs, live_routes):
         app.include_router(module.router)
     return app

@@ -55,9 +55,9 @@ def test_links():
     assert figma.parse_links(f"{URL}1-2") == ("FILE", ["1:2"], False)
     assert figma.parse_links("https://www.figma.com/design/FILE/x") == ("FILE", [], False)
     assert figma.parse_links(f" {URL}1-2\n\n{URL}1-3&t=a\n{URL}1-2 ") == ("FILE", ["1:2", "1:3"], True)
-    with pytest.raises(figma.FigmaError, match="nhiều file"):
+    with pytest.raises(figma.FigmaError, match="nhiều tệp"):
         figma.parse_links(f"{URL}1-2 https://www.figma.com/design/OTHER/x?node-id=1-3")
-    with pytest.raises(figma.FigmaError, match="Link thứ 2"):
+    with pytest.raises(figma.FigmaError, match="Liên kết thứ 2"):
         figma.parse_links(f"{URL}1-2 https://www.figma.com/design/FILE/x")
     with pytest.raises(figma.FigmaError):
         figma.parse_links("  ")
@@ -78,7 +78,7 @@ def test_links_on_the_page_of_the_designs(store):
     web = web_with(store, sheet_figma())
     p = web.post("/projects", data={"title": "Links"}, headers={"accept": "application/json"}).json()["id"]
     text = web.post(f"/projects/{p}/designs/figma-check", data={"link": f"{URL}7-1 {URL}7-2", "token": "figd_x"}).text
-    assert text.count('checked aria-label="Lấy') == 2 and "2.1 Release" not in text and "Mỗi link là một màn hình" in text
+    assert text.count('checked aria-label="Lấy') == 2 and "2.1 Release" not in text and "Mỗi liên kết là một màn hình" in text
 
 
 def test_a_section_is_not_a_screen():
@@ -128,7 +128,7 @@ def test_without_a_repository(store):
     raw = file_of(figma_frame(), figma_frame(node_id="1:9"), names={"1:1": "Other"})
     assert web.post(f"/projects/{p}/designs/exported", files=upload(raw)).status_code == 200
     text = web.get(f"/projects/{p}/designs?tab=plugin").text
-    assert "Xem test case" in text and ">climate<" in text and ">climate_2<" in text and ">other<" not in text
+    assert "Xem ca kiểm thử" in text and ">climate<" in text and ">climate_2<" in text and ">other<" not in text
 
 
 def test_a_design_drawn_smaller_than_the_display():
@@ -147,10 +147,10 @@ def test_a_design_drawn_smaller_than_the_display():
 @pytest.mark.parametrize("raw", [b"", b"\x89PNG", b"[]", b"{}", file_of(), file_of(figma_frame(), version=2), file_of(figma_frame(), file_key="../x"), file_of(figma_frame(), display=5),
                                  file_of(figma_frame(node_id="1/../2")), file_of({"id": "1:1", "name": "x"}), file_of(figma_frame()).replace(b'"png": "', b'"png": "*')])
 def test_other_files_are_refused(store, raw):
-    with pytest.raises(UserError, match="không phải file export"):
+    with pytest.raises(UserError, match="không phải tệp xuất"):
         exported.Exported(raw)
     r = Web(store).post("/projects", data={"title": "x"}, files=upload(raw), headers={"accept": "application/json"})
-    assert r.status_code == 400 and "plugin UI Match" in r.json()["detail"]
+    assert r.status_code == 400 and "tiện ích UI Match" in r.json()["detail"]
 
 
 def test_the_picture_must_be_a_png_and_the_file_not_too_large(monkeypatch):

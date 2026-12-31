@@ -185,14 +185,14 @@ def test_verify_passes_when_nobody_cheated(flow):
 
 
 @pytest.mark.parametrize("cheat, words", [
-    (lambda f: f.edit(TEST, "rule.captureForUiMatch", "// rule.captureForUiMatch"), "File được sinh đã bị sửa"),
-    (lambda f: f.edit(TAGS, "btn_temp_up", "btn_up"), "File được sinh đã bị sửa"),
-    (lambda f: f.edit("ui-match/specs/climate_default.json", '"w": 96', '"w": 90'), "Spec của climate_default"),
+    (lambda f: f.edit(TEST, "rule.captureForUiMatch", "// rule.captureForUiMatch"), "Tệp được sinh đã bị sửa"),
+    (lambda f: f.edit(TAGS, "btn_temp_up", "btn_up"), "Tệp được sinh đã bị sửa"),
+    (lambda f: f.edit("ui-match/specs/climate_default.json", '"w": 96', '"w": 90'), "Thông số của climate_default"),
     (lambda f: f.edit("ui-match/ui-match.lock.json", '"required": true', '"required": false'), "lock.json"),
     (lambda f: f.edit("ui-match/approvals.json", '"position_dp": 2.0', '"position_dp": 50.0'), "approvals.json"),
     (lambda f: setattr(f.project, "thresholds", {**f.project.thresholds, "position_dp": 50.0}), "Ngưỡng"),
     (lambda f: setattr(f.screen, "masks", [{"x": 0, "y": 0, "w": 800, "h": 480}]), "Vùng che"),
-    (lambda f: setattr(f.screen, "mapping", {k: {**v, "ignored": True} for k, v in f.screen.mapping.items()}), "mapping"),
+    (lambda f: setattr(f.screen, "mapping", {k: {**v, "ignored": True} for k, v in f.screen.mapping.items()}), "phần ghép"),
 ])
 def test_verify_fails_after_any_cheat(flow, cheat, words):
     flow.ready()
@@ -218,7 +218,7 @@ def test_verify_notices_an_edit_while_it_runs(flow):
     install = flow.device.install
     flow.device.install = lambda apk: (install(apk), (flow.root / TEST).write_text("// nothing", encoding="utf-8"))
     run = flow.run(kind="verify")
-    assert run.status == "FAIL" and "File được sinh đã bị sửa" in run.violations[0]
+    assert run.status == "FAIL" and "Tệp được sinh đã bị sửa" in run.violations[0]
 
 
 def test_gen_does_not_hide_an_edited_lock(flow):
@@ -267,7 +267,7 @@ def test_an_apk_older_than_the_code_is_built_again(flow):
     assert flow.run(build=False).status == "PASS"
     os.utime(apk, (1, 1))
     run = flow.run(build=False)
-    assert run.status == "PASS" and "cũ hơn code" in log(run) and "assembleDebugAndroidTest" in log(run)
+    assert run.status == "PASS" and "cũ hơn mã" in log(run) and "assembleDebugAndroidTest" in log(run)
     apk.unlink()  # and a build that makes no APK is an error
     run = flow.run(build=False)
     assert run.status == "ERROR" and "không có APK" in flow.result(run)[0].error
@@ -279,7 +279,7 @@ def test_review_and_carry_over(flow):
     _, (f,) = flow.result(run)
     with pytest.raises(UserError):
         runner.review(flow.s, f, "accepted", "An", "")
-    runner.review(flow.s, f, "accepted", "An", "Designer đồng ý")
+    runner.review(flow.s, f, "accepted", "An", "Người thiết kế đồng ý")
     flow.s.commit()
     assert flow.s.get(type(run), run.id).status == "PASS"
 
@@ -315,7 +315,7 @@ def test_html_report_is_one_file(flow):
     html = report.standalone_html(flow.store, flow.s, flow.ready().run())
     assert "data:image/png;base64," in html and "btn_temp_up" in html
     import re
-    assert not re.search(r'(?:src|href)="(?!data:|#)', html)
+    assert not re.search(r'(?:src|href)="(?!data:|#|https://www\.figma\.com/)', html)
 
 
 def test_report_groups_findings_by_severity(flow):
@@ -340,9 +340,9 @@ def test_a_verify_says_how_far_the_existing_tests_are(flow):
     assert run.status == "PASS" and run.tests_total == 1 and run.test_now is not None
     assert progress_of(run, [{"result": "PASS"}], 1)["percent"] == 100
     run.finished = run.tests_done = run.tests_total = None
-    assert progress_of(run, [{"result": "PASS"}], 100) == {"percent": 1, "text": "Bước 1/2: đã so 1/1 screen", "now": ""}
+    assert progress_of(run, [{"result": "PASS"}], 100) == {"percent": 1, "text": "Bước 1/2: đã so 1/1 màn hình", "now": ""}
     run.tests_done, run.tests_total, run.test_now = 34, 103, "HomeTest.opens"
-    assert progress_of(run, [{"result": "PASS"}], 0) == {"percent": 34, "text": "Bước 2/2: đang chạy test có sẵn của app, xong 34/103", "now": "HomeTest.opens"}
+    assert progress_of(run, [{"result": "PASS"}], 0) == {"percent": 34, "text": "Bước 2/2: đang chạy kiểm thử có sẵn của ứng dụng, xong 34/103", "now": "HomeTest.opens"}
 
 
 def test_a_verify_stops_early_after_an_error(flow):

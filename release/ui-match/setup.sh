@@ -20,4 +20,6 @@ if [ -d "$here/wheels" ]; then
 else
   "$env/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade "$wheel"
 fi
+UI_MATCH_LLM="$here/internal_llm.py"
+export UI_MATCH_LLM
 exec "$env/bin/python" -m ui_match setup --repo "$here/.." "$@"

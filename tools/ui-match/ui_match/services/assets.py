@@ -81,7 +81,7 @@ def collect(config: RepoConfig, layers: dict[str, dict], screens: list[str]) -> 
         if region.parse(node):
             cut = region.cut(frame, node)
             if not cut:
-                raise UserError(f"Khung của {sid} không còn nằm trong design. Chạy ui-match updates.")
+                raise UserError(f"Khung của {sid} không còn nằm trong bản thiết kế. Chạy ui-match updates.")
             frame = cut.frame
         for a in find(frame):
             asset = assets.setdefault(a["look"], {k: a[k] for k in ("node_id", "name", "kind", "ref", "look")} | {"used_in": []})
@@ -109,7 +109,7 @@ def export(store: Store, config: RepoConfig, client, screens: list[str], only: l
     bases = [region.base(config.screen(x).figma_node) for x in screens]
     layers = client.layers(key, bases)
     if gone := next((b for b in bases if b not in layers), None):
-        raise UserError(f"Frame {gone} không còn trong Figma. Chạy ui-match updates.")
+        raise UserError(f"Khung {gone} không còn trong Figma. Chạy ui-match updates.")
     found, used = collect(config, layers, screens), {a["name"] for a in known.values()}
     for a in found:
         a["layer"] = a["name"]
@@ -119,7 +119,7 @@ def export(store: Store, config: RepoConfig, client, screens: list[str], only: l
     if only:
         wanted = [a for a in found if {a["name"], a["layer"], a["node_id"], *(u["node_id"] for u in a["used_in"])} & set(only)]
         if missing := next((x for x in only if not any(x in (a["name"], a["layer"], a["node_id"], *(u["node_id"] for u in a["used_in"])) for a in wanted)), None):
-            raise UserError(f"Không thấy icon hay ảnh “{missing}” trong các screen này.")
+            raise UserError(f"Không thấy biểu tượng hay ảnh “{missing}” trong các màn hình này.")
         found = wanted
     folder = index.parent
     def there(a: dict) -> bool:
@@ -148,7 +148,7 @@ def export(store: Store, config: RepoConfig, client, screens: list[str], only: l
                 (folder / f"{a['name']}.{ext}").write_bytes(data)
                 a["files"].append(f"{a['name']}.{ext}")
             if not a["files"]:
-                a["problem"] = "Figma không xuất được ảnh của layer này."
+                a["problem"] = "Figma không xuất được ảnh của lớp này."
     before = {look: [x for x in a.get("screens", []) if only or x not in screens] for look, a in known.items()}  # what is not on these screens any more goes away
     rows = []
     for a in found:

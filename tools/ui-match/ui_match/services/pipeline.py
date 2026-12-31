@@ -178,7 +178,7 @@ def screen_status(store: Store, s: Session, project: Project, config: RepoConfig
     composable, code = has_composable(source.files, declared), source.hash
     if spec is None or entry is None:
         return {"screen_id": screen.name, "state": "IMPLEMENTED" if composable else "NEW", "missing_tags": [],
-                "needs_confirmation": True, "next_step": "confirm_mapping" if composable else "review_cases", "problem": "Chưa có spec: chạy ui-match sync rồi ui-match gen."}
+                "needs_confirmation": True, "next_step": "confirm_mapping" if composable else "review_cases", "problem": "Chưa có thông số: chạy ui-match sync rồi ui-match gen."}
     current = spec_hash(spec)
     removed = codegen.removed_nodes(lock, screen.name, spec)
     elements = {n: e for n, e in entry["elements"].items() if n not in removed}
@@ -271,13 +271,13 @@ def integrity(store: Store, s: Session, project: Project, config: RepoConfig) ->
         entry = lock["screens"].get(x.id)
         spec = codegen.read_spec(config, x.id)
         if entry is None or spec is None:
-            found.append(f"{x.id} chưa có spec hoặc chưa chạy ui-match gen.")
+            found.append(f"{x.id} chưa có thông số hoặc chưa chạy ui-match gen.")
             continue
         row = next((r for r in screens if r.name == x.id), None)
         design = latest_design(s, row.id) if row else None
         if spec_hash(spec) != entry["spec_hash"] or not design or design.spec_hash != entry["spec_hash"]:
-            found.append(f"Spec của {x.id} đã bị sửa, hoặc mới Sync mà chưa chạy ui-match gen.")
-    found += [f"File được sinh đã bị sửa: {p}" for p in codegen.edited_files(config, lock)]
+            found.append(f"Thông số của {x.id} đã bị sửa, hoặc mới đồng bộ mà chưa chạy ui-match gen.")
+    found += [f"Tệp được sinh đã bị sửa: {p}" for p in codegen.edited_files(config, lock)]
     found += approvals.unapproved(project, screens)
     if config.approvals_path.is_file() and read_json(config.approvals_path) != approvals.export(project, screens):
         found.append("ui-match/approvals.json khác với cấu hình trong UI Match.")

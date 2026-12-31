@@ -26,6 +26,7 @@ if exist "%HERE%wheels\" (
 ) else (
   "%ENVDIR%\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check --upgrade "%WHEEL%" || goto failed
 )
+set "UI_MATCH_LLM=%HERE%internal_llm.py"
 "%ENVDIR%\Scripts\python.exe" -m ui_match setup --repo "%HERE%.." %* || goto failed
 exit /b 0
 :failed

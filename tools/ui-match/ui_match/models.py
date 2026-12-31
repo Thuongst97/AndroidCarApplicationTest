@@ -98,6 +98,7 @@ class Run(SQLModel, table=True):
     tests_total: int | None = None
     test_now: str | None = None
     violations: list = json_field(list)  # verify: what must not have changed, but did
+    evidence: dict = json_field()  # see services/evidence.py
     created: datetime = Field(default_factory=now)
     finished: datetime | None = None
 
@@ -144,6 +145,38 @@ class Finding(SQLModel, table=True):
     reviewed_at: datetime | None = None
     # The values a person looked at. Later runs compare with these, so small steps cannot add up.
     reviewed_values: Any = Field(default=None, sa_column=Column(JSON))
+
+
+class Chat(SQLModel, table=True):
+    """A conversation that builds and checks screens. Everyone who opens the web app sees all of them."""
+    id: int | None = Field(default=None, primary_key=True)
+    title: str = ""
+    repo_dir: str | None = None
+    link: str | None = None  # of the design, as the person gave it last
+    auto: bool = False  # a person lets the agent approve its own test cases, so it does not stop before the report
+    state: str = "idle"  # idle | working | waiting (for the person, see the last item) | stopped
+    plan: list = json_field(list)  # [{text, state: todo | now | done}]
+    options: dict = json_field()  # what the person chose on the way: module, size
+    rev: int = 0  # counts every change, so that a page asks only for what is new
+    created: datetime = Field(default_factory=now)
+    updated: datetime = Field(default_factory=now)
+
+
+class ChatItem(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    chat_id: int = Field(foreign_key="chat.id", index=True)
+    rev: int = 0
+    role: str  # user | assistant | tool | note (from UI Match to the model, see chat/harness.py)
+    text: str = ""  # tool: the result, as the model reads it
+    name: str = ""  # tool: which one
+    call_id: str = ""
+    args: dict = json_field()
+    status: str = "done"  # running | waiting | done | failed
+    note: str = ""  # what a running tool does right now
+    images: list = json_field(list)  # files that the model should look at
+    view: dict = json_field()  # what the page shows of a result
+    meta: dict = json_field()  # seconds, and the tokens of an answer
+    created: datetime = Field(default_factory=now)
 
 
 class RunEvent(SQLModel, table=True):

@@ -2,8 +2,8 @@
 {% block title %}Báo cáo · {{ project.title }}{% endblock %}
 {% block main %}
 <div class="head"><div><h1>Báo cáo</h1></div></div>
-<div class="panel flush scroll"><table class="links"><thead><tr><th>Run</th><th>Kết quả</th><th>Screen</th><th>Device</th><th>Thời gian</th></tr></thead><tbody>
-{% for r in runs %}<tr><td><a class="cover" href="/runs/{{ r.id }}{{ '' if r.active else '/report' }}">Run {{ r.id }}</a>{% if r.kind == "verify" %} <span class="small muted">verify</span>{% endif %}{% if r.batch %} <a class="small" href="/batches/{{ r.batch }}">so giữa các device</a>{% endif %}</td><td>{{ m.verdict(r.status) }}</td><td class="num">{{ r.pass }}/{{ r.pass + r.fail + r.error }} đạt{% if r.error %}, {{ r.error }} lỗi chạy{% endif %}</td><td>{{ r.device or "Không dùng device" }}</td><td>{{ r.when }}</td></tr>
-{% else %}<tr><td colspan="5" class="muted">Chưa có run nào. <a href="/projects/{{ project.id }}/run">Chạy so sánh</a></td></tr>{% endfor %}
+<div class="panel flush scroll"><table class="links"><thead><tr><th>Lần chạy</th><th>Kết quả</th><th>Màn hình</th><th>Thiết bị</th><th>Thời gian</th></tr></thead><tbody>
+{% for r in runs %}<tr><td><a class="cover" href="/runs/{{ r.id }}{{ '' if r.active else '/report' }}">Lần chạy {{ r.id }}</a>{% if r.kind == "verify" %} <span class="small muted">nghiệm thu</span>{% endif %}{% if r.batch %} <a class="small" href="/batches/{{ r.batch }}">so giữa các thiết bị</a>{% endif %}</td><td>{{ m.verdict(r.status) }}</td><td class="num">{{ r.pass }}/{{ r.pass + r.fail + r.error }} đạt{% if r.error %}, {{ r.error }} lỗi chạy{% endif %}</td><td>{{ r.device or "Không dùng thiết bị" }}</td><td>{{ r.when }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">Chưa có lần chạy nào. <a href="/projects/{{ project.id }}/run">Chạy so sánh</a></td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

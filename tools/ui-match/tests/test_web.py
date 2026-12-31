@@ -128,7 +128,7 @@ def test_mapping_masks_are_percent_of_the_picture(web, store):
         assert s.get(Screen, 1).masks == [{"x": 400, "y": 240, "w": 80, "h": 48}]
     assert web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": " ", "pairs": pairs}).status_code == 400
     twice = [pairs[0], {**pairs[0], "design_id": "btn_temp_up"}]
-    assert "hai layer" in web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": "An", "pairs": twice}).json()["detail"]
+    assert "hai lớp" in web.put(f"/projects/{p}/mappings", json={"screen_id": "climate", "by": "An", "pairs": twice}).json()["detail"]
 
 
 def test_review_needs_a_name_and_a_reason(web):
@@ -137,7 +137,7 @@ def test_review_needs_a_name_and_a_reason(web):
     web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
     web.compare(p)
     assert web.patch("/findings/1", json={"status": "accepted", "by": "An"}).status_code == 400
-    r = web.patch("/findings/1", json={"status": "accepted", "by": "An", "reason": "Đã hỏi designer"})
+    r = web.patch("/findings/1", json={"status": "accepted", "by": "An", "reason": "Đã hỏi người thiết kế"})
     assert r.json() == {"status": "accepted", "screen_result": "PASS"}
     many = lambda ids, **more: web.patch("/findings", json={"ids": ids, "status": "false_positive", "by": "An", **more})  # noqa: E731
     assert many([1], reason=" ").status_code == 400 and many([1, 99], reason="x").status_code == 404
@@ -177,9 +177,9 @@ def test_repo_flow_and_verify_button(web, store, tmp_path):
     run, data = web.compare(p, kind="verify", source="compose", serial="fake")
     assert data["result"] == "PASS"
     assert web.post("/screen-runs/2/verify", data={"by": " "}).status_code == 400
-    assert "Verify tất cả" in web.get("/runs/2/report").text
+    assert "Nghiệm thu tất cả" in web.get("/runs/2/report").text
     assert web.post("/runs/2/verify", data={"by": "An"}, follow_redirects=False).status_code == 303
-    assert "Verify tất cả" not in web.get("/runs/2/report").text
+    assert "Nghiệm thu tất cả" not in web.get("/runs/2/report").text
     assert "VERIFIED" in web.get(f"/projects/{p}/pipeline").text
 
     # Loosening a threshold in the settings is noticed until a person confirms it.
@@ -289,13 +289,13 @@ def test_match_page_has_numbers_and_the_last_result(web):
     page = web.get("/projects/1/mapping?screen=ambient_default").text
     assert page.count("data-row=") > 5 and 'data-filter="result" data-value="FAIL"' in page and 'data-filter="match" data-value="sure"' in page
     assert page.count('class="badge ') == page.count("data-row=")
-    assert "Có thể app chưa gắn testTag" in page
+    assert "Có thể ứng dụng chưa gắn testTag" in page
 
 
 def test_deleting_says_that_the_repository_stays(web, tmp_path):
     p = web.project(repo_dir=str(make_repo(tmp_path)))
-    for page in ("/", f"/projects/{p}/settings"):
-        assert "Repo của app, file Figma" in web.get(page).text
+    for page in ("/projects", f"/projects/{p}/settings"):
+        assert "Kho mã của ứng dụng, tệp Figma" in web.get(page).text
 
 
 def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
@@ -305,7 +305,7 @@ def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
         web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
     kept_run, _ = web.compare(keep)
     run, _ = web.compare(gone)
-    assert f'action="/projects/{gone}/delete"' in web.get("/").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
+    assert f'action="/projects/{gone}/delete"' in web.get("/projects").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
     files = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
 
     assert web.post(f"/projects/{gone}/delete").status_code == 400  # not confirmed
@@ -331,7 +331,7 @@ def test_screens_inside_a_large_frame_become_test_cases(web, store):
     web.figma.frames = {"2:1": group("2:1", "2.1", "Climate", 2), "2:2": group("2:2", "2.2", "Media", 3, x=4000)}
     link = "https://www.figma.com/design/FILE/x"
     r = web.post(f"/projects/{p}/designs/figma-check", data={"token": "figd_x", "link": link})
-    assert r.text.count("data-screen") == 5 and r.text.count("data-all") == 2 and "1920 × 720 (5 frame)" in r.text
+    assert r.text.count("data-screen") == 5 and r.text.count("data-all") == 2 and "1920 × 720 (5 khung)" in r.text
     assert not re.search(r'name="node" value="2:1"', r.text)
     r = web.post(f"/projects/{p}/designs/figma-check", data={"link": link, "inside": "2:2"})
     assert len(re.findall(r'name="node" value="2:2\d0" checked', r.text)) == 3

@@ -59,7 +59,7 @@ def page(request: Request, name: str, steps: list[dict] | None = None, **context
                 rows = steps if steps is not None else statuses(store, s, project)
                 context.setdefault("waiting", sum(r["next_step"] in pipeline.FOR_A_PERSON for r in rows))
             except (UserError, OSError, ValueError) as e:
-                context.setdefault("flash", {"kind": "bad", "text": f"Không đọc được repo của project: {e}"})
+                context.setdefault("flash", {"kind": "bad", "text": f"Không đọc được kho mã của dự án: {e}"})
             context["other_projects"] = [project_info(p) for p in s.exec(select(Project).where(Project.id != project.id).order_by(Project.title))]
         context["project"] = project_info(project)
     return render(request, name, context)
@@ -75,7 +75,7 @@ def chosen_frames(form) -> list[dict]:
     for node in map(str, form.getlist("node")):
         name = str(form.get(f"screen_{node}", "")).strip()
         if name in found:
-            raise UserError(f"Hai frame cùng dùng tên screen “{name}”.")
+            raise UserError(f"Hai khung cùng dùng tên màn hình “{name}”.")
         found[name] = {"node_id": node, "screen_id": name, "name": str(form.get(f"name_{node}") or name), "component": f"part_{node}" in form}
     return list(found.values())
 

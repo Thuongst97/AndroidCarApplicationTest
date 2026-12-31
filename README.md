@@ -29,7 +29,7 @@ pip install ./tools/ui-match
 ui-match serve
 ```
 
-Open http://127.0.0.1:8000 (other computers on your network can open it too, `ui-match serve --local` prevents that). **Open the sample** shows a report without a device or a Figma token. The language is at the top right.
+Open http://127.0.0.1:8000 (other computers on your network can open it too, `ui-match serve --local` prevents that). Under **Projects and reports**, **Open the sample** shows a report without a device or a Figma token. The language is at the top right.
 
 ### In the repository of your own app
 

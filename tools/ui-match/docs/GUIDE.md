@@ -12,12 +12,47 @@ Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.v
 When UI Match was installed with the setup in your app's repository, type `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh`
 (macOS, Linux) in the root of that repository wherever this guide says `ui-match`.
 
+## The chat: one link, the agent does the rest
+
+The first page is a chat. The other pages stay for whoever wants to do a step by hand: **Projects and reports** at the top.
+
+1. Choose the folder of the app below the message, paste the Figma link and send it.
+2. The agent reads the design, finds the screens, shows its plan, takes the pictures and makes the test cases. It asks for the Figma token when there is none.
+3. Look at the pictures in the chat. All are selected: **Approve** takes them, **Needs changes** sends a note to the agent, **Remove selected** drops them. The page Test case shows the same.
+4. The agent goes on by itself: it writes the tests, runs them and compares with Figma. It never writes the UI of the app.
+   When something has no UI yet or differs, it lists the elements. Press **Copy for the coding agent**, give the text to the agent that writes your UI, then send “run the tests”.
+5. Look at the report and press **Verify** there. Only a person does that.
+
+**Flow of the agent** beside the chat shows live which step runs, which are done and which failed. A click on a step goes to its place in the chat.
+
+### Ask me or Full access
+
+Choose it below the message. With **Ask me**, the default, the agent stops so that you approve the pictures and test cases. With **Full access** the work goes from the link to the report without a stop. The agent approves the pictures and test cases itself
+and ends with a last check. That check runs on this computer and needs no device. You only read the report and press **Verify**. Only a person can change the mode, at any time.
+
+- The report says for each screen that the agent approved it, and warns about pictures that look wrong. Look at the Figma picture first: is it the screen that you want?
+- The agent still cannot change thresholds or masks, accept a difference or press **Verify**.
+
+### What the report proves
+
+For each screen the report shows the picture from Figma, the picture of the app and both on top of each other with the differences in red. Below them:
+where the picture comes from, who approved the test cases, how many values match, which behaviour cases passed, and what was **not** checked.
+
+**UI to write**, in the report and in the chat, is the part for your coding agent: screens and elements that are absent or differ from Figma, and behaviour tests that fail.
+**Missing tests** is the part of the UI Match agent. With an LLM it writes them by itself, or press **Let the agent write the tests**.
+
+Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
+back the files that the agent changed after your last message.
+
+Free sentences and behaviour tests need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the behaviour tests, and
+runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
+
 ## Test cases from Figma first
 
 There is no need for a UI yet. Each screen in Figma becomes a test case with its reference picture and the expected values of
 every element.
 
-1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
+1. Run `ui-match serve`, open http://127.0.0.1:8000/projects and press **Create project**.
 2. Enter the folder of the repository and add the design with [the file of the plugin or links](#pick-the-screens-in-figma).
 3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
@@ -104,7 +139,7 @@ A screen the app already has needs no review here, only the confirmation on **Ma
 
 ## 1. Check and verify with the web app
 
-Start it on the PC that has the device, and open http://127.0.0.1:8000. Choose **English** at the top right to see the pages in English.
+Start it on the PC that has the device, and open http://127.0.0.1:8000/projects. Choose **English** at the top right to see the pages in English.
 
 ```
 ui-match serve
@@ -184,7 +219,7 @@ app. No device, no emulator, and nothing changes in the build files of the app.
 - **The overlay opens by itself** when the run is done. `ui-match run --open` does the same from the terminal.
 - After the first run, three screens take about 15 seconds. The first run downloads Android for Robolectric, so it needs a connection to Maven.
 - The size is that of the last device you used, or of the design when there was none.
-- It is not the device: fonts, settings and system bars of the maker are missing. **Verify** therefore always needs a device.
+- It is not the device: fonts, settings and system bars of the maker are missing. A last check without a device is possible, and its report says so. Do one on the device before a release.
 - For a run on the device: `ui-match run --on-device`, or `--device <serial>`.
 
 ### Decide on each difference
@@ -224,7 +259,7 @@ This is only for reading. It does not change the score, or PASS and FAIL.
 
 A PASS is not the end. A screen becomes **VERIFIED** in two steps:
 
-1. **Final check by the tool.** **Run comparison**, tick **Verify** and run. In a terminal: `ui-match verify`. It builds clean, runs
+1. **Final check by the tool.** **Run comparison**, tick **Verify** and run, on this computer or on a device. In a terminal: `ui-match verify`, or `ui-match verify --robolectric` without a device. It builds clean, runs
    the screens again, checks that nobody edited the generated tests, the thresholds or the masks, and runs the
    existing tests of the app, and checks that every approved behaviour case has a test that passes. This takes longer than a normal run.
 2. **Approval by a person.** Open the report of that run, open the screen, compare both images, enter your name and press **Verify this screen**. **Verify all** in the report does it for every screen that passed.
@@ -269,7 +304,7 @@ Say what the buttons do. Figma does not show that.
 You have two things to do:
 
 1. **Review the test cases once.** The agent exports the pictures of the screens and the icons from Figma, writes the behaviour cases and runs `ui-match review`: that opens the web app on the page **Test case** and waits. Approve, leave notes, or remove a screen you do not need. After notes the agent makes the changes and asks again. After the approval it writes the tests, implements and runs by itself, you do not need to write anything. When you take longer than about 30 minutes the agent stops: write "continue" after the review.
-2. **Approve at the end.** Connect a device. The agent runs `ui-match verify`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
+2. **Approve at the end.** Connect a device if you have one. The agent runs `ui-match verify`, without a device `ui-match verify --robolectric`. You open the report and press **Verify**, as described above. The agent cannot do this for you.
 
 To check an existing screen without code changes:
 
@@ -313,7 +348,7 @@ UI Match keeps the picture and the measures of that part in `ui-match/specs/`, a
 
 | What you see | What to do |
 |---|---|
-| Not sure what is missing | `ui-match doctor` lists it: token, Java, repository, and a device, which only Verify needs |
+| Not sure what is missing | `ui-match doctor` lists it: token, Java, repository, and a device, which is only needed for a check on the device |
 | The live screen does not start | Read the reason on the page. If the device is offline, run `adb devices` on the PC that runs UI Match |
 | ERROR: wrong size | The device must have the size of the frame in dp |
 | Verify FAIL: a case is not approved or has no test | Approve it on the **Test case** page, or ask the agent to write its test |

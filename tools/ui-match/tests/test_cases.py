@@ -154,7 +154,7 @@ def test_the_page_needs_no_app(store):
     p = web.project(name="climate")
     assert "designs" in web.get(f"/projects/{p}/cases").text
     web.upload(p, "quick")
-    assert "Figma token" in web.get(f"/projects/{p}/cases").text
+    assert "Thiết kế này chỉ có ảnh" in web.get(f"/projects/{p}/cases").text
     r = web.post(f"/projects/{p}/designs/figma-sync", data={"node": "1:1", "screen_1:1": "climate", "file_key": "FILE"})
     assert r.status_code == 200, r.text
     page = web.get(f"/projects/{p}/cases?screen=climate").text
@@ -232,13 +232,13 @@ def test_the_review_is_shared_through_git(new, tmp_path):
 
 def test_verify_wants_every_approved_case_tested(flow):
     write_cases(flow.ready(), BEHAVIOUR)
-    assert flow.run("verify").violations == [f"Test case của {SCREEN} chưa được người duyệt."]
+    assert flow.run("verify").violations == [f"Ca kiểm thử của {SCREEN} chưa được người duyệt."]
     person(flow)
-    assert flow.run("verify").violations == [f"Case {SCREEN}/temp_up chưa có test.", f"Case {SCREEN}/at_the_limit chưa có test."]
+    assert flow.run("verify").violations == [f"Ca kiểm thử {SCREEN}/temp_up chưa có kiểm thử.", f"Ca kiểm thử {SCREEN}/at_the_limit chưa có kiểm thử."]
     test = "com.example.ClimateTest#opens"
     write_cases(flow, "".join(f"{c.rstrip()}\n  test: {t}\n" for c, t in zip(BEHAVIOUR.split("- id: at")[:1] + ["- id: at" + BEHAVIOUR.split("- id: at")[1]], (test, "a.B#gone"))))
     run = flow.run("verify")
-    assert run.status == "FAIL" and run.violations == [f"Case {SCREEN}/at_the_limit: không thấy test a.B#gone đạt."]
+    assert run.status == "FAIL" and run.violations == [f"Ca kiểm thử {SCREEN}/at_the_limit: không thấy kiểm thử a.B#gone đạt."]
     flow.device.existing.append("a.B#gone")
     assert flow.run("verify").status == "PASS"
 
@@ -257,7 +257,7 @@ def test_review_in_the_web_app(new):
     web, p = Web(new.store), new.project.id
     html = {"accept": "text/html"}
     text = web.get(f"/projects/{p}/cases").text
-    assert "Agent tự đoán" in text and text.index("Tap + at 30") < text.index("24.0 becomes 24.5"), "guesses come first"
+    assert "Trợ lý tự đoán" in text and text.index("Tap + at 30") < text.index("24.0 becomes 24.5"), "guesses come first"
     assert text.index('class="case-names"') < text.index('class="viewer case-picture"') < text.index('data-key="case-behaviour"') < text.index('data-key="case-appearance"')
     assert "Chưa chạy" in text and set(re.findall('data-box="(.*?)"', text)) == set(re.findall('data-spot="(.*?)"', text)) != set()
     seen = re.search('name="seen" value="(.*?)"', text)[1]
@@ -281,7 +281,7 @@ def test_every_screen_can_be_approved_or_rejected(flow):
     data = {"by": "An", "seen": re.search('name="seen" value="(.*?)"', text)[1]}
     r = web.post(f"{at}/climate_default", data={**data, "decision": "no", "note_": " "}, headers=html)
     assert r.status_code == 400 and "Ghi chỗ sai" in r.text
-    assert "Chờ agent sửa" in web.post(f"{at}/climate_default", data={**data, "decision": "no", "note_": "Wrong frame"}, headers=html).text
+    assert "Chờ trợ lý sửa" in web.post(f"{at}/climate_default", data={**data, "decision": "no", "note_": "Wrong frame"}, headers=html).text
     assert review.look(flow.store, flow.project.id, ["climate_default"])["edit"][0]["notes"] == {"": "Wrong frame"}
     assert "Đã duyệt bởi An" in web.post(f"{at}/climate_default", data={**data, "decision": "yes", "note_": ""}, headers=html).text
     assert review.look(flow.store, flow.project.id, ["climate_default"])["done"]
@@ -295,7 +295,7 @@ def test_a_project_without_a_repository_is_reviewed_too(store):
     at = f"/projects/{p}/cases"
     seen = re.search('name="seen" value="(.*?)"', web.get(at).text)[1]
     html = {"accept": "text/html"}
-    assert "Chờ agent sửa" in web.post(f"{at}/climate", data={"by": "An", "seen": seen, "decision": "no", "note_": "Old"}, headers=html).text
+    assert "Chờ trợ lý sửa" in web.post(f"{at}/climate", data={"by": "An", "seen": seen, "decision": "no", "note_": "Old"}, headers=html).text
     assert "Đã duyệt bởi An" in web.post(f"{at}/climate", data={"by": "An", "seen": seen, "decision": "yes"}, headers=html).text
 
 
@@ -305,7 +305,7 @@ def test_a_new_app_from_the_web(ui, store):
     web.figma = ui.figma
     web.app.state.figma = lambda value=None: ui.figma.client(value or "saved")
     folder = str(ui.root)
-    assert "Dán link Figma" in web.post("/projects", data={"repo_dir": folder}).json()["detail"]
+    assert "Dán liên kết Figma" in web.post("/projects", data={"repo_dir": folder}).json()["detail"]
     assert "token" in web.post("/projects", data={"repo_dir": folder, "link": FILE}).json()["detail"]
     assert "Không có thư mục" in web.post("/projects", data={"repo_dir": folder + "x"}).json()["detail"]
     r = web.post("/projects", data={"repo_dir": folder, "link": f"{FILE}?node-id=3-1", "token": "figd_x"}, headers={"accept": "text/html"})

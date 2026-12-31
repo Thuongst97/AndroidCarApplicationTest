@@ -144,7 +144,7 @@ class Screen:
     def _push(self, remote: str) -> None:
         done = self.device.adb("push", str(SERVER), remote, timeout=60)
         if done.code:
-            raise DeviceError(f"Không chép được file xem màn hình sang device: {done.text.strip()[:200]}")
+            raise DeviceError(f"Không chép được tệp xem màn hình sang thiết bị: {done.text.strip()[:200]}")
 
     async def _connect(self):
         """adb accepts the connection at once; the first byte says that the device did too."""
@@ -156,7 +156,7 @@ class Screen:
                 return reader, writer
             writer.close()
             await asyncio.sleep(0.1)
-        raise DeviceError(f"Device không gửi được hình trực tiếp: {self._problem() or 'không có phản hồi'}")
+        raise DeviceError(f"Thiết bị không gửi được hình trực tiếp: {self._problem() or 'không có phản hồi'}")
 
     def _problem(self) -> str | None:
         """What the server on the device said before it ended."""
@@ -172,8 +172,8 @@ class Screen:
             pass
         problem = self._problem()
         if problem and re.search(r"encod|codec", problem, re.I):
-            return EncoderFailed(f"Device không gửi được hình trực tiếp: {problem}")
-        return DeviceError(f"Device không gửi được hình trực tiếp: {problem}") if problem else NotReady("offline")
+            return EncoderFailed(f"Thiết bị không gửi được hình trực tiếp: {problem}")
+        return DeviceError(f"Thiết bị không gửi được hình trực tiếp: {problem}") if problem else NotReady("offline")
 
     @staticmethod
     async def _ignore(reader) -> None:

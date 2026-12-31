@@ -10,7 +10,7 @@ from sqlmodel import Session
 from ..models import Design, Project, Screen
 from ..store import Store, UserError, add_design, create_project, latest_capture, latest_design, parse_spec, project_by_name, read_json, \
     screen_named, screens_of, spec_hash, text_of
-from . import approvals, cases, codegen, figma, progress
+from . import approvals, cases, codegen, figma, pipeline, progress
 from .elements import COMPONENT
 from .repo import RepoConfig, load_config, write_if_changed
 
@@ -23,9 +23,9 @@ def open_repo(store: Store, s: Session, root: Path) -> Project:
     """Creates or refreshes the project declared in ui-match/screens.yaml."""
     config = load_config(root)
     project = project_by_name(s, config.project)
-    if project and project.repo_dir and Path(project.repo_dir) != config.root:
-        raise UserError(f"Project “{config.project}” đang gắn với repo khác: {project.repo_dir}. "
-                        "Dùng --data để có database riêng cho repo này.")
+    if project and project.repo_dir and Path(project.repo_dir) != config.root and Path(project.repo_dir).is_dir():  # a folder that was moved keeps its project
+        raise UserError(f"Dự án “{config.project}” đang gắn với kho mã khác: {project.repo_dir}. "
+                        "Dùng --data để có cơ sở dữ liệu riêng cho kho mã này.")
     first_time = project is None or project.repo_dir is None
     project = project or create_project(s, config.project)
     project.repo_dir, project.package, project.figma_file = str(config.root), config.package, config.figma_file
@@ -86,9 +86,9 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
     """`chosen`: screen name -> Figma node id. Downloads everything first: all frames, or nothing."""
     key = file_key or project.figma_file
     if not key:
-        raise UserError("Project chưa có link file Figma.")
+        raise UserError("Dự án chưa có liên kết tệp Figma.")
     if not chosen:
-        raise UserError("Chưa chọn frame nào.")
+        raise UserError("Chưa chọn khung nào.")
     nodes = list(dict.fromkeys(chosen.values()))
     frames, images = client.screens(key, nodes, capture_scale(store, s, project))
     config = config_of(project)
@@ -123,11 +123,11 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
 def gen(s: Session, project: Project) -> list[str]:
     config = config_of(project)
     if not config:
-        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+        raise UserError("Dự án này chưa gắn với kho mã có ui-match/screens.yaml.")
     # Writing a new lock on top of an edited one would make the edit look legitimate.
     if project.lock_hash != config.lock_hash():
-        raise UserError("ui-match.lock.json đã bị sửa ngoài UI Match. Khôi phục file từ Git, "
-                        "hoặc bấm “Nạp lại từ repo” trong Cài đặt nếu thay đổi này đến từ đồng nghiệp.")
+        raise UserError("ui-match.lock.json đã bị sửa ngoài UI Match. Khôi phục tệp từ Git, "
+                        "hoặc bấm “Nạp lại từ kho mã” trong Cài đặt nếu thay đổi này đến từ đồng nghiệp.")
     _, changed = codegen.gen(config)
     project.lock_hash = config.lock_hash()
     s.add(project)
@@ -135,21 +135,23 @@ def gen(s: Session, project: Project) -> list[str]:
     return changed
 
 
-def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str) -> bool:
-    """A person read the test cases of a screen. Approving them also confirms the list of elements of a screen that
-    was never captured: there is nothing to match it with yet."""
+def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str, auto: list[str] | None = None) -> bool:
+    """A person, or with `auto` the agent, read the test cases of a screen. Approving them also confirms the list of elements of a screen that
+    is not built yet: there is nothing to match it with."""
     config = config_of(project)
     rows = cases.behaviour(config, screen.name) if config else []
     if seen != cases.content_hash(rows):
-        raise UserError("Test case đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
-    approved = cases.review(project, screen.name, rows, by, notes)
+        raise UserError("Ca kiểm thử đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
+    approved = cases.review(project, screen.name, rows, by, notes, auto)
     s.add(project)
     if not config or not config.screen(screen.name):
         save_approvals(s, project)
         return approved
     spec, lock = codegen.read_spec(config, screen.name), config.read_lock()
     entry = lock["screens"].get(screen.name)
-    if approved and spec and entry and not latest_capture(s, screen.id) and not codegen.removed_nodes(lock, screen.name, spec):
+    # An empty screen may have been captured before the approval: that picture has nothing to match either.
+    new = not latest_capture(s, screen.id) or not pipeline.has_composable(pipeline.sources(config), config.screen(screen.name))
+    if approved and spec and entry and new and not codegen.removed_nodes(lock, screen.name, spec):
         flags = flags_of(screen, codegen.with_tags(spec, lock), entry["elements"])
         confirm_mapping(s, project, screen, by, [{"design_id": k, "capture_id": k, **v} for k, v in flags.items()], screen.masks)
     save_approvals(s, project)

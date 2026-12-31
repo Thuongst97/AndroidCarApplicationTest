@@ -8,8 +8,9 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from ..models import Project
 from ..store import PROJECT_NAME, Store, UserError
 from . import figma, pipeline, region, workflow
 from .repo import QUALIFIED, SETTINGS, RepoConfig, find_repo, load_config, write_if_changed
@@ -135,10 +136,10 @@ def choose(frames: list[dict], linked: str | None, wanted: list[str], everything
             by_node[n] = {**by_node[drawn.node], "node_id": n, "name": f"{by_node[drawn.node]['name']} {len(by_node)}", "w": round(drawn.width), "h": round(drawn.height)}
     if nodes:
         if (missing := [n for n in nodes if n not in by_node]) and not wanted:
-            raise UserError("Link Figma này không trỏ tới một màn hình. Chọn cả frame của màn hình trong Figma rồi copy link, "
-                            "hoặc xóa phần từ “?node-id” trong link để lấy mọi màn hình.")
+            raise UserError("Liên kết Figma này không trỏ tới một màn hình. Chọn cả khung của màn hình trong Figma rồi copy liên kết, "
+                            "hoặc xóa phần từ “?node-id” trong liên kết để lấy mọi màn hình.")
         if missing:
-            raise UserError(f"“{missing[0]}” không phải frame màn hình trong file này. Dùng --all để lấy mọi màn hình, "
+            raise UserError(f"“{missing[0]}” không phải khung màn hình trong tệp này. Dùng --all để lấy mọi màn hình, "
                             "hoặc chọn bằng --frame. Xem danh sách bằng ui-match frames.")
         arrange(frames, sizes)
         picked = [by_node[n] for n in dict.fromkeys(nodes)]
@@ -148,7 +149,7 @@ def choose(frames: list[dict], linked: str | None, wanted: list[str], everything
     arrange(frames, sizes)
     screens = [f for f in frames if f.get("screen") or f["type"] in WHOLE and not f.get("parent") and not f.get("board")]
     if not screens:
-        raise UserError("File Figma này không có frame nào ở cấp ngoài cùng.")
+        raise UserError("Tệp Figma này không có khung nào ở cấp ngoài cùng.")
     counts = Counter((f["w"], f["h"]) for f in screens)
     size = max(counts, key=lambda s: (counts[s], s[0] * s[1]))
     known = [s for s in sizes if any(_is(f, [s]) for f in screens)]
@@ -176,17 +177,17 @@ def new_config(start: Path, file_key: str, module: str | None) -> tuple[Path, st
     """The root of the Gradle project and the text of a new screens.yaml without screens."""
     root = next((p for p in (start, *start.parents) if any((p / n).is_file() for n in SETTINGS)), None)
     if not root:
-        raise UserError("Không thấy settings.gradle. Chạy lệnh này trong repo của app Android.")
+        raise UserError("Không thấy settings.gradle. Chạy lệnh này trong kho mã của ứng dụng Android.")
     modules = [module if module.startswith(":") else f":{module}"] if module else _app_modules(root)
     if len(modules) != 1:
-        raise UserError(f"Thêm --module để chọn module của app: {', '.join(modules) or 'không tìm thấy module nào có applicationId'}.")
+        raise UserError(f"Thêm --module để chọn mô-đun của ứng dụng: {', '.join(modules) or 'không tìm thấy mô-đun nào có applicationId'}.")
     folder = root.joinpath(*modules[0].strip(":").split(":"))
     build = _read(folder, BUILD)
     if build is None:
-        raise UserError(f"Không thấy build.gradle của module {modules[0]}.")
+        raise UserError(f"Không thấy build.gradle của mô-đun {modules[0]}.")
     package = _setting(build, "applicationId") or _setting(build, "namespace")
     if not package or not QUALIFIED.fullmatch(package):
-        raise UserError(f"Không đọc được applicationId của module {modules[0]}. Tạo ui-match/screens.yaml bằng tay.")
+        raise UserError(f"Không đọc được applicationId của mô-đun {modules[0]}. Tạo ui-match/screens.yaml bằng tay.")
     name = slug(root.name)
     data = {"project": name if PROJECT_NAME.fullmatch(name) else "app", "figma_file": file_key, "frame_unit": "dp",
             "android": {"module": modules[0], "package": package}}
@@ -201,7 +202,7 @@ def with_screens(text: str, rows: list[dict]) -> str:
     found = re.search(r"^screens:[ \t]*(\[\s*\])?[ \t]*(#[^\n]*)?$", text, re.M)
     if not found:
         if re.search(r"^screens:", text, re.M):
-            raise UserError("Không thêm được screen vào screens.yaml. Viết danh sách screens mỗi dòng một mục, rồi chạy lại.")
+            raise UserError("Không thêm được màn hình vào screens.yaml. Viết danh sách màn hình mỗi dòng một mục, rồi chạy lại.")
         text = f"{text.rstrip()}\nscreens:\n"
         found = re.search(r"^screens:()()$", text, re.M)
     rest = text[found.end():].lstrip("\n")
@@ -222,14 +223,15 @@ def with_screens(text: str, rows: list[dict]) -> str:
     return f"{text[:found.start()]}screens:{comment}\n{items}{kept}".rstrip("\n") + "\n"
 
 
-def declare(start: Path, file_key: str, frames: list[dict], module: str | None = None) -> tuple[RepoConfig, list[str]]:
-    """Adds the frames to screens.yaml, which is created when there is none. Returns the ids of all these frames."""
+def declare(start: Path, file_key: str, frames: list[dict], module: str | None = None, projects: dict[str, str] | None = None) -> tuple[RepoConfig, list[str]]:
+    """Adds the frames to screens.yaml, which is created when there is none. Returns the ids of all these frames.
+    `projects`: name -> repository of the projects there are; two folders can both be called app."""
     root = find_repo(start)
     if root:
         config = load_config(root)
         if config.figma_file != file_key:
-            raise UserError(f"Repo này đã gắn với file Figma khác ({config.figma_file}). Mỗi repo dùng một file Figma. "
-                            "Muốn xem file này thì tạo project không cần repo.")
+            raise UserError(f"Kho mã này đã gắn với tệp Figma khác ({config.figma_file}). Mỗi kho mã dùng một tệp Figma. "
+                            "Muốn xem tệp này thì tạo dự án không cần kho mã.")
         text = (config.dir / "screens.yaml").read_text(encoding="utf-8")
         known, used = {x.figma_node: x.id for x in config.screens}, {x.id for x in config.screens}
         main = config.package
@@ -238,6 +240,10 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
     else:
         root, text = new_config(start, file_key, module)
         data = yaml.safe_load(text)
+        taken = {name for name, repo in (projects or {}).items() if Path(repo) != root}
+        if data["project"] in taken:
+            free = next(name for n in range(2, len(taken) + 3) if (name := f"{data['project']}_{n}") not in taken)
+            text = text.replace(f"project: {data['project']}\n", f"project: {free}\n", 1)
         known, used = {}, set()
         main = _setting(_read(root.joinpath(*data["android"]["module"].strip(":").split(":")), BUILD), "namespace") or data["android"]["package"]
     rows = []
@@ -253,7 +259,7 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
     try:
         config = load_config(root)
         if missing := [r["id"] for r in rows if not config.screen(r["id"])]:
-            raise UserError(f"Không thêm được screen “{missing[0]}” vào screens.yaml.")
+            raise UserError(f"Không thêm được màn hình “{missing[0]}” vào screens.yaml.")
     except UserError:
         if old is None:
             path.unlink()
@@ -284,7 +290,7 @@ def hints(config: RepoConfig, ids: list[str]) -> list[str]:
     found = []
     build = _read(config.module_dir, BUILD) or ""
     if not re.search(r"ui[-.]test[-.]junit4", build):
-        found.append(f"Module {config.module} chưa có thư viện Compose test: thêm ui-test-junit4 và ui-test-manifest vào build.gradle.")
+        found.append(f"Mô-đun {config.module} chưa có thư viện kiểm thử Compose: thêm ui-test-junit4 và ui-test-manifest vào build.gradle.")
     if re.search(r"^\s*applicationIdSuffix\b", build, re.M) and config.package == _setting(build, "applicationId"):
         found.append("Bản debug có applicationIdSuffix: thêm phần đuôi đó vào android.package trong screens.yaml.")
     states: dict[str, list[str]] = {}
@@ -293,15 +299,19 @@ def hints(config: RepoConfig, ids: list[str]) -> list[str]:
             states.setdefault(x.composable, []).append(x.id)
     for name, group in states.items():
         if len(group) > 1 and set(group) & set(ids):
-            found.append(f"{', '.join(group)} cùng dùng {name.rpartition('.')[2]}: thêm fixture cho từng screen trong screens.yaml để hiện đúng trạng thái.")
+            found.append(f"{', '.join(group)} cùng dùng {name.rpartition('.')[2]}: thêm fixture cho từng màn hình trong screens.yaml để hiện đúng trạng thái.")
     return found
 
 
 # ---- All of it -------------------------------------------------------------------------------------------
 
+def repositories(s: Session) -> dict[str, str]:
+    return {p.name: p.repo_dir for p in s.exec(select(Project)).all() if p.repo_dir}
+
+
 def from_frames(store: Store, s: Session, folder: Path, client: figma.FigmaClient, file_key: str, frames: list[dict],
                 module: str | None = None) -> dict:
-    config, ids = declare(folder, file_key, frames, module)
+    config, ids = declare(folder, file_key, frames, module, repositories(s))
     project = workflow.open_repo(store, s, config.root)
     workflow.sync(store, s, project, client, {i: config.screen(i).figma_node for i in ids})
     changed = workflow.gen(s, project)

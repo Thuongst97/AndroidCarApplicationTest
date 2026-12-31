@@ -1,8 +1,9 @@
 # UI Match
 
 Compares the UI of an Android app on a device with its Figma design, and says exactly which element differs and by how
-much. It runs on your PC and only calls Figma. [Tiếng Việt](README.vi.md)
+much. It runs on your PC and only calls Figma, and the LLM that you connect. [Tiếng Việt](README.vi.md)
 
+- **The chat**: `ui-match serve` opens it. Paste a Figma link; the agent finds the screens, makes the test cases, waits for your approval, writes the tests, runs them and lists what your coding agent has to build. [How it works](docs/GUIDE.md#the-chat-one-link-the-agent-does-the-rest), [connect your LLM](docs/CUSTOM_LLM.md)
 - **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
 - The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-test-cases](ui_match/skills/figma-test-cases/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
 - The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skills/figma-to-compose/references/screens-yaml.md)
@@ -62,7 +63,7 @@ Run it in the root of the app's repository:
 | `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
 `run` needs no device, no emulator and no APK ([guide](docs/GUIDE.md#without-a-device-robolectric)). `run --on-device` uses a device, `run --open` shows
-the result in the web app. `verify` always needs a device.
+the result in the web app. `verify` uses a device, `verify --robolectric` needs none and the report says so.
 
 `--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
 gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.

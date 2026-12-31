@@ -18,7 +18,7 @@ from ..store import Store, UserError
 from . import codegen, design, figma, region, runner, start, workflow
 from .repo import RepoConfig, load_config, write_if_changed
 
-LAST = "Đây là màn hình cuối cùng của project. Muốn bỏ hết thì xóa project."
+LAST = "Đây là màn hình cuối cùng của dự án. Muốn bỏ hết thì xóa dự án."
 SIZE = re.compile(r"(\d{2,5})\s*[x×]\s*(\d{2,5})")
 POPUP = re.compile(r"(?i)pop[\s_-]?(up|over)|dialog|modal|toast|snack|overlay|tooltip|drop[\s_-]?down|bottom[\s_-]?sheet|(?<![a-z])(alert|menu|osd|hud)(?![a-z])")
 SMALL_PART = 0.6  # of the area of the display: what is smaller is a popup or a button
@@ -151,19 +151,19 @@ def take(store: Store, s: Session, config: RepoConfig, client, key: str, chosen:
     project = workflow.open_repo(store, s, config.root)
     twice = [n for n, times in Counter(chosen.values()).items() if times > 1]
     if twice:
-        raise UserError(f"Frame {twice[0]} được chọn cho nhiều screen.")
+        raise UserError(f"Khung {twice[0]} được chọn cho nhiều màn hình.")
     known = {x.id: x for x in config.screens}
     titles, chosen = {start.screen_id(n, set()): n for n in chosen}, {start.screen_id(n, set()): node for n, node in chosen.items()}
     for name in chosen:
         if name in known and approved(project, name):
-            raise UserError(f"Người dùng đã duyệt {name}. Muốn đổi frame thì họ phải chọn lại ở trang Thiết kế.")
+            raise UserError(f"Người dùng đã duyệt {name}. Muốn đổi khung thì họ phải chọn lại ở trang Thiết kế.")
     client.know(key, design.kept_layers(store, key))
     frames = exact_nodes(client, key, list(chosen.values()), size)
     rows, moved = [], {}
     for name, node in chosen.items():
         f = {**frames[node], "screen_id": name, "name": titles[name]}
         if owner := next((x.id for x in config.screens if x.figma_node == f["node_id"] and x.id != name), None):
-            raise UserError(f"Frame {node} đã là screen {owner}.")
+            raise UserError(f"Khung {node} đã là màn hình {owner}.")
         if name in known and known[name].figma_node != f["node_id"]:
             moved[name] = f["node_id"]
         rows.append(f)
@@ -229,10 +229,13 @@ def _undeclare(s: Session, project: Project, config: RepoConfig, screen: Screen)
     try:
         config = load_config(config.root)
         if config.screen(screen.name):
-            raise UserError("Không bỏ được screen khỏi screens.yaml. Hãy xóa bằng tay.")
+            raise UserError("Không bỏ được màn hình khỏi screens.yaml. Hãy xóa bằng tay.")
     except UserError:
         path.write_text(old, encoding="utf-8", newline="\n")
         raise
+    known = design.load(config)
+    known["left_out"] = sorted({*known["left_out"], region.base(spec.figma_node)} - {region.base(x.figma_node) for x in config.screens})  # not listed as new again
+    design.save(config, known)
     workflow.gen(s, project)
     for file in {*before} - {*codegen.generate(config, config.read_lock())}:
         file.unlink(missing_ok=True)

@@ -16,20 +16,21 @@
     <svg viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect x="2" y="3" width="15" height="15" rx="3" stroke="#7a4fb5" stroke-width="2"/><rect x="9" y="8" width="15" height="15" rx="3" stroke="#0b6f8c" stroke-width="2"/></svg>
     <span>UI Match</span>
   </a>
+  <nav class="modes" aria-label="Cách làm"><a href="/" {% if page == "chat" %}aria-current="page"{% endif %}>{{ m.sign("chat") }}Trò chuyện</a><a href="/projects" {% if page != "chat" %}aria-current="page"{% endif %}>{{ m.sign("grid") }}Dự án và báo cáo</a></nav>
   {% if project %}
-  <details class="menu project-menu" data-menu><summary aria-label="Đổi project: {{ project.title }}"><span class="cut">{{ project.title }}</span>{{ m.sign("down") }}</summary>
+  <details class="menu project-menu" data-menu><summary aria-label="Đổi dự án: {{ project.title }}"><span class="cut">{{ project.title }}</span>{{ m.sign("down") }}</summary>
     <div class="sheet">{% for p in other_projects %}<a href="/projects/{{ p.id }}/pipeline"><span class="cut">{{ p.title }}</span></a>{% endfor %}{% if other_projects %}<hr>{% endif %}
-    <a href="/">{{ m.sign("grid") }}Mọi project</a><a href="/projects/new">{{ m.sign("plus") }}Tạo project</a></div></details>
+    <a href="/projects">{{ m.sign("grid") }}Mọi dự án</a><a href="/projects/new">{{ m.sign("plus") }}Tạo dự án</a></div></details>
   {% endif %}
   <div class="running" data-running="{{ skip_run or 0 }}" role="status"></div>
   <details class="menu language-menu" data-menu><summary aria-label="Ngôn ngữ: {{ languages[lang] }}">{{ m.sign("globe") }}<span>{{ languages[lang] }}</span>{{ m.sign("down") }}</summary>
     <div class="sheet">{% for code, name in languages.items() %}<a href="/language/{{ code }}" lang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}>{{ name }}{% if code == lang %}{{ m.sign("check") }}{% endif %}</a>{% endfor %}</div></details>
 </div>
 {% if project %}
-<nav class="pages" aria-label="Các trang của project">
-  {% for key, label in [("pipeline", "Pipeline"), ("designs", "Thiết kế"), ("cases", "Test case"), ("run", "Chạy so sánh"), ("reports", "Báo cáo"), ("device", "Device"), ("mapping", "Ghép thành phần"), ("settings", "Cài đặt")] %}
+<nav class="pages" aria-label="Các trang của dự án">
+  {% for key, label in [("pipeline", "Quy trình"), ("designs", "Thiết kế"), ("cases", "Ca kiểm thử"), ("run", "Chạy so sánh"), ("reports", "Báo cáo"), ("device", "Thiết bị"), ("mapping", "Ghép thành phần"), ("settings", "Cài đặt")] %}
   <a href="/projects/{{ project.id }}/{{ key }}" class="{{ 'aside' if key == 'device' }}" {% if page == key %}aria-current="page"{% endif %}>{{ m.sign(key) }}{{ label }}
-    {%- if key == "pipeline" and waiting %}<span class="count" aria-label="{{ waiting }} screen chờ người xử lý">{{ waiting }}</span>{% endif %}</a>
+    {%- if key == "pipeline" and waiting %}<span class="count" aria-label="{{ waiting }} màn hình chờ người xử lý">{{ waiting }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 {% endif %}

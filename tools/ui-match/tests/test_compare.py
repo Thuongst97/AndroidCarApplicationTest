@@ -358,8 +358,8 @@ def test_values_that_one_side_does_not_have():
         pair.capture = {**pair.capture, **style}
         return {(x["check"], x["reason"]) for x in compare_spec.compare([pair], DEFAULT_THRESHOLDS).not_checked}
     assert ("text_color", "Độ trong suốt khác nhau, không so được màu") in reasons(text_style={"font_size_sp": 24, "font_weight": 400, "color": "#80FFFFFF"})
-    assert ("font_weight", "Không lấy được từ device") in reasons(text_style={"font_size_sp": 24})
-    assert ("text", "Không đọc được chữ trên device") in reasons(text=None)
+    assert ("font_weight", "Không lấy được từ thiết bị") in reasons(text_style={"font_size_sp": 24})
+    assert ("text", "Không đọc được chữ trên thiết bị") in reasons(text=None)
     assert compare_spec.Result("spec", passed=1).as_dict()["passed"] == 1
 
 
@@ -368,9 +368,9 @@ def test_sizes_that_cannot_be_compared():
         normalize.prepare(rgb(png()), spec_of(), rgb(png()), capture(), normalize.Insets(top=300, bottom=300))
     component = spec_of()
     component["frame"]["background"] = "#FFFFFF"
-    with pytest.raises(normalize.SizeMismatch, match="Component"):
+    with pytest.raises(normalize.SizeMismatch, match="Thành phần"):
         normalize.prepare(rgb(png()), component, rgb(png()), capture(source="uiautomator"), normalize.Insets())
-    with pytest.raises(normalize.SizeMismatch, match="đơn vị của frame"):
+    with pytest.raises(normalize.SizeMismatch, match="đơn vị của khung"):
         normalize.prepare(rgb(png()), component, rgb(png(size=(400, 240))), {**capture(), "display": {"width_px": 400, "height_px": 240, "density_dpi": 160}}, normalize.Insets())
     with pytest.raises(normalize.SizeMismatch):
         normalize.prepare(rgb(png(size=(400, 480))), None, rgb(png()), capture(), normalize.Insets())

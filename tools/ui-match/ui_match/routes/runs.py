@@ -11,8 +11,9 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import views
 from ..i18n import environment, language, t
-from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
-from ..services import report, robolectric, runner, workflow
+from ..models import Chat, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, Setting, now
+from ..llm import settings as llm_settings
+from ..services import evidence, report, robolectric, runner, workflow
 from ..services.compare_spec import percent
 from ..store import UserError, iso, latest_capture, screens_of
 from .common import S, Sent, St, devices, find, go, page, picture, wants_json
@@ -46,18 +47,18 @@ def start(request: Request, project_id: int, s: S, store: St, form: Sent):
     source = "compose" if form.get("source") == "compose" else "existing"
     kind = "verify" if form.get("kind") == "verify" else "compare"
     if kind == "verify" and not project.repo_dir:
-        raise UserError("Verify cần project gắn với repo.")
+        raise UserError("Nghiệm thu cần dự án gắn với kho mã.")
     config = workflow.config_of(project)
     if source == "compose" or kind == "verify":
         source = "compose"
         screens = [x for x in screens if config and config.screen(x.name)]
     elif missing := [x.name for x in screens if not latest_capture(s, x.id)]:
-        raise UserError(f"Chưa có ảnh từ device cho: {', '.join(missing)}. Vào trang Device, chụp các screen này rồi chạy lại.")
+        raise UserError(f"Chưa có ảnh từ thiết bị cho: {', '.join(missing)}. Vào trang Thiết bị, chụp các màn hình này rồi chạy lại.")
     serials = [str(x) for x in form.getlist("serial")] if source == "compose" else [None]
-    if form.get("where") == "here" and source == "compose" and kind != "verify":
+    if form.get("where") == "here" and source == "compose":
         serials = [robolectric.SERIAL]
     if not serials:
-        raise UserError("Chưa chọn device để chạy Compose test.")
+        raise UserError("Chưa chọn thiết bị để chạy kiểm thử Compose.")
     runs = runner.create_batch(s, project, screens, list(dict.fromkeys(serials)), kind=kind, source=source, build=bool(form.get("build")))
     s.commit()
     for run in runs:
@@ -106,12 +107,12 @@ def progress_of(run: Run, rows: list[dict], known_tests: int) -> dict:
     """The bar and the words above it. A verify is not done with its screens: the existing tests of the app come next."""
     done, total, tests, all_tests = done_count(rows), len(rows), run.tests_done or 0, run.tests_total or known_tests
     if run.finished or run.kind != "verify":
-        return {"percent": round(100 * done / (total or 1)), "text": t(f"Xong {done}/{total} screen"), "now": ""}
+        return {"percent": round(100 * done / (total or 1)), "text": t(f"Xong {done}/{total} màn hình"), "now": ""}
     percent = min(99, round(100 * (done + tests) / (total + (all_tests or 1))))
     if run.tests_done is None:
-        return {"percent": percent, "text": t(f"Bước 1/2: đã so {done}/{total} screen"), "now": ""}
+        return {"percent": percent, "text": t(f"Bước 1/2: đã so {done}/{total} màn hình"), "now": ""}
     return {"percent": percent, "now": run.test_now or "",
-            "text": t(f"Bước 2/2: đang chạy test có sẵn của app, xong {tests}/{all_tests}") if all_tests else t("Bước 2/2: đang chạy test có sẵn của app")}
+            "text": t(f"Bước 2/2: đang chạy kiểm thử có sẵn của ứng dụng, xong {tests}/{all_tests}") if all_tests else t("Bước 2/2: đang chạy kiểm thử có sẵn của ứng dụng")}
 
 
 def line(e: RunEvent) -> dict:
@@ -125,7 +126,7 @@ def run_progress(request: Request, run_id: int, s: S):
     log = [line(e) for e in s.exec(select(RunEvent).where(RunEvent.run_id == run.id).order_by(RunEvent.id))]
     return page(request, "run.html", project=find(s, Project, run.project_id), page="run", screens=rows, log=log,
                 run={"id": run.id, "status": run.status, "device": run.device or run.serial, "serial": live_serial(run), "active": run.status in ("QUEUED", "RUNNING"),
-                     "source_text": ("Verify: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "progress": progress_of(run, rows, len(find(s, Project, run.project_id).known_tests))})
+                     "source_text": ("Nghiệm thu: " if run.kind == "verify" else "") + report.SOURCE_TEXT[run.source], "progress": progress_of(run, rows, len(find(s, Project, run.project_id).known_tests))})
 
 
 @router.get("/runs/{run_id}/events")
@@ -177,7 +178,26 @@ def run_report(request: Request, run_id: int, s: S, store: St):
     run = find(s, Run, run_id)
     if not run.finished:
         return go(f"/runs/{run.id}")
-    return page(request, "report.html", project=find(s, Project, run.project_id), page="reports", **report.run_view(store, s, run, image_url))
+    return page(request, "report.html", project=find(s, Project, run.project_id), page="reports", can_build=llm_settings.shown(store)["ready"], **report.run_view(store, s, run, image_url))
+
+
+@router.post("/runs/{run_id}/build")
+def build_missing(request: Request, run_id: int, s: S):
+    """The agent writes what the report says is missing, in the last chat of this app."""
+    run = find(s, Run, run_id)
+    project, todo = find(s, Project, run.project_id), report.still(run)
+    if not todo or not project.repo_dir:
+        raise UserError("Báo cáo này không còn phần nào thiếu.")
+    chat = s.exec(select(Chat).where(Chat.repo_dir == project.repo_dir).order_by(Chat.updated.desc())).first()
+    if chat and chat.state in ("working", "waiting"):
+        raise UserError("Trợ lý đang làm trong ứng dụng này. Mở khung trò chuyện để xem, rồi bấm lại khi trợ lý xong.")
+    if not chat:
+        last = s.get(Setting, "chat_auto")
+        chat = Chat(repo_dir=project.repo_dir, auto=bool(last and last.value))
+        s.add(chat)
+        s.commit()
+    request.app.state.chats.send(chat.id, evidence.request(run.id, todo))
+    return go(f"/chats/{chat.id}")
 
 
 @router.get("/runs/{run_id}/screens/{rs_id}")
@@ -263,7 +283,7 @@ def _verify(s, store, rs_id: int, form) -> RunScreen:
     if not by:
         raise UserError("Nhập tên người duyệt.")
     if not view["can_verify"]:
-        raise UserError(view["verify_hint"] or "Screen này đã được Verify.")
+        raise UserError(view["verify_hint"] or "Màn hình này đã được nghiệm thu.")
     design = find(s, Design, rs.design_id)
     screen.verified = {"spec_hash": design.spec_hash, "by": by, "at": iso(now()), "build": run.device_build, "version": design.version, "run_id": run.id}
     s.add(screen)

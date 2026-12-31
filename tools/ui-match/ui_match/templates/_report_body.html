@@ -1,23 +1,42 @@
 <div class="stack">
 {% macro tile(kind, n, label, sign) %}<div class="tile {{ kind if n else 'zero' }}"><i>{{ sign }}</i><div><strong class="num">{{ n }}</strong><span>{{ label }}</span></div></div>{% endmacro %}
 <div class="tiles">
-  {{ tile("PASS", counts.PASS, "screen đạt", m.icon("PASS")) }}
-  {{ tile("FAIL", counts.FAIL, "screen không đạt", m.icon("FAIL")) }}
-  {{ tile("ERROR", counts.ERROR, "screen lỗi khi chạy", m.icon("ERROR")) }}
+  {{ tile("PASS", counts.PASS, "màn hình đạt", m.icon("PASS")) }}
+  {{ tile("FAIL", counts.FAIL, "màn hình không đạt", m.icon("FAIL")) }}
+  {{ tile("ERROR", counts.ERROR, "màn hình lỗi khi chạy", m.icon("ERROR")) }}
 </div>
 {% if previous %}<div class="tiles small-tiles">
   {{ tile("FAIL", changes.new|length, "lỗi mới xuất hiện", m.sign("plus")) }}
   {{ tile("ERROR", changes.remaining|length, "lỗi còn lại", m.icon("")) }}
   {{ tile("PASS", changes.fixed|length, "lỗi đã hết", m.icon("PASS")) }}
 </div>{% endif %}
-{% if integrity %}<div class="notice bad"><p><b>{% if run.kind == "verify" %}Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.{% else %}Có test hành vi chưa đạt.{% endif %}</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
+{% if integrity %}<div class="notice bad"><p><b>{% if run.kind == "verify" %}Nghiệm thu không đạt: có thay đổi trái phép hoặc kiểm thử có sẵn bị lỗi.{% else %}Có kiểm thử hành vi chưa đạt.{% endif %}</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
+{% macro line(kind, text) %}<li class="{{ kind }}"><i>{{ m.icon("PASS" if kind == "ok" else "FAIL" if kind == "bad" else "ERROR") }}</i><span>{{ text|t }}</span></li>{% endmacro %}
+{% if handoff %}<section class="panel missing" data-handoff><h2>Giao diện cần viết</h2>{% import "_missing.html" as todo %}{{ todo.handoff(handoff, handoff_text, can_build is defined) }}</section>{% endif %}
+{% if missing %}<section class="notice warn missing"><h2>Kiểm thử còn thiếu</h2>{% import "_missing.html" as todo %}{{ todo.rows(missing) }}
+{% if can_build is defined %}{% if can_build %}<form method="post" action="/runs/{{ run.id }}/build"><button class="primary">Để trợ lý viết kiểm thử</button></form>{% else %}<p><a class="button" href="/#llm">Kết nối LLM để trợ lý viết kiểm thử</a></p>{% endif %}{% endif %}</section>{% endif %}
+{% if proof %}<section class="panel proof"><h2>{% if proof.good == proof.all %}Giao diện giống Figma ở {{ proof.good }}/{{ proof.all }} màn hình{% else %}{{ proof.good }}/{{ proof.all }} màn hình giống Figma, {{ proof.all - proof.good }} chưa đạt{% endif %}</h2>
+<p class="muted">Khớp {{ proof.passed }}/{{ proof.total }} giá trị trên tất cả màn hình.{% if proof.link %} <a href="{{ proof.link }}" target="_blank" rel="noreferrer">Mở bản thiết kế trong Figma</a>{% endif %}</p>
+<ul class="proofs">{% for kind, text in proof.lines %}{{ line(kind, text) }}{% endfor %}</ul></section>{% endif %}
 <dl class="facts panel">
   {% for k, v in facts %}<div><dt>{{ k|t }}</dt><dd>{{ v|t }}</dd></div>{% endfor %}
 </dl>
+{% if proof %}{% for s in screens %}<article class="panel shown" id="proof-{{ s.screen_id }}">
+  <div class="head" style="margin:0"><div class="row"><h2 class="mono">{{ s.screen_id }}</h2>{{ m.verdict(s.result) }}{% if s.score %}<span>{{ m.score_line(s.score) }}</span>{% endif %}</div>
+  <div class="row">{% if s.verified %}<span class="small muted">Đã nghiệm thu bởi {{ s.verified.by }}</span>{% endif %}{% if not s.error %}<a class="button" href="{{ s.href }}">Xem chi tiết</a>{% endif %}</div></div>
+  {% if s.error %}<p>{{ s.error|t }}</p>{% endif %}
+  {% if s.design_url and s.device_url %}<div class="three {{ s.shape }}">
+    <figure><figcaption><b class="is-design">Figma</b>{% if s.proof and s.proof.figma %} <a href="{{ s.proof.figma }}" target="_blank" rel="noreferrer">Mở khung</a>{% endif %}<span>{% if s.proof and s.proof.taken %}Lấy lúc {{ s.proof.taken }}{% endif %}</span></figcaption><div class="mat"><img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy"></div></figure>
+    <figure><figcaption><b class="is-device">Ứng dụng</b><span>{{ s.device_label }}</span></figcaption><div class="mat"><img src="{{ s.device_url }}" alt="Thiết bị {{ s.screen_id }}" loading="lazy"></div></figure>
+    <figure><figcaption><b>Chồng lên nhau</b><span>{% if s.look.marks %}{{ s.look.marks|length }} chỗ khác nhau, khoanh đỏ{% else %}Không thấy chỗ nào khác{% endif %}</span></figcaption><div class="mat"><div class="laid"><img src="{{ s.design_url }}" alt="" loading="lazy"><img class="top" src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" loading="lazy"><svg viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}"/>{% endfor %}</svg></div></div></figure></div>{% endif %}
+  {% if s.proof %}<ul class="proofs">{% for kind, text in s.proof.lines %}{{ line(kind, text) }}{% endfor %}</ul>
+  {% if s.proof.cases %}<details><summary>{{ s.proof.cases|length }} ca kiểm thử hành vi</summary><ul class="cases">{% for c in s.proof.cases %}<li>{% if c.result %}<b class="{{ c.result }}">{{ "Đạt" if c.result == "PASS" else "Chưa đạt" if c.result == "FAIL" else "Bị lỗi" }}</b>{% else %}<b class="muted">Chưa chạy</b>{% endif %} {{ c.action }}: {{ c.expected }}{% if c.source == "assumed" %} <span class="muted">(trợ lý tự đoán)</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}{% endif %}
+</article>{% endfor %}
+{% else %}
 <div class="cards big">
 {% for s in screens %}
 <article class="card {{ s.shape }}">
-  <div class="mat pair">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Device {{ s.screen_id }}" loading="lazy">{% endif %}</div>
+  <div class="mat pair">{% if s.design_url %}<img src="{{ s.design_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy">{% endif %}{% if s.device_url %}<img src="{{ s.device_url }}" alt="Thiết bị {{ s.screen_id }}" loading="lazy">{% endif %}</div>
   <div class="body">
     <div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b>{{ m.verdict(s.result) }}</div>
     {% if s.error %}<p>{{ s.error|t }}</p>{% else %}<div>{{ m.score_line(s.score) }}</div>
@@ -27,5 +46,6 @@
 </article>
 {% endfor %}
 </div>
-{% if changes.fixed %}<details class="panel" data-fold="fixed" data-key="fixed"><summary><b>Lỗi đã hết so với run {{ previous }}</b> ({{ changes.fixed|length }})</summary><ul class="small" style="margin-top:12px">{% for f in changes.fixed %}<li><code>{{ f.screen_id }}</code>, <code>{{ f.element_id }}</code>: {{ f.check_text|t }}</li>{% endfor %}</ul></details>{% endif %}
+{% endif %}
+{% if changes.fixed %}<details class="panel" data-fold="fixed" data-key="fixed"><summary><b>Lỗi đã hết so với lần chạy {{ previous }}</b> ({{ changes.fixed|length }})</summary><ul class="small" style="margin-top:12px">{% for f in changes.fixed %}<li><code>{{ f.screen_id }}</code>, <code>{{ f.element_id }}</code>: {{ f.check_text|t }}</li>{% endfor %}</ul></details>{% endif %}
 </div>

@@ -55,7 +55,7 @@ def test_a_device_that_does_not_answer_does_not_hide_the_others():
     (lambda d: d.ui_dump(), {"uiautomator": "ERROR: could not get idle state"}, "idle state"),
     (lambda d: d.current_user(), {"get-current-user": "Killed"}, "Killed"),
     (lambda d: d.install(device.Path("app.apk")), {"install": "INSTALL_FAILED_NO_SPACE"}, "NO_SPACE"),
-    (lambda d: d.pull_capture("com.a", "0", "home"), {}, "không có file home.png"),
+    (lambda d: d.pull_capture("com.a", "0", "home"), {}, "không có tệp home.png"),
     (lambda d: device._tree("<hierarchy"), {}, "XML hỏng"),
 ])
 def test_every_problem_of_a_device_is_explained(ask, answers, words):

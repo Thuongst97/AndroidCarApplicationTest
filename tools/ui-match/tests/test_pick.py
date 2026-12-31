@@ -131,7 +131,7 @@ def test_the_same_decision_for_several_screens(app):
     assert decide("noted", "seat_massage", "media", note="Too small").status_code == 200
     assert (app.root / "ui-match/approvals.json").read_text().count("Too small") == 2
     page = web.get(decide("deleted", "media", "seat_massage").json()["url"], headers={"accept": "text/html"}).text
-    assert kept() == ["seat_heating"] and "Đã xóa 2 test case." in page
+    assert kept() == ["seat_heating"] and "Đã xóa 2 ca kiểm thử." in page
 
 
 def test_what_is_wrong_is_said(app):

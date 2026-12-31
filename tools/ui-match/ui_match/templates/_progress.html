@@ -1,8 +1,8 @@
 {# Shown while Figma and UI Match work on a form with data-progress. app.js fills it. #}
-<dialog class="working" data-working aria-labelledby="working-title"><h2 id="working-title">Đang tạo test case</h2>
-<ol>{% for key, label in [("read", "Đọc thiết kế từ Figma"), ("render", "Figma xuất ảnh các màn hình"), ("download", "Tải ảnh về"), ("write", "Đo thành phần và viết test case")] %}
+<dialog class="working" data-working aria-labelledby="working-title"><h2 id="working-title">Đang tạo ca kiểm thử</h2>
+<ol>{% for key, label in [("read", "Đọc thiết kế từ Figma"), ("render", "Figma xuất ảnh các màn hình"), ("download", "Tải ảnh về"), ("write", "Đo thành phần và viết ca kiểm thử")] %}
 <li data-step="{{ key }}"><i aria-hidden="true"></i><span>{{ label }}</span><span class="num muted" data-count></span></li>{% endfor %}</ol>
-<p class="hint" data-working-note role="status">Figma thường mất nhiều thời gian nhất ở bước xuất ảnh. Bạn cứ để trang này mở.</p>
+<p class="hint" data-working-note role="status"></p>
 <p class="notice warn" data-working-wait hidden>Figma đang giới hạn lượt gọi, UI Match tự thử lại sau <b class="num"></b></p>
 <div class="notice bad" data-working-error role="alert" hidden><p></p></div>
 <div class="row" style="justify-content:space-between"><span class="hint num" data-working-time></span><button type="button" data-working-close hidden>Đóng và sửa lại</button></div>

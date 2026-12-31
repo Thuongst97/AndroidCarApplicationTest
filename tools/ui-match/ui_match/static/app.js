@@ -750,6 +750,27 @@
     }));
   }
 
+  // ---- Copy for another agent ----------------------------------------------------------------------
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("[data-copy]");
+    if (!button) return;
+    const text = $("[data-text]", button.closest("[data-handoff]")).textContent;
+    let done = false;
+    try { await navigator.clipboard.writeText(text); done = true; } catch {  // a browser has no clipboard for http://<address in the network>
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.cssText = "position:fixed;top:0;opacity:0";
+      document.body.append(area);
+      area.select();
+      done = document.execCommand("copy");
+      area.remove();
+    }
+    const old = button.textContent;
+    button.textContent = done ? "Đã sao chép" : "Không sao chép được, mở nội dung để chọn";
+    if (!done) $("details", button.closest("[data-handoff]")).open = true;
+    setTimeout(() => { button.textContent = old; }, 2000);
+  });
+
   // ---- Upload: drag and drop ---------------------------------------------------------------------
   for (const drop of $$("[data-drop]")) {
     const input = $("input[type=file]", drop);
@@ -866,8 +887,8 @@
     };
   };
   // [/movie]
-  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
-  const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
+  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với thiết bị, đang chờ để nối lại", booting: "Thiết bị đang khởi động, sẽ tự nối lại" };
+  const BUSY = "Thiết bị đang bận cài ứng dụng hoặc chạy kiểm thử, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
     let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, noDirect = false, film = null, quality = "";
@@ -1087,7 +1108,7 @@
     draw?.addEventListener("click", () => {
       const on = draw.getAttribute("aria-pressed") !== "true";
       draw.setAttribute("aria-pressed", on);
-      draw.textContent = on ? "Kéo trên ảnh device để che" : "Vẽ vùng che";
+      draw.textContent = on ? "Kéo trên ảnh thiết bị để che" : "Vẽ vùng che";
       mapping.classList.toggle("drawing", on);
     });
     const percent = (e) => {
@@ -1174,5 +1195,245 @@
       status.textContent = response?.ok ? body.message : body?.detail || "Không lưu được. Kiểm tra UI Match còn chạy không rồi thử lại.";
       if (response?.ok) setTimeout(() => location.reload(), 600);
     });
+  }
+
+  // ---- The chat -----------------------------------------------------------------------------------
+  const chat = $("[data-chat]");
+  if (chat) {
+    const composer = $("[data-composer]", chat), input = $("textarea", composer), list = $("[data-chat-items]", chat), scroll = $("[data-chat-scroll]", chat);
+    const send = $("[data-chat-send]", chat), stop = $("[data-chat-stop]", chat), problem = $("[data-chat-error]", composer), nowLine = $("[data-chat-now]", chat);
+    let id = chat.dataset.chat, rev = -1, state = "", timer = 0, asked = 0;
+    const post = async (url, data = {}) => {
+      const body = data instanceof FormData ? data : new URLSearchParams(data);
+      const r = await fetch(url, { method: "POST", body, headers: { accept: "application/json" } }).catch(() => null);
+      const said = await r?.json().catch(() => ({}));
+      if (!r?.ok) throw new Error(typeof said?.detail === "string" ? said.detail : "Mất kết nối với UI Match. Kiểm tra UI Match còn chạy không.");
+      return said;
+    };
+    const say = (el, text) => { el.textContent = text; el.hidden = !text; };
+    const grow = () => { input.style.height = "auto"; input.style.height = `${Math.min(input.scrollHeight, innerHeight * 0.35)}px`; };
+    const atEnd = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 120;
+
+    // Many small steps in a row, such as reading files, take the room of the last few.
+    const fold = () => {
+      for (const b of $$("[data-more]", list)) b.remove();
+      let row = [];
+      const close = () => {
+        const old = row.slice(0, -3);
+        const open = old.some((li) => "open" in li.dataset);
+        for (const li of row) li.hidden = !open && old.includes(li) && old.length > 1;
+        if (old.length > 1 && !open) {
+          const li = document.createElement("li"), b = document.createElement("button");
+          li.dataset.more = "";
+          b.type = "button"; b.className = "ghost";
+          b.textContent = `Xem ${old.length} bước trước`;
+          b.addEventListener("click", () => { for (const x of old) x.dataset.open = ""; fold(); });
+          li.append(b);
+          row[0].before(li);
+        }
+        row = [];
+      };
+      for (const li of $$(":scope > li", list)) { if ("light" in li.dataset) row.push(li); else close(); }
+      close();
+    };
+    let dropping = 0; // when "remove" was pressed once; the card can be drawn again in between
+    const sure = (b) => { b.textContent = dropping ? "Bấm lần nữa để bỏ" : "Bỏ đã chọn"; b.classList.toggle("solid", !!dropping); };
+    const put = (item) => {
+      const old = $(`[data-item="${item.id}"]`, list), li = document.createElement("li");
+      if (item.gone) return old?.remove();
+      li.dataset.item = item.id;
+      if (item.light) li.dataset.light = "";
+      li.innerHTML = item.html;
+      if (old) {
+        for (const el of $$("textarea, input", old)) { // what is being typed or was unticked stays
+          const now = $$("textarea, input", li).find((x) => x.name === el.name && (x.type !== "checkbox" || x.value === el.value));
+          if (now && el.type === "checkbox") now.checked = el.checked;
+          else if (now && el.type !== "hidden") now.value = el.value;
+        }
+        const note = $(".review-note", li);
+        if (note) note.hidden = $(".review-note", old)?.hidden ?? true;
+        if ("open" in old.dataset) li.dataset.open = "";
+        old.replaceWith(li);
+      } else list.append(li);
+      for (const el of $$("[data-remember]", li)) {
+        const key = "ui-match." + el.dataset.remember;
+        try { el.value ||= localStorage.getItem(key) || ""; } catch { /* storage is blocked */ }
+        el.addEventListener("change", () => { try { localStorage.setItem(key, el.value.trim()); } catch { /* storage is blocked */ } });
+      }
+      const review = $("[data-decide]", li);
+      if (review) { counted(review); const drop = $("[data-review-drop]", review); if (drop) sure(drop); }
+    };
+    const look = async () => {
+      clearTimeout(timer);
+      if (!id) return;
+      const mine = ++asked;
+      let now = null;
+      try {
+        const r = await fetch(`/chats/${id}/updates?rev=${rev}`);
+        if (r.status === 404) return location.replace("/");
+        now = r.ok ? await r.json() : null;
+      } catch { /* the server restarts */ }
+      if (mine !== asked) return;
+      if (now) {
+        const end = rev < 0 || atEnd();
+        for (const item of now.items) put(item);
+        if (now.items.length) fold();
+        if (now.plan !== null) {
+          const plan = $("[data-chat-plan]", chat);
+          const open = $("[data-own-plan]", plan)?.open;
+          plan.innerHTML = now.plan;
+          if (open) $("[data-own-plan]", plan)?.setAttribute("open", "");
+          const doing = $("[data-now]", plan).textContent.trim();
+          plan.hidden = !$(".plan, .flow", plan);
+          const flow = $(".flow", plan), here = $(".now, .wait", plan); // in one row on a small window
+          if (here && flow.scrollWidth > flow.clientWidth) flow.scrollLeft = here.offsetLeft - flow.offsetLeft - 40;
+          $("span", nowLine).textContent = doing || "Đang nghĩ";
+        }
+        rev = now.rev; state = chat.dataset.state = now.state;
+        nowLine.hidden = state !== "working";
+        const changed = $("[data-chat-changed]", chat);
+        changed.hidden = !now.changed;
+        $("[data-count]", changed).textContent = now.changed;
+        stop.hidden = state !== "working";
+        send.hidden = state === "working";
+        if (end) scroll.scrollTop = scroll.scrollHeight;
+        for (const img of $$("img:not([data-seen])", list)) { // pictures make the page longer after they came
+          img.dataset.seen = "";
+          if (!img.complete) img.addEventListener("load", () => { if (end || atEnd()) scroll.scrollTop = scroll.scrollHeight; }, { once: true });
+        }
+      }
+      timer = setTimeout(look, state === "working" ? 800 : state === "waiting" ? 1500 : 5000);
+    };
+
+    const start = async (text) => {
+      if (!text.trim()) return;
+      say(problem, "");
+      send.disabled = true;
+      try {
+        if (id) await post(`/chats/${id}/messages`, { text });
+        else {
+          const made = await post("/chats", { text, repo_dir: composer.elements.repo_dir.value, auto: $("[data-auto]", composer).checked });
+          return location.assign(made.url);
+        }
+        input.value = "";
+        grow();
+        scroll.scrollTop = scroll.scrollHeight;
+        await look();
+      } catch (e) { say(problem, e.message); }
+      send.disabled = false;
+    };
+    composer.addEventListener("submit", (e) => { e.preventDefault(); start(input.value); });
+    input.addEventListener("input", grow);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state !== "working") start(input.value); } });
+    stop.addEventListener("click", async () => {
+      stop.disabled = true;
+      await post(`/chats/${id}/stop`).catch((e) => say(problem, e.message));
+      stop.disabled = false;
+      look();
+    });
+
+    const perm = $("[data-perm]", composer), bypass = $("[data-auto]", perm), grant = $("[value=grant]", perm);
+    const named = () => { $("[data-perm-name]", perm).textContent = $("input:checked + b", perm).textContent; };
+    perm.addEventListener("change", async () => {
+      named();
+      if (!id) return;
+      const on = bypass.checked;
+      try { await post(`/chats/${id}/auto`, { on }); say(problem, ""); look(); } catch (x) { (on ? grant : bypass).checked = true; named(); say(problem, x.message); }
+    });
+    perm.addEventListener("click", (e) => { if (e.detail && e.target.matches("input")) perm.open = false; }); // the arrow keys only move the choice
+    named(); // the browser may keep the choice of before a reload
+    if (location.hash === "#llm") $("#llm").showModal();
+
+    // The app that the agent works in.
+    const useApp = async (folder) => {
+      try {
+        if (id) folder = (await post(`/chats/${id}/app`, { repo_dir: folder })).folder;
+        composer.elements.repo_dir.value = folder;
+        $("[data-app-name]", chat).textContent = folder.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+        $("[data-app-menu]", chat).open = false;
+        say(problem, "");
+        look();
+      } catch (e) { say(problem, e.message); }
+    };
+    for (const b of $$("[data-app]", chat)) b.addEventListener("click", () => useApp(b.dataset.app));
+    const path = $("[data-app-path]", chat);
+    $("[data-app-use]", chat).addEventListener("click", () => { if (path.value.trim()) useApp(path.value.trim()); });
+    path.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("[data-app-use]", chat).click(); } });
+
+    // Review: the same decisions as on the page Test case.
+    const counted = (form) => {
+      const picks = $$("[name=screen]", form), n = picks.filter((p) => p.checked).length, all = $("[data-review-all]", form);
+      if (!all) return;
+      all.checked = n === picks.length; all.indeterminate = n > 0 && n < picks.length;
+      $("[data-review-count]", form).textContent = n;
+      for (const b of $$(".review-bar button, [data-review-send]", form)) b.disabled = !n;
+    };
+    const decide = async (form, action) => {
+      const by = form.elements.by, data = new FormData(form), error = $(".chat-error", form);
+      if (action !== "deleted" && !by.reportValidity()) return;
+      if (action !== "noted") data.delete("note");
+      data.append("action", action);
+      for (const b of $$("button", form)) b.disabled = true;
+      try { await post(`/projects/${form.dataset.decide}/cases`, data); say(error, ""); } catch (e) { say(error, e.message); }
+      for (const b of $$("button", form)) b.disabled = false;
+      counted(form);
+      setTimeout(look, 300);
+    };
+    list.addEventListener("change", (e) => {
+      const form = e.target.closest("[data-decide]");
+      if (!form) return;
+      if (e.target.matches("[data-review-all]")) for (const p of $$("[name=screen]", form)) p.checked = e.target.checked;
+      counted(form);
+    });
+    list.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      if (form.matches("[data-decide]")) return decide(form, "approved");
+      const error = $(".chat-error", form), button = $("button", form);
+      button.disabled = true;
+      try { await post(`/chats/${id}/${form.dataset.chatForm}`, new FormData(form)); look(); } catch (x) { say(error, x.message); }
+      button.disabled = false;
+    });
+    chat.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const form = b.closest("[data-decide]");
+      if (b.dataset.say) { if (id) start(b.dataset.say); else { input.value = b.dataset.say; start(input.value); } }
+      else if ("reviewNote" in b.dataset) { const note = $(".review-note", form); note.hidden = !note.hidden; if (!note.hidden) $("textarea", note).focus(); }
+      else if ("reviewSend" in b.dataset) { const note = form.elements.note; note.required = true; if (note.reportValidity()) decide(form, "noted"); note.required = false; }
+      else if ("reviewDrop" in b.dataset) {
+        if (dropping) { dropping = 0; return decide(form, "deleted"); }
+        const mine = dropping = Date.now();
+        sure(b);
+        setTimeout(() => { if (dropping === mine) { dropping = 0; const x = $("[data-review-drop]", list); if (x) sure(x); } }, 4000);
+      } else if (b.dataset.go) {
+        const li = $(`[data-item="${b.dataset.go}"]`, list);
+        if (!li) return;
+        if (li.hidden) { for (const x of $$(":scope > li[data-light]", list)) x.dataset.open = ""; fold(); }
+        li.scrollIntoView({ block: "center", behavior: "smooth" });
+        li.classList.add("found"); setTimeout(() => li.classList.remove("found"), 1600);
+      } else if ("chatUndo" in b.dataset) {
+        if (!b.dataset.sure) {
+          b.dataset.sure = "1"; b.textContent = "Bấm lần nữa để hoàn tác"; b.classList.add("danger", "solid");
+          setTimeout(() => { delete b.dataset.sure; b.textContent = "Hoàn tác"; b.classList.remove("danger", "solid"); }, 4000);
+          return;
+        }
+        try { await post(`/chats/${id}/undo`); look(); } catch (x) { say(problem, x.message); }
+      } else if ("chatDelete" in b.dataset) {
+        if (!b.dataset.sure) { b.dataset.sure = "1"; b.classList.add("danger", "solid"); b.title = "Bấm lần nữa để xóa"; return; }
+        try { location.assign((await post(`/chats/${id}/delete`)).url); } catch (x) { say(problem, x.message); }
+      }
+    });
+
+    const llm = $("[data-llm]");
+    llm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const save = $("[data-llm-save]", llm), text = save.textContent, error = $("[data-llm-error]", llm);
+      save.disabled = true; save.textContent = "Đang thử"; say(error, "");
+      try { await post("/llm", new FormData(llm)); location.reload(); return; } catch (x) { say(error, x.message); }
+      save.disabled = false; save.textContent = text;
+    });
+    $("[data-llm-forget]", llm)?.addEventListener("click", async () => { await post("/llm/delete").catch(() => {}); location.reload(); });
+    look();
   }
 })();

@@ -36,7 +36,7 @@ def size_warning(project: Project, w: float, h: float, capture: Capture | None) 
     cw, ch = px_to_dp(capture.width_px, capture.density_dpi), px_to_dp(capture.height_px, capture.density_dpi)
     if abs(w - insets["left"] - insets["right"] - cw) <= 1 and abs(h - insets["top"] - insets["bottom"] - ch) <= 1:
         return None
-    return f"Frame {w:g} × {h:g} dp không khớp màn hình device {cw:g} × {ch:g} dp."
+    return f"Khung {w:g} × {h:g} dp không khớp màn hình thiết bị {cw:g} × {ch:g} dp."
 
 
 def unused(name: str, used: set[str]) -> str:
@@ -58,12 +58,12 @@ def design_row(store, s, project: Project, screen) -> dict | None:
         size, warning = f"{w:g} × {h:g} dp", None if background_of(spec) else size_warning(project, w, h, capture)
         wide, tall = workflow.image_size(store.design_file(d.id))
         if not warning and capture and wide < w * capture.density_dpi / 160 * 0.95:
-            warning = f"Ảnh Figma chỉ có {wide} × {tall} px, ít chi tiết hơn màn hình device nên so sánh kém chính xác. Đọc lại màn hình này từ Figma để có ảnh rõ hơn."
+            warning = f"Ảnh Figma chỉ có {wide} × {tall} px, ít chi tiết hơn màn hình thiết bị nên so sánh kém chính xác. Đọc lại màn hình này từ Figma để có ảnh rõ hơn."
     else:
         w, h = workflow.image_size(store.design_file(d.id))
         size = f"{w} × {h} px"
         if capture and abs((w / h) / (capture.width_px / capture.height_px) - 1) > 0.01 and not project.insets:
-            warning = f"Tỷ lệ ảnh khác màn hình device ({capture.width_px} × {capture.height_px} px)."
+            warning = f"Tỷ lệ ảnh khác màn hình thiết bị ({capture.width_px} × {capture.height_px} px)."
     return {"screen_id": screen.name, "version": d.version, "has_spec": d.has_spec, "size": size, "when": when(d.created),
             "image_url": f"/designs/{d.id}/image", "warning": warning, "shape": views.shape(w, h)}
 
@@ -86,10 +86,10 @@ def upload(request: Request, project_id: int, s: S, store: St, screen_id: Annota
     screen = screen_named(s, project.id, screen_id.strip(), create=True)
     data = parse_spec(raw) if raw else None
     if data and data.get("screen_id") != screen.name:
-        raise UserError(f"Spec này là của screen “{data.get('screen_id')}”, không phải “{screen.name}”.")
+        raise UserError(f"Thông số này là của màn hình “{data.get('screen_id')}”, không phải “{screen.name}”.")
     config = workflow.config_of(project)
     if config and config.screen(screen.name):
-        raise UserError("Screen này nằm trong screens.yaml nên thiết kế phải lấy bằng Figma token. Đặt tên khác để so nhanh bằng ảnh.")
+        raise UserError("Màn hình này nằm trong screens.yaml nên thiết kế phải lấy bằng token Figma. Đặt tên khác để so nhanh bằng ảnh.")
     design = add_design(store, s, screen, png, data, "upload")
     s.commit()
     return {"design_id": design.id, "version": design.version} if wants_json(request) else go(f"/projects/{project.id}/designs?tab=upload")
@@ -182,8 +182,8 @@ def figma_check(request: Request, project_id: int, s: S, link: Annotated[str, Fo
         capture = next((c for x in screens_of(s, project.id) if x.name not in parts and (c := latest_capture(s, x.id))), None)
         context |= frame_choice(frames, node, inside, in_repo=bool(config), project=project, known=known, parts=parts, capture=capture, exact=several)
         context |= {"file_key": key, "take_url": f"/projects/{project_id}/designs/figma-sync",
-                    "check": {"kind": "good", "title": f"Đọc được file, có {sum(not f.get('parent') for f in frames)} frame.",
-                              "text": "Mỗi link là một màn hình, tất cả đã được chọn." if several else "Các screen trong screens.yaml đã được chọn sẵn." if config else ""}}
+                    "check": {"kind": "good", "title": f"Đọc được tệp, có {sum(not f.get('parent') for f in frames)} khung.",
+                              "text": "Mỗi liên kết là một màn hình, tất cả đã được chọn." if several else "Các màn hình trong screens.yaml đã được chọn sẵn." if config else ""}}
     except FigmaError as e:
         context["check"] = {"kind": "bad", "title": e.title, "text": e.help_text}
     context["token"] = {"saved": bool(token.get(request.app.state.store)), "where": token.where()}
@@ -206,7 +206,7 @@ def new_project_frames(request: Request, link: Annotated[str, Form()], repo_dir:
 @router.get("/figma/{file_key}/overview")
 def overview(request: Request, store: St, file_key: str, node: str, longest: float):
     if not re.fullmatch(r"[A-Za-z0-9]{1,100}", file_key) or not re.fullmatch(r"[A-Za-z0-9:;\-]{1,200}", node):
-        raise UserError("Link Figma không đúng.")
+        raise UserError("Liên kết Figma không đúng.")
     file = store.overview_file(file_key, node)
     if not file.is_file():
         part = file.with_suffix(f".{time.time_ns()}")
@@ -307,7 +307,7 @@ def design_image(request: Request, design_id: int, s: S, store: St):
 
 # ---- Test cases ------------------------------------------------------------------------------------------------
 
-MANY = {"approved": "Đã duyệt {} màn hình.", "noted": "Đã gửi góp ý cho {} màn hình.", "deleted": "Đã xóa {} test case."}
+MANY = {"approved": "Đã duyệt {} màn hình.", "noted": "Đã gửi góp ý cho {} màn hình.", "deleted": "Đã xóa {} ca kiểm thử."}
 
 
 @router.get("/projects/{project_id}/cases")
@@ -344,11 +344,11 @@ def cases_page(request: Request, project_id: int, s: S, store: St, screen: str |
     flash = {}
     result, _, name = (sent or "").partition(":")
     if name in found and result in ("ok", "notes"):
-        text = f"Đã duyệt {name}." if result == "ok" else f"Đã gửi góp ý cho {name}. Nhắn agent sửa test case."
+        text = f"Đã duyệt {name}." if result == "ok" else f"Đã gửi góp ý cho {name}. Nhắn trợ lý sửa ca kiểm thử."
         if result == "ok" and not left:
-            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Agent tự làm tiếp." if agent else f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn agent làm tiếp."
+            text = f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Trợ lý tự làm tiếp." if agent else f"Đã duyệt {name}, không còn màn hình nào chờ duyệt. Nhắn trợ lý làm tiếp."
         elif result == "notes" and agent:
-            text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi agent sửa." if left else f"Đã gửi góp ý cho {name}. Agent tự sửa rồi hỏi lại."
+            text = f"Đã gửi góp ý cho {name}. Duyệt nốt các màn hình còn lại, rồi trợ lý sửa." if left else f"Đã gửi góp ý cho {name}. Trợ lý tự sửa rồi hỏi lại."
         flash = {"flash": {"kind": "good", "text": text}}
     elif result in MANY and name.isdigit():
         flash = {"flash": {"kind": "good", "text": MANY[result].format(name)}}
@@ -397,10 +397,10 @@ def decide_many(request: Request, project_id: int, s: S, store: St, form: Sent):
     project, action = find(s, Project, project_id), str(form.get("action") or "")
     screens = [screen_named(s, project.id, n) for n in dict.fromkeys(map(str, form.getlist("screen")))]
     if not screens or action not in MANY:
-        raise UserError("Chưa chọn screen nào.")
+        raise UserError("Chưa chọn màn hình nào.")
     note = str(form.get("note") or "").strip()
     if action == "noted" and not note:
-        raise UserError("Ghi chỗ sai vào ô góp ý, để agent biết cần sửa gì.")
+        raise UserError("Ghi chỗ sai vào ô góp ý, để trợ lý biết cần sửa gì.")
     if action == "deleted":
         config = workflow.config_of(project)
         if config and {x.id for x in config.screens} <= {x.name for x in screens}:  # before anything is gone
@@ -420,7 +420,7 @@ def review_cases(request: Request, project_id: int, screen: str, s: S, store: St
     project = find(s, Project, project_id)
     notes = {k.removeprefix("note_"): str(v) for k, v in form.items() if k.startswith("note_")}
     if form.get("decision") == "no" and not any(v.strip() for v in notes.values()):
-        raise UserError("Ghi chỗ sai vào ô góp ý, để agent biết cần sửa gì.")
+        raise UserError("Ghi chỗ sai vào ô góp ý, để trợ lý biết cần sửa gì.")
     ok = workflow.review_cases(store, s, project, screen_named(s, project.id, screen), str(form.get("by") or ""), notes, str(form.get("seen") or ""))
     s.commit()
     if wants_json(request):
@@ -485,7 +485,7 @@ def capture(request: Request, project_id: int, s: S, store: St, form: Sent):
     try:
         serial = str(form.get("serial") or "")
         if not serial:
-            raise UserError("Chưa chọn device.")
+            raise UserError("Chưa chọn thiết bị.")
         screen = screen_named(s, project.id, str(form.get("screen_id") or ""))
         display = str(form.get(f"display_{serial}") or "") or None
         device = request.app.state.device_factory(serial)

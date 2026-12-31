@@ -30,19 +30,21 @@ def behaviour(config: RepoConfig, screen_id: str) -> list[dict]:
     if data is None:
         return []
     if not isinstance(data, list):
-        raise UserError(f"{where} phải là một danh sách test case.")
+        raise UserError(f"{where} phải là một danh sách ca kiểm thử.")
     rows = []
     for i, x in enumerate(data):
         x = x if isinstance(x, dict) else {}
         for key in ("id", "action", "expected", "source"):
+            if isinstance(x.get(key), (bool, int, float)):  # YAML reads off, no and 12 as something else
+                raise UserError(f"{where}: {key} của ca kiểm thử thứ {i + 1} phải đặt trong dấu ngoặc kép.")
             if not isinstance(x.get(key), str) or not x[key].strip():
-                raise UserError(f"{where}: case thứ {i + 1} thiếu {key}.")
+                raise UserError(f"{where}: ca kiểm thử thứ {i + 1} thiếu {key}.")
         if not METHOD.fullmatch(x["id"]) or any(r["id"] == x["id"] for r in rows):
             raise UserError(f"{where}: id “{x['id']}” bị trùng hoặc không hợp lệ.")
         if x["source"] not in SOURCES:
             raise UserError(f"{where}: source của “{x['id']}” phải là user, figma hoặc assumed.")
         if x.get("test") is not None and not TEST.fullmatch(str(x["test"])):
-            raise UserError(f"{where}: test của “{x['id']}” phải có dạng com.example.ClimateScreenTest#tenTest.")
+            raise UserError(f"{where}: kiểm thử của “{x['id']}” phải có dạng com.example.ClimateScreenTest#tenTest.")
         rows.append({k: x[k].strip() for k in ("id", "action", "expected", "source")} | {"test": x.get("test")})
     return rows
 
@@ -60,13 +62,13 @@ def review_of(project: Project, screen_id: str, rows: list[dict]) -> dict:
     return {"state": state, "notes": seen.get("notes", {}), "by": seen.get("by")}
 
 
-def review(project: Project, screen_id: str, rows: list[dict], by: str, notes: dict[str, str]) -> bool:
-    """A note on a case, or on the whole screen (key ""), sends the cases back to the agent."""
+def review(project: Project, screen_id: str, rows: list[dict], by: str, notes: dict[str, str], auto: list[str] | None = None) -> bool:
+    """`auto`: the agent approved it because a person allowed that; what it noticed. A note on a case, or on the whole screen (key ""), sends the cases back to the agent."""
     if not by.strip():
         raise UserError("Nhập tên người duyệt.")
     notes = {k: v.strip()[:1000] for k, v in notes.items() if v.strip() and (not k or any(r["id"] == k for r in rows))}
     project.approved = {**project.approved, f"cases:{screen_id}": {
-        "hash": content_hash(rows), "by": by.strip()[:100], "at": now().strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes}}
+        "hash": content_hash(rows), "by": by.strip()[:100], "at": now().strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes, **({} if auto is None else {"auto": True, "warnings": auto})}}
     return not notes
 
 
@@ -76,13 +78,13 @@ def problems(project: Project, config: RepoConfig, screen_ids: list[str], passed
     for sid in screen_ids:
         rows = behaviour(config, sid)
         if review_of(project, sid, rows)["state"] in ("waiting", "notes"):
-            found.append(f"Test case của {sid} chưa được người duyệt.")
+            found.append(f"Ca kiểm thử của {sid} chưa được người duyệt.")
             continue
         for r in rows:
             if not r["test"]:
-                found.append(f"Case {sid}/{r['id']} chưa có test.")
+                found.append(f"Ca kiểm thử {sid}/{r['id']} chưa có kiểm thử.")
             elif passed is not None and r["test"] not in passed:
-                found.append(f"Case {sid}/{r['id']}: không thấy test {r['test']} đạt.")
+                found.append(f"Ca kiểm thử {sid}/{r['id']}: không thấy kiểm thử {r['test']} đạt.")
     return found
 
 

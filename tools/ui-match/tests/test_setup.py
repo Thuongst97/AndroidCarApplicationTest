@@ -101,11 +101,11 @@ def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
     new = tmp_path / "new"
     new.mkdir()
     (new / "settings.gradle").touch()
-    assert ui("setup", "--repo", str(new))[0] == 0 and pages[0].startswith("/projects/new?repo=")
+    assert ui("setup", "--repo", str(new))[0] == 0 and pages[0].startswith("/?repo=")
     old = make_repo(tmp_path / "old")
     (old / "settings.gradle").touch()
     assert ui("setup", "--repo", str(old))[0] == 0, ui.err
-    assert pages[1] == "/projects/1/pipeline"
+    assert pages[1].startswith("/?repo=")
 
 
 def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tmp_path):
@@ -117,7 +117,7 @@ def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tm
     assert ui("install-skill", "--agent", "copilot", "--agent", "claude")[0] == 0
     assert not old.exists() and (tmp_path / ".github/skills/figma-to-compose/SKILL.md").is_file()
     assert "Our own way" in team.read_text(encoding="utf-8")
-    assert "Giữ nguyên skill figma-to-compose" in ui.err or "Kept the skill" in ui.err
+    assert "Giữ nguyên kỹ năng figma-to-compose" in ui.err or "Kept the skill" in ui.err
 
 
 @pytest.mark.parametrize("skill", sorted(p.name for p in setup.SKILLS.iterdir()))

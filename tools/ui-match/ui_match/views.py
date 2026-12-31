@@ -18,13 +18,13 @@ def cause(kind: str, findings: list[dict], elements: list[str], offsets: list[tu
     n = len(elements)
     detail = ""
     if kind == "tag":
-        title, detail = t(f"{n} phần tử chưa gắn testTag"), t("Có trên màn hình nhưng không đo được. Gắn testTag trong code app rồi chạy lại.")
+        title, detail = t(f"{n} phần tử chưa gắn testTag"), t("Có trên màn hình nhưng không đo được. Gắn testTag trong mã ứng dụng rồi chạy lại.")
     elif kind == "font":
         percents = sorted(abs(f["actual"] / f["expected"] - 1) * 100 for f in findings)
         narrow = findings[0]["actual"] < findings[0]["expected"]
         amount = number(round(percents[len(percents) // 2]))
         title = t(f"{n} chữ cùng hẹp hơn khoảng {amount}%" if narrow else f"{n} chữ cùng rộng hơn khoảng {amount}%")
-        detail = t("Có thể do Figma và app dùng font khác nhau.")
+        detail = t("Có thể do Figma và ứng dụng dùng font khác nhau.")
     elif kind == "numbers":
         title, detail = t(f"{n} chữ chỉ khác con số"), t("Có thể là dữ liệu mẫu. Nếu đúng vậy, đánh dấu chữ động trong Ghép thành phần.")
     elif kind == "together":

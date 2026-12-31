@@ -21,8 +21,8 @@ def spec(**change):
 # Files that come from outside --------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("change, words", [
-    ({"frame": None}, "thiếu frame"),
-    ({"frame": {"w": 0, "h": 480, "unit": "dp"}}, "thiếu frame"),
+    ({"frame": None}, "thiếu khung"),
+    ({"frame": {"w": 0, "h": 480, "unit": "dp"}}, "thiếu khung"),
     ({"elements": [{"id": "a"}]}, "thành phần thứ 1"),
     ({"elements": [{"id": "a", "bounds_dp": dict(x=0, y=0, w=1, h=1)}] * 2}, "bị trùng"),
     ({"elements": [{"id": "a", "bounds_dp": dict(x=0, y=0, w=1, h=1), "text_style": {"color": "red"}}]}, "#RRGGBB"),
@@ -33,7 +33,7 @@ def test_a_wrong_spec(change, words):
 
 
 def test_a_wrong_capture():
-    for text, words in (("{", "không phải JSON"), (json.dumps({**capture(), "display": {}}), "thiếu display"), (json.dumps(capture(screen="other")), "của screen")):
+    for text, words in (("{", "không phải JSON"), (json.dumps({**capture(), "display": {}}), "thiếu display"), (json.dumps(capture(screen="other")), "của màn hình")):
         with pytest.raises(UserError, match=words):
             parse_capture(text, "climate_default")
 
@@ -53,10 +53,10 @@ def test_a_wrong_picture(monkeypatch, store):
 def test_names_of_projects_and_screens(store):
     with store.session() as s:
         create_project(s, "avn")
-        for name, words in (("AVN 1", "chữ thường"), ("avn", "Đã có project")):
+        for name, words in (("AVN 1", "chữ thường"), ("avn", "Đã có dự án")):
             with pytest.raises(UserError, match=words):
                 create_project(s, name)
-        with pytest.raises(UserError, match="Không có screen"):
+        with pytest.raises(UserError, match="Không có màn hình"):
             screen_named(s, 1, "home")
 
 
@@ -79,6 +79,8 @@ def test_a_database_of_an_older_version_gets_the_new_columns(tmp_path):
     with store.engine.begin() as c:
         c.exec_driver_sql("ALTER TABLE project DROP COLUMN device")
         c.exec_driver_sql("ALTER TABLE run DROP COLUMN test_now")
+        c.exec_driver_sql("ALTER TABLE run DROP COLUMN evidence")
+        c.exec_driver_sql("ALTER TABLE chat DROP COLUMN auto")
     store.engine.dispose()
     with Store(tmp_path).session() as s:
         assert create_project(s, "avn").device is None
@@ -88,7 +90,7 @@ def test_a_database_of_an_older_version_gets_the_new_columns(tmp_path):
 
 @pytest.mark.parametrize("old, new, words", [
     ("project: climate", "project: [", "sai cú pháp"),
-    ('module: ":app"', 'module: ":app"\n  main_source: ../other', "trong repo"),
+    ('module: ":app"', 'module: ":app"\n  main_source: ../other', "trong kho mã"),
     ("    composable:", "    component: 1\n    composable:", "component phải là"),
     ("  theme:", "  unit_tests: app\n  theme:", "unit_tests phải là"),
     ("screens:\n", 'screens:\n  - id: climate_default\n    figma_node: "1:2"\n    composable: com.example.climate.ui.ClimateScreen\n', "bị trùng"),
@@ -102,7 +104,7 @@ def test_mistakes_in_screens_yaml(tmp_path, old, new, words):
 
 
 def test_no_screens_yaml(tmp_path):
-    with pytest.raises(UserError, match="Không có file"):
+    with pytest.raises(UserError, match="Không có tệp"):
         load_config(tmp_path)
 
 
@@ -149,17 +151,34 @@ def test_an_empty_behaviour_file(flow):
 # Projects and repositories ------------------------------------------------------------------------------------------------------
 
 def test_a_project_belongs_to_one_repository(flow, tmp_path):
-    with pytest.raises(UserError, match="đang gắn với repo khác"):
+    with pytest.raises(UserError, match="đang gắn với kho mã khác"):
         workflow.open_repo(flow.store, flow.s, make_repo(tmp_path / "copy"))
 
 
+def test_a_folder_that_was_moved_keeps_its_project(flow, tmp_path):
+    flow.root.rename(tmp_path / "moved")
+    assert workflow.open_repo(flow.store, flow.s, tmp_path / "moved").id == flow.project.id
+
+
+def test_two_apps_in_folders_of_the_same_name(tmp_path):
+    from test_exported import new_app
+    from ui_match.services import start
+    for n in ("a", "b", "c"):
+        (tmp_path / n).mkdir()
+    known = {}
+    for n in ("a", "b", "c"):
+        config, _ = start.declare(new_app(tmp_path / n), "FILE", [], None, known)
+        known[config.project] = str(config.root)
+    assert list(known) == ["app", "app_2", "app_3"]
+
+
 def test_what_a_sync_needs(flow, store):
-    with pytest.raises(UserError, match="Chưa chọn frame"):
+    with pytest.raises(UserError, match="Chưa chọn khung"):
         workflow.sync(flow.store, flow.s, flow.project, flow.figma.client(), {})
     alone = create_project(flow.s, "alone")
-    with pytest.raises(UserError, match="chưa có link"):
+    with pytest.raises(UserError, match="chưa có liên kết"):
         workflow.sync(flow.store, flow.s, alone, flow.figma.client(), {"a": "1:1"})
-    with pytest.raises(UserError, match="chưa gắn với repo"):
+    with pytest.raises(UserError, match="chưa gắn với kho mã"):
         workflow.gen(flow.s, alone)
     screen = screen_named(flow.s, alone.id, "home", create=True)
     from ui_match.services import cases
@@ -189,9 +208,9 @@ def test_an_app_written_in_kotlin_folders(tmp_path):
 
 def test_frames_to_choose_from():
     frames = [{"node_id": "1:1", "name": "Climate", "type": "FRAME", "page": "0:1"}]
-    with pytest.raises(UserError, match="không phải frame màn hình"):
+    with pytest.raises(UserError, match="không phải khung màn hình"):
         start.choose(frames, None, ["9:9"], False)
-    with pytest.raises(UserError, match="không có frame nào"):
+    with pytest.raises(UserError, match="không có khung nào"):
         start.choose([{**frames[0], "type": "COMPONENT"}], None, [], True)
 
 
@@ -237,7 +256,7 @@ def test_how_long_figma_wants_us_to_wait():
 
 
 def test_frames_that_cannot_be_used():
-    with pytest.raises(figma.FigmaError, match="cần density"):
+    with pytest.raises(figma.FigmaError, match="cần mật độ"):
         figma.to_spec(figma_frame(), "s", "F", "px", None)
     with pytest.raises(figma.FigmaError, match="đang bị ẩn"):
         figma.to_spec({**figma_frame(), "visible": False}, "s", "F", "dp", None)
@@ -277,7 +296,7 @@ def test_the_doctor_explains_a_broken_repository(tmp_path, store, monkeypatch):
         (root / name).touch()
     assert rows(root, no_adb)["device"] == {"check": "device", "ok": False, "detail": "Không tìm thấy adb"}
     (root / "app").rename(root / "gone")
-    assert "module :app" in rows(root)["repo"]["detail"]
+    assert "mô-đun :app" in rows(root)["repo"]["detail"]
     (root / "ui-match/screens.yaml").write_text("project: [", encoding="utf-8")
     assert "sai cú pháp" in rows(root)["repo"]["detail"]
 

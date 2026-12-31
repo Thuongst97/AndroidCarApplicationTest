@@ -74,22 +74,22 @@ def test_nobody_answers(desk):
 def test_the_page_says_that_an_agent_waits_and_shows_the_icons(desk):
     html = {"accept": "text/html"}
     text = desk.web.get("/projects/1/cases", headers=html).text
-    assert "Agent đang chờ" not in text and "Icon và ảnh" not in text
+    assert "Trợ lý đang chờ" not in text and "Biểu tượng và ảnh" not in text
     state = desk.web.get("/projects/1/cases/state").json()
     assert state["state"] in text and not state["agent"]
     desk("assets")
     desk.web.get("/health", params={"project": 1, "waiting": 1})
     assert desk.web.get("/projects/1/cases/state").json()["state"] != state["state"]
     text = desk.web.get("/projects/1/cases", headers=html).text
-    assert "Agent đang chờ" in text and "/projects/1/assets/ic_heat.svg" in text
+    assert "Trợ lý đang chờ" in text and "/projects/1/assets/ic_heat.svg" in text
     shown = desk.web.get("/projects/1/assets/ic_heat.svg")
     assert shown.content == SVG and shown.headers["content-type"].startswith("image/svg")
     for bad in ("index.json", "ic_heat.xml", "ic_nope.svg", "..%2Fscreens.yaml"):
         assert desk.web.get(f"/projects/1/assets/{bad}").status_code == 404
     desk.decide("seat_massage", note_="x")
-    assert "rồi agent sửa" in desk.web.get("/projects/1/cases?sent=notes:seat_massage", headers=html).text
+    assert "rồi trợ lý sửa" in desk.web.get("/projects/1/cases?sent=notes:seat_massage", headers=html).text
     desk.decide("seat_heating")
-    assert "Agent tự làm tiếp" in desk.web.get("/projects/1/cases?sent=ok:seat_heating", headers=html).text
+    assert "Trợ lý tự làm tiếp" in desk.web.get("/projects/1/cases?sent=ok:seat_heating", headers=html).text
 
 
 def test_an_icon_that_left_the_design_leaves_the_page(desk):

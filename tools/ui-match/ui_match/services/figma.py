@@ -39,7 +39,7 @@ def parse_link(link: str) -> tuple[str, str | None]:
     url = urlparse(link.strip())
     parts = [p for p in url.path.split("/") if p]
     if not (url.hostname or "").endswith("figma.com") or len(parts) < 2 or parts[0] not in ("design", "file"):
-        raise FigmaError("Link này không phải file thiết kế Figma.", "Link đúng có dạng https://www.figma.com/design/…")
+        raise FigmaError("Liên kết này không phải tệp thiết kế Figma.", "Liên kết đúng có dạng https://www.figma.com/design/…")
     key = parts[3] if len(parts) > 3 and parts[2] == "branch" else parts[1]
     node = parse_qs(url.query).get("node-id", [None])[0]
     return key, node.replace("-", ":") if node else None
@@ -53,9 +53,9 @@ def parse_links(text: str) -> tuple[str, list[str], bool]:
         return key, [node] if node else [], False
     found = [parse_link(x) for x in links]
     if len({key for key, _ in found}) > 1:
-        raise FigmaError("Các link này thuộc nhiều file Figma khác nhau.", "Mỗi lần chỉ dán link của một file.")
+        raise FigmaError("Các liên kết này thuộc nhiều tệp Figma khác nhau.", "Mỗi lần chỉ dán liên kết của một tệp.")
     if at := next((n for n, (_, node) in enumerate(found, 1) if not node), None):
-        raise FigmaError(f"Link thứ {at} không trỏ tới màn hình nào.", "Trong Figma, bấm chuột phải vào frame của màn hình, chọn Copy link to selection.")
+        raise FigmaError(f"Liên kết thứ {at} không trỏ tới màn hình nào.", "Trong Figma, bấm chuột phải vào khung của màn hình, chọn Copy link to selection.")
     return found[0][0], list(dict.fromkeys(node for _, node in found)), True
 
 
@@ -176,7 +176,7 @@ class FigmaClient:
         if node:
             top = (self._whole(file_key, [node]).get(node) or {}).get("document")
             if not top:
-                raise FigmaError(f"Không tìm thấy frame {node} trong file Figma.", "Frame có thể đã bị xóa.")
+                raise FigmaError(f"Không tìm thấy khung {node} trong tệp Figma.", "Khung có thể đã bị xóa.")
             pages = [top]
         else:
             try:
@@ -184,7 +184,7 @@ class FigmaClient:
             except FigmaError as e:
                 if not e.heavy:
                     raise
-                raise FigmaError("File Figma này quá lớn để đọc một lần.", "Dùng link của trang, section hoặc frame lớn chứa các screen cần lấy.") from None
+                raise FigmaError("Tệp Figma này quá lớn để đọc một lần.", "Dùng liên kết của trang, section hoặc khung lớn chứa các màn hình cần lấy.") from None
         def remember(layer: dict) -> None:
             for child in layer.get("children", []):
                 if child["type"] in INNER:
@@ -226,7 +226,7 @@ class FigmaClient:
                     progress.report("read", i, len(wanted))
                     data |= self._get(path, ids=n)["nodes"]
             if missing := [n for n in wanted if not data.get(n)]:
-                raise FigmaError(f"Không tìm thấy frame {', '.join(missing)} trong file Figma.", "Frame có thể đã bị xóa.")
+                raise FigmaError(f"Không tìm thấy khung {', '.join(missing)} trong tệp Figma.", "Khung có thể đã bị xóa.")
             self._read |= {(file_key, n): data[n]["document"] for n in wanted}
         return {n: self._read[file_key, n] for n in node_ids}
 
@@ -235,7 +235,7 @@ class FigmaClient:
         found = []
         for node, layer in self.nodes(file_key, node_ids).items():
             if layer["type"] in ("SECTION", "CANVAS") or not layer.get("absoluteBoundingBox"):
-                raise FigmaError(f"“{layer['name']}” không phải một màn hình.", "Đây là section hoặc cả trang. Chọn frame của màn hình bên trong nó rồi copy link lại.")
+                raise FigmaError(f"“{layer['name']}” không phải một màn hình.", "Đây là section hoặc cả trang. Chọn khung của màn hình bên trong nó rồi copy liên kết lại.")
             found.append({"node_id": node, "name": layer["name"], "type": layer["type"], "page": "", **_place(layer["absoluteBoundingBox"])})
         return found
 
@@ -244,7 +244,7 @@ class FigmaClient:
         tops = self.nodes(file_key, [region.base(n) for n in node_ids])
         cuts = {n: region.cut(tops[region.base(n)], n) for n in node_ids if region.parse(n)}
         if gone := next((n for n, c in cuts.items() if c is None), None):
-            raise FigmaError(f"Khung đã kéo không còn nằm trong design “{tops[region.base(gone)]['name']}”.", "Design đã đổi. Mở trang Thiết kế và kéo lại khung.")
+            raise FigmaError(f"Khung đã kéo không còn nằm trong bản thiết kế “{tops[region.base(gone)]['name']}”.", "Bản thiết kế đã đổi. Mở trang Thiết kế và kéo lại khung.")
         plain = [n for n in node_ids if n not in cuts]
         images = self.images(file_key, plain, scale) if plain else {}
         by_scale: dict[float, dict[str, None]] = {}
@@ -273,7 +273,7 @@ class FigmaClient:
         if needed is not None:
             node_ids = [n for n in node_ids if links.get(n) or n in needed]
         if missing := next((n for n in node_ids if not links.get(n)), None):
-            raise FigmaError(f"Figma không xuất được ảnh của frame {missing}.", "Kiểm tra frame có đang bị ẩn không.")
+            raise FigmaError(f"Figma không xuất được ảnh của khung {missing}.", "Kiểm tra khung có đang bị ẩn không.")
         images = {}
         progress.report("download", 0, len(node_ids))
         with ThreadPoolExecutor(4) as pool:
@@ -283,7 +283,7 @@ class FigmaClient:
                     images[jobs[job]] = job.result()
                 except httpx.HTTPError:
                     pool.shutdown(cancel_futures=True)
-                    raise FigmaError(f"Không tải được ảnh của frame {jobs[job]}.", "Kiểm tra mạng rồi Sync lại.") from None
+                    raise FigmaError(f"Không tải được ảnh của khung {jobs[job]}.", "Kiểm tra mạng rồi đồng bộ lại.") from None
                 progress.report("download", len(images), len(node_ids))
         return images
 
@@ -291,11 +291,11 @@ class FigmaClient:
         """The picture of a large frame, small enough to look at."""
         links = self._get(f"/images/{file_key}", ids=node, format="png", scale=f"{min(2.0, max(0.02, OVERVIEW / max(longest, 1))):.3g}", use_absolute_bounds="true")["images"]
         if not links.get(node):
-            raise FigmaError(f"Figma không xuất được ảnh của frame {node}.", "Kiểm tra frame có đang bị ẩn không.")
+            raise FigmaError(f"Figma không xuất được ảnh của khung {node}.", "Kiểm tra khung có đang bị ẩn không.")
         try:
             return self._image(links[node])
         except httpx.HTTPError:
-            raise FigmaError(f"Không tải được ảnh của frame {node}.", "Kiểm tra mạng rồi Sync lại.") from None
+            raise FigmaError(f"Không tải được ảnh của khung {node}.", "Kiểm tra mạng rồi đồng bộ lại.") from None
 
     def pictures(self, file_key: str, node_ids: list[str], kind: str, scale: float) -> dict[str, bytes]:
         """Single layers as `svg` or `png`. What Figma cannot draw, such as an empty layer, is left out."""
@@ -449,11 +449,11 @@ def _error(r: httpx.Response) -> FigmaError:
     if r.status_code in (401, 403) and "expired" in low:
         return FigmaError("Token Figma đã hết hạn.", "Tạo token mới trong Figma: Settings, Security, Personal access tokens.")
     if r.status_code in (401, 403) and "scope" in low:
-        return FigmaError("Token thiếu quyền đọc file.", "Tạo token mới và bật quyền file_content:read.")
+        return FigmaError("Token thiếu quyền đọc tệp.", "Tạo token mới và bật quyền file_content:read.")
     if r.status_code in (401, 403) and "token" in low:
         return FigmaError("Sai token Figma.", "Kiểm tra lại token đã dán đủ chưa.")
     if r.status_code in (403, 404):
-        return FigmaError("Không có quyền đọc file này, hoặc file không tồn tại.", "Nhờ chủ file chia sẻ cho tài khoản đã tạo token.")
+        return FigmaError("Không có quyền đọc tệp này, hoặc tệp không tồn tại.", "Nhờ chủ tệp chia sẻ cho tài khoản đã tạo token.")
     return FigmaError(f"Figma trả về lỗi {r.status_code}.", message[:200])
 
 
@@ -502,7 +502,7 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
             synced_at: str | None = None, background: str | None = None) -> dict:
     """`background`: only for a component, the color behind its image. The frame itself is then compared too."""
     if unit == "px" and not density_dpi:
-        raise FigmaError("Frame vẽ theo px thì cần density của device.", "Điền density trong Cài đặt rồi Sync lại.")
+        raise FigmaError("Khung vẽ theo px thì cần mật độ điểm ảnh của thiết bị.", "Điền mật độ điểm ảnh trong Cài đặt rồi đồng bộ lại.")
     divide = density_dpi / 160 if unit == "px" else 1
     origin = frame["absoluteBoundingBox"]
     hash_only = _has_hash(frame)
@@ -535,7 +535,7 @@ def to_spec(frame: dict, screen_id: str, file_key: str, unit: str, density_dpi: 
 
     root = build(frame, (origin["x"], origin["y"], origin["x"] + origin["width"], origin["y"] + origin["height"]), 1)
     if root is None:
-        raise FigmaError(f"Frame của {screen_id} đang bị ẩn.")
+        raise FigmaError(f"Khung của {screen_id} đang bị ẩn.")
     repeated = Counter(e["id"].split("#")[0] for e in flatten(root) if "/text_" not in e["id"])
 
     def numbered(tag: str, seen: Counter) -> str:

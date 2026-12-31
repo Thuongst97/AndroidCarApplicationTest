@@ -140,7 +140,7 @@ def test_nobody_touches_the_device_while_a_test_runs(web):
         sent = len(FakeScreen.sent)
         socket.send_json({"t": "key", "key": "home"})
         note = web.get("/running").text
-        assert "Agent đang chạy" in note and f'href="/runs/{run.id}"' in note
+        assert "Trợ lý đang chạy" in note and f'href="/runs/{run.id}"' in note
         assert web.get(f"/running?skip={run.id}").text.strip() == ""
         with web.store.session() as s:
             row = s.get(Run, run.id)
