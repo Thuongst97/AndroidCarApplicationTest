@@ -40,4 +40,4 @@ def save(store: Store, value: str) -> None:
 def where() -> str:
     if os.environ.get("FIGMA_TOKEN"):
         return "Đang dùng biến môi trường FIGMA_TOKEN."
-    return "Token được lưu trong database của UI Match, dùng chung cho mọi người mở web app này."
+    return "Token được lưu trong cơ sở dữ liệu của UI Match, dùng chung cho mọi người mở ứng dụng web này."

@@ -1,18 +1,18 @@
 {% import "_macros.html" as m %}{% import "_chat_labels.html" as l %}
 {%- macro act(extra="") %}<p class="act {{ x.status }}"><i></i><span>{{ l.label(x.name) }}{% if extra %}<span class="muted">{{ extra }}</span>{% endif %}</span></p>{% endmacro %}
 {%- macro shots(rows, tick=false) %}<ul class="shots {{ 'small' if not tick }} {{ 'wide' if rows|selectattr('shape')|list else '' }}">{% for r in rows %}<li class="{{ r.state }}">
-  {% if r.image_url %}<a class="mat" href="{{ r.url }}" target="_blank" title="Mở trang Test case"><img src="{{ r.image_url }}" alt="Ảnh mẫu {{ r.name }}" loading="lazy"></a>{% endif %}
+  {% if r.image_url %}<a class="mat" href="{{ r.url }}" target="_blank" title="Mở trang Ca kiểm thử"><img src="{{ r.image_url }}" alt="Ảnh mẫu {{ r.name }}" loading="lazy"></a>{% endif %}
   <div class="shot-line">{% if tick and r.state == "waiting" %}<label class="check"><input type="checkbox" name="screen" value="{{ r.name }}" checked><b class="mono">{{ r.name }}</b></label><input type="hidden" name="seen_{{ r.name }}" value="{{ r.seen }}">{% else %}<b class="mono">{{ r.name }}</b>{% endif %}
-  {% if r.state == "approved" %}<span class="verdict PASS">{{ m.icon("PASS") }}{{ "Agent duyệt" if r.auto else "Đã duyệt" }}</span>{% elif r.state == "noted" %}<span class="verdict ERROR">{{ m.icon("ERROR") }}Cần sửa</span>{% elif r.state == "removed" %}<span class="muted">Đã bỏ</span>{% endif %}</div>
+  {% if r.state == "approved" %}<span class="verdict PASS">{{ m.icon("PASS") }}{{ "Trợ lý duyệt" if r.auto else "Đã duyệt" }}</span>{% elif r.state == "noted" %}<span class="verdict ERROR">{{ m.icon("ERROR") }}Cần sửa</span>{% elif r.state == "removed" %}<span class="muted">Đã bỏ</span>{% endif %}</div>
   {% if r.note %}<p class="small muted">{{ r.note }}</p>{% endif %}
-  {% if r.behaviour %}<details><summary>{{ r.behaviour|length }} test case hành vi</summary><ul class="cases">{% for c in r.behaviour %}<li>{{ c.action }}: {{ c.expected }}{% if c.source == "assumed" %} <span class="muted">(agent tự đoán)</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+  {% if r.behaviour %}<details><summary>{{ r.behaviour|length }} ca kiểm thử hành vi</summary><ul class="cases">{% for c in r.behaviour %}<li>{{ c.action }}: {{ c.expected }}{% if c.source == "assumed" %} <span class="muted">(trợ lý tự đoán)</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 </li>{% endfor %}</ul>{% endmacro %}
 {%- if x.role == "user" %}<div class="said">{{ x.text }}</div>
-{%- elif v.kind == "warn" %}<p class="notice">LLM chỉ đọc được {{ v.read }} token của cuộc chat, phần đầu có thể đã bị cắt. Tăng độ dài ngữ cảnh (context) của LLM, với Ollama là num_ctx, từ 32000 trở lên.</p>
-{%- elif x.role == "note" %}<p class="act done"><i></i><span>Đã hoàn tác {{ v.files }} file{% if v.left %}<span class="muted">. Giữ nguyên {{ v.left|join(", ") }} vì đã có người sửa sau đó</span>{% endif %}</span></p>
+{%- elif v.kind == "warn" %}<p class="notice">LLM chỉ đọc được {{ v.read }} token của cuộc trò chuyện, phần đầu có thể đã bị cắt. Tăng độ dài ngữ cảnh của LLM, với Ollama là num_ctx, từ 32000 trở lên.</p>
+{%- elif x.role == "note" %}<p class="act done"><i></i><span>Đã hoàn tác {{ v.files }} tệp{% if v.left %}<span class="muted">. Giữ nguyên {{ v.left|join(", ") }} vì đã có người sửa sau đó</span>{% endif %}</span></p>
 {%- elif x.role == "assistant" %}<div class="answer {{ v.kind }}">{{ body }}{% if v.kind in ("stopped", "problem") %}<p><button type="button" data-say="tiếp tục">Làm tiếp</button></p>{% endif %}</div>
 {%- elif x.status == "waiting" and v.need == "review" %}<form class="card" data-decide="{{ v.project }}">
-  <h2>Xem ảnh rồi duyệt</h2><p class="muted">Mỗi ảnh phải là đúng một màn hình. Bấm vào ảnh để xem to và xem từng thành phần.</p>
+  <h2>Xem ảnh rồi duyệt</h2>
   {% if v.problem %}<p class="notice bad">{{ v.problem|t }}</p>{% endif %}
   {{ shots(v.rows, true) }}
   {% if v.left %}<div class="review-bar"><label class="check"><input type="checkbox" data-review-all checked>Chọn tất cả</label><input name="by" data-remember="reviewer" placeholder="Tên của bạn" aria-label="Tên của bạn" required maxlength="100">
@@ -20,22 +20,22 @@
   <div class="review-note" hidden><textarea name="note" rows="2" maxlength="1000" placeholder="Sai chỗ nào, ví dụ: lấy nhầm màn hình cũ" aria-label="Góp ý"></textarea><button type="button" data-review-send>Gửi góp ý</button></div>
   <p class="chat-error" role="alert" hidden></p>{% endif %}</form>
 {%- elif x.status == "waiting" and v.need == "token" %}<form class="card" data-chat-form="token"><h2>Cần token Figma</h2>{% if v.problem %}<p class="notice bad">{{ v.problem|t }}</p>{% endif %}
-  <p class="muted">Agent cần token để đọc design. Trong Figma: Settings, Security, Personal access tokens. Chọn quyền file_content:read và file_metadata:read, chỉ đọc là đủ.</p>
+  <p class="muted">Trong Figma: Settings, Security, Personal access tokens. Quyền file_content:read và file_metadata:read.</p>
   <div class="row"><input type="password" name="token" required autocomplete="off" placeholder="figd_…" aria-label="Figma token"><button class="primary">Lưu và làm tiếp</button></div><p class="chat-error" role="alert" hidden></p></form>
-{%- elif x.status == "waiting" and v.need == "app" %}<form class="card" data-chat-form="app"><h2>App nằm ở thư mục nào?</h2><p class="muted">Thư mục có file settings.gradle, trên máy đang chạy UI Match.</p>
-  <div class="row"><input type="text" name="repo_dir" required placeholder="D:\duong-dan\app" aria-label="Thư mục app"><button class="primary">Dùng app này</button></div><p class="chat-error" role="alert" hidden></p></form>
-{%- elif v.need in ("answer", "module") %}<div class="card"><h2>{% if v.need == "module" %}Repo có nhiều app, dùng module nào?{% else %}{{ v.question }}{% endif %}</h2>
+{%- elif x.status == "waiting" and v.need == "app" %}<form class="card" data-chat-form="app"><h2>Ứng dụng nằm ở thư mục nào?</h2>
+  <div class="row"><input type="text" name="repo_dir" required placeholder="D:\duong-dan\app" aria-label="Thư mục ứng dụng"><button class="primary">Dùng ứng dụng này</button></div><p class="chat-error" role="alert" hidden></p></form>
+{%- elif v.need in ("answer", "module") %}<div class="card"><h2>{% if v.need == "module" %}Kho mã có nhiều ứng dụng, dùng mô-đun nào?{% else %}{{ v.question }}{% endif %}</h2>
   {% if x.status == "waiting" %}<div class="row">{% for o in v.options %}<button type="button" data-say="{{ o }}">{{ o }}</button>{% endfor %}</div>{% elif v.answer %}<div class="said">{{ v.answer }}</div>{% endif %}</div>
 {%- elif x.status == "running" %}{{ act(": " ~ (x.note|t) if x.note else "") }}
 {%- elif x.status == "failed" and v.kind != "run" %}{{ act() }}{% if v.kind == "problem" %}<p class="act-why">{{ x.text[:600] }}</p>{% endif %}
-{%- elif v.kind == "design" %}{{ act(": " ~ v.known ~ " màn hình đã có, " ~ v.changed ~ " thay đổi, " ~ v.new ~ " frame mới" if "known" in v else ": " ~ v.screens ~ " màn hình, " ~ (v.beside + v.parts) ~ " phần nhỏ khác") }}
+{%- elif v.kind == "design" %}{{ act(": " ~ v.known ~ " màn hình đã có, " ~ v.changed ~ " thay đổi, " ~ v.new ~ " khung mới" if "known" in v else ": " ~ v.screens ~ " màn hình, " ~ (v.beside + v.parts) ~ " phần nhỏ khác") }}
 {%- elif v.kind == "screens" %}{{ act() }}{% if v.rows %}<div class="card">{{ shots(v.rows) }}</div>{% endif %}
-{%- elif v.kind == "review" %}{{ act(": " ~ v.rows|selectattr("state", "equalto", "approved")|list|length ~ " đã duyệt, " ~ v.rows|selectattr("state", "equalto", "noted")|list|length ~ " cần sửa, " ~ v.rows|selectattr("state", "equalto", "removed")|list|length ~ " đã bỏ" ~ (". Agent tự duyệt" if v.agent else "")) }}{% for r in v.rows if v.agent and r.warnings %}<p class="act-why">{{ r.name }}: {% for w in r.warnings %}{{ w|t }} {% endfor %}</p>{% endfor %}
+{%- elif v.kind == "review" %}{{ act(": " ~ v.rows|selectattr("state", "equalto", "approved")|list|length ~ " đã duyệt, " ~ v.rows|selectattr("state", "equalto", "noted")|list|length ~ " cần sửa, " ~ v.rows|selectattr("state", "equalto", "removed")|list|length ~ " đã bỏ" ~ (". Trợ lý tự duyệt" if v.agent else "")) }}{% for r in v.rows if v.agent and r.warnings %}<p class="act-why">{{ r.name }}: {% for w in r.warnings %}{{ w|t }} {% endfor %}</p>{% endfor %}
 {%- elif v.kind == "run" %}{{ act() }}<div class="card results"><ul>{% for r in v.rows %}<li><a class="result" href="{{ r.url }}">
   {% if r.images.device and r.status in ("PASS", "FAIL") %}<span class="mat"><img src="{{ r.images.device }}" alt="" loading="lazy"></span>{% endif %}<b class="mono">{{ r.name }}</b>{{ m.verdict(r.status) }}{% if r.percent is not none %}<span class="num">{{ r.percent }}%</span>{% endif %}{% if r.error %}<span class="small muted">{{ r.error|t }}</span>{% endif %}</a></li>{% endfor %}</ul>
-  {% if v.violations %}<details open><summary>{{ v.violations|length }} test chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
-  {% if v.missing %}<div class="missing"><b>Còn thiếu</b>{% import "_missing.html" as todo %}{{ todo.rows(v.missing) }}<p>{% if llm_ready %}<button type="button" class="primary" data-say="{{ v.ask }}">Để agent làm tiếp</button>{% else %}<button type="button" data-open="llm">Kết nối LLM để agent làm tiếp</button>{% endif %}</p></div>{% endif %}
-  <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và Verify" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
+  {% if v.violations %}<details open><summary>{{ v.violations|length }} kiểm thử chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if v.missing %}<div class="missing"><b>Còn thiếu</b>{% import "_missing.html" as todo %}{{ todo.rows(v.missing) }}<p>{% if llm_ready %}<button type="button" class="primary" data-say="{{ v.ask }}">Để trợ lý làm tiếp</button>{% else %}<button type="button" data-open="llm">Kết nối LLM để trợ lý làm tiếp</button>{% endif %}</p></div>{% endif %}
+  <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và nghiệm thu" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
 {%- elif v.kind == "diff" %}<details class="diff"><summary>{{ act(": " ~ v.path ~ " +" ~ v.added ~ " −" ~ v.removed) }}</summary><pre>{% for line in v.diff.splitlines() %}<span class="{{ 'add' if line[0:1] == '+' else 'del' if line[0:1] == '-' else 'at' if line[0:2] == '@@' else '' }}">{{ line }}
 </span>{% endfor %}</pre></details>
 {%- elif v.kind == "count" %}{{ act(": " ~ v.count) }}

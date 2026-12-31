@@ -77,7 +77,7 @@ def check_stuck(turn: list[ChatItem]) -> None:
         raise Stuck(done[-1].text.removeprefix(REFUSED)[:400])
     runs = [x for x in done if x.name in ("run_tests", "final_check")]
     if len(runs) >= BROKEN and all(x.view.get("result") == "ERROR" for x in runs[-BROKEN:]):
-        raise Stuck("App vẫn chưa build được sau nhiều lần sửa.")
+        raise Stuck("Ứng dụng vẫn chưa biên dịch được sau nhiều lần sửa.")
 
 
 # ---- When the model wants to stop ----------------------------------------------------------------------------

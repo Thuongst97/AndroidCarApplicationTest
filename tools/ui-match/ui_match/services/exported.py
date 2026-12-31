@@ -18,13 +18,13 @@ from . import progress, region
 
 PLUGIN = Path(__file__).resolve().parent.parent / "figma_plugin"
 MAX_FILE = 300 * 1024 * 1024
-WRONG = "File này không phải file export của plugin UI Match. Export lại từ Figma."
+WRONG = "Tệp này không phải tệp xuất của tiện ích UI Match. Xuất lại từ Figma."
 
 
 class Exported:
     def __init__(self, raw: bytes):
         if len(raw) > MAX_FILE:
-            raise UserError("File export lớn hơn 300 MB. Export ít màn hình hơn mỗi lần.")
+            raise UserError("Tệp xuất lớn hơn 300 MB. Xuất ít màn hình hơn mỗi lần.")
         try:
             data = json.loads(raw)
             if data["format"] != "ui-match-figma" or data["version"] != 1:
@@ -57,7 +57,7 @@ class Exported:
         for i, node in enumerate(node_ids):
             progress.report("download", i, len(node_ids))
             if node not in self._found:
-                raise UserError(f"File export không có màn hình {node}.")
+                raise UserError(f"Tệp xuất không có màn hình {node}.")
             frame, png = self._found[node]
             box = frame["absoluteBoundingBox"]
             check_png(png)

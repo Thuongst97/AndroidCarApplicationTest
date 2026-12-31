@@ -56,13 +56,13 @@ def server(store: Store, project_id: int, port: int, launch=start_server) -> tup
         if found is None and free is None:
             free = p
     if free is None:
-        raise UserError("Không còn port trống để mở web app. Chọn port khác bằng --port.")
+        raise UserError("Không còn port trống để mở ứng dụng web. Chọn port khác bằng --port.")
     launch(store, free)
     for _ in range(100):
         if ask(store, free, project_id):
             return free, True
         time.sleep(0.2)
-    raise UserError(f"Web app không khởi động được. Xem {store.dir / 'serve.log'}.")
+    raise UserError(f"Ứng dụng web không khởi động được. Xem {store.dir / 'serve.log'}.")
 
 
 def can_open_browser() -> bool:
@@ -77,7 +77,7 @@ def _decisions(store: Store, project_id: int) -> str:
     with store.session() as s:
         project = s.get(Project, project_id)
         if not project:
-            raise UserError("Project này đã bị xóa.")
+            raise UserError("Dự án này đã bị xóa.")
         return repr((project.approved, project.lock_hash, [(x.name, x.mapping) for x in screens_of(s, project_id)]))
 
 
@@ -100,7 +100,7 @@ def approve_by_agent(store: Store, project_id: int, names: list[str], unseen: bo
         waits = [x for x in screens_of(s, project_id) if x.name in names and rows.get(x.name, {}).get("next_step") == "review_cases"]
         found = evidence.suspicious(store, s, screens_of(s, project_id), config, [x.name for x in waits])
         for x in waits:
-            notes = found.get(x.name, []) + (["Agent không xem được ảnh, chỉ chọn theo tên và chữ trong design."] if unseen else [])
+            notes = found.get(x.name, []) + (["Trợ lý không xem được ảnh, chỉ chọn theo tên và chữ trong bản thiết kế."] if unseen else [])
             workflow.review_cases(store, s, project, x, evidence.AGENT, {}, cases.content_hash(cases.behaviour(config, x.name)), notes)
         s.commit()
         return [x.name for x in waits]

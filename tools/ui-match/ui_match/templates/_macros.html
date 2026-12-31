@@ -36,17 +36,17 @@
 {% macro live(serial) %}<section class="viewer live" data-live="{{ serial }}" data-state="starting">
   <div class="toolbar">
     <span class="live-state" role="status"><i></i><span data-live-text>Đang kết nối</span></span>
-    <span class="live-lock" data-live-lock hidden>{{ sign("lock") }}Đang chạy test nên khóa điều khiển <a data-live-run hidden>Xem run</a></span>
+    <span class="live-lock" data-live-lock hidden>{{ sign("lock") }}Đang chạy kiểm thử nên khóa điều khiển <a data-live-run hidden>Xem lần chạy</a></span>
     <div class="zooms"><select data-live-display aria-label="Màn hình" hidden></select>
-    <div class="segments" role="group" aria-label="Chất lượng hình"><button type="button" data-live-quality="smooth" aria-pressed="false" title="Hình nhỏ hơn, nhiều hình mỗi giây hơn">Mượt</button><button type="button" data-live-quality="sharp" aria-pressed="false" title="Hình đủ nét, chậm hơn nếu device yếu">Nét</button></div>
-    <div class="segments" role="group" aria-label="Phím của device">{% for key, label in [("back", "Quay lại"), ("home", "Màn hình chính"), ("recents", "App gần đây")] %}<button type="button" data-live-key="{{ key }}" aria-label="{{ label }}" title="{{ label }}" disabled>{{ sign(key) }}</button>{% endfor %}</div>
+    <div class="segments" role="group" aria-label="Chất lượng hình"><button type="button" data-live-quality="smooth" aria-pressed="false" title="Hình nhỏ hơn, nhiều hình mỗi giây hơn">Mượt</button><button type="button" data-live-quality="sharp" aria-pressed="false" title="Hình đủ nét, chậm hơn nếu thiết bị yếu">Nét</button></div>
+    <div class="segments" role="group" aria-label="Phím của thiết bị">{% for key, label in [("back", "Quay lại"), ("home", "Màn hình chính"), ("recents", "Ứng dụng gần đây")] %}<button type="button" data-live-key="{{ key }}" aria-label="{{ label }}" title="{{ label }}" disabled>{{ sign(key) }}</button>{% endfor %}</div>
     <button type="button" class="square" data-live-full aria-label="Toàn màn hình" title="Toàn màn hình">{{ sign("expand") }}</button></div>
   </div>
-  <div class="live-stage" tabindex="0" aria-label="Màn hình trực tiếp của device"><video muted autoplay playsinline></video><img alt="" hidden><p data-live-veil>Đang kết nối</p></div>
+  <div class="live-stage" tabindex="0" aria-label="Màn hình trực tiếp của thiết bị"><video muted autoplay playsinline></video><img alt="" hidden><p data-live-veil>Đang kết nối</p></div>
 </section>{% endmacro %}
 
 {% macro verdict(result, big=false) -%}
-{% set words = {"RUNNING": "Đang chạy", "QUEUED": "Đang chờ", "CANCELLED": "Đã dừng"} -%}
+{% set words = {"RUNNING": "Đang chạy", "QUEUED": "Đang chờ", "CANCELLED": "Đã dừng", "PASS": "Đạt", "FAIL": "Chưa đạt", "ERROR": "Bị lỗi"} -%}
 <span class="verdict {{ result }}{{ ' big' if big }}">{{ icon(result) }}{{ words.get(result, result) }}</span>
 {%- endmacro %}
 
@@ -71,17 +71,17 @@
 
 {# Three ways to look at two pictures: next to each other, one on the other, and what differs. `s`: design_url, device_url, diff_url, look, score. #}
 {% macro mode_buttons(mode="side") %}<div class="segments" role="group" aria-label="Cách xem"><button type="button" data-set-mode="side" aria-pressed="{{ (mode == "side")|lower }}">Hai ảnh</button><button type="button" data-set-mode="overlay" aria-pressed="{{ (mode == "overlay")|lower }}">Chồng lớp</button><button type="button" data-set-mode="diff" aria-pressed="false">Vùng khác nhau</button></div>{% endmacro %}
-{% macro overlay_tools() %}<div class="row only-overlay" style="gap:8px 16px"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn UI device</span><span>Hiện UI device</span></button>
+{% macro overlay_tools() %}<div class="row only-overlay" style="gap:8px 16px"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn giao diện thiết bị</span><span>Hiện giao diện thiết bị</span></button>
     <button type="button" data-marks aria-pressed="true">Khoanh đỏ chỗ khác nhau</button>
-    <label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label></div>{% endmacro %}
-{% macro overlay_figures(s) %}<figure class="only-overlay"><figcaption><b>Chồng lớp</b><span>{% if s.run %}Ảnh của run {{ s.run }}. {% endif %}Đường đỏ khoanh chỗ hai ảnh khác nhau</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt=""><img class="over" data-top src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"><svg class="over marks" viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ s.look.height / 100 }}"/>{% endfor %}</svg></div></div></figure>
-    <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>{% if s.run %}Ảnh của run {{ s.run }}. {% endif %}Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>{% endmacro %}
+    <label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh thiết bị">Thiết bị</label></div>{% endmacro %}
+{% macro overlay_figures(s) %}<figure class="only-overlay"><figcaption><b>Chồng lớp</b><span>{% if s.run %}Ảnh của lần chạy {{ s.run }}. {% endif %}Đường đỏ khoanh chỗ hai ảnh khác nhau</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt=""><img class="over" data-top src="{{ s.device_url }}" alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"><svg class="over marks" viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ s.look.height / 100 }}"/>{% endfor %}</svg></div></div></figure>
+    <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>{% if s.run %}Ảnh của lần chạy {{ s.run }}. {% endif %}Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>{% endmacro %}
 
 {# A button, and the question that it asks first. `p`: id, name, title, and repo_dir or compose; `holds`: screens, runs. #}
-{% macro delete_project(p, holds) %}<button type="button" class="danger" data-open="delete-{{ p.id }}">Xóa project</button>
+{% macro delete_project(p, holds) %}<button type="button" class="danger" data-open="delete-{{ p.id }}">Xóa dự án</button>
 <dialog class="working ask" id="delete-{{ p.id }}" aria-labelledby="delete-title-{{ p.id }}"><form method="post" action="/projects/{{ p.id }}/delete">
-<h2 id="delete-title-{{ p.id }}">Xóa project “{{ p.title }}”?</h2>
-<p>Mất luôn <b class="num">{{ holds.screens }}</b> screen, <b class="num">{{ holds.runs }}</b> lần chạy, cùng ảnh, report và các quyết định duyệt trong UI Match. Không lấy lại được.</p>
-<p class="hint">{% if p.repo_dir or p.compose %}Repo của app, file Figma và token Figma không bị xóa.{% else %}File Figma và token Figma không bị xóa.{% endif %}</p>
+<h2 id="delete-title-{{ p.id }}">Xóa dự án “{{ p.title }}”?</h2>
+<p>Mất luôn <b class="num">{{ holds.screens }}</b> màn hình, <b class="num">{{ holds.runs }}</b> lần chạy, cùng ảnh, báo cáo và các quyết định duyệt trong UI Match. Không lấy lại được.</p>
+<p class="hint">{% if p.repo_dir or p.compose %}Kho mã của ứng dụng, tệp Figma và token Figma không bị xóa.{% else %}Tệp Figma và token Figma không bị xóa.{% endif %}</p>
 <input type="hidden" name="confirm" value="{{ p.name }}">
-<div class="row"><button type="button" data-close autofocus>Giữ lại</button><button class="danger solid">Xóa project</button></div></form></dialog>{% endmacro %}
+<div class="row"><button type="button" data-close autofocus>Giữ lại</button><button class="danger solid">Xóa dự án</button></div></form></dialog>{% endmacro %}

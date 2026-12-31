@@ -1,5 +1,9 @@
 """The chat: from one link to test cases, an approval and a run, with and without a language model."""
+import io
 import json
+import re
+import urllib.error
+from pathlib import Path
 
 import httpx
 import pytest
@@ -9,6 +13,7 @@ from test_exported import new_app
 from test_pick import LINK, sheet
 from test_robolectric import gradle
 
+from ui_match import cli
 from ui_match.chat import files, harness, text
 from ui_match.chat.tools import Toolbox
 from ui_match.llm import LLM, LLMError, Message, OpenAICompatibleLLM, Reply, ToolCall
@@ -96,20 +101,20 @@ def test_a_link_becomes_test_cases_without_a_model(new):
     assert [x.id for x in repo.load_config(app).screens] == ["seat_heating", "seat_massage", "media", "popup"], "the version table is left out"
     page = web.html(chat)
     assert "Xem ảnh rồi duyệt" in page and page.count('name="screen"') == 4 and "Xem ảnh rồi duyệt" in page
-    assert '<li class="done"><i></i>Lấy ảnh mẫu, tạo test case' in seen["plan"] and '<li class="now"><i></i>Bạn duyệt' in seen["plan"]
+    assert '<li class="done"><i></i>Lấy ảnh mẫu, tạo ca kiểm thử' in seen["plan"] and '<li class="now"><i></i>Bạn duyệt' in seen["plan"]
     web.decide(chat, "deleted", ["popup"])
     assert web.look(chat)["state"] == "waiting" and web.html(chat).count('name="screen"') == 3
     web.decide(chat, "approved", ["seat_heating", "seat_massage", "media"])
     seen = web.look(chat)
     assert seen["state"] == "idle"
-    assert "3 đã duyệt, 0 cần sửa, 1 đã bỏ" in web.html(chat) and "chưa có UI trong app: seat_heating, seat_massage, media" in web.items(chat)[-1].text
+    assert "3 đã duyệt, 0 cần sửa, 1 đã bỏ" in web.html(chat) and "chưa có giao diện trong ứng dụng: seat_heating, seat_massage, media" in web.items(chat)[-1].text
     before = len(web.figma.requests)
     web.say(LINK, chat=chat)
     assert "ask_review" in [x.name for x in web.items(chat)[-8:]] and "3 màn hình đã có, 0 thay đổi" in web.html(chat)
     assert [x.id for x in repo.load_config(app).screens] == ["seat_heating", "seat_massage", "media"], "what the person removed does not come back"
     assert len(web.figma.requests) - before <= 4
-    web.say("chạy test", chat=chat)
-    assert "chưa có UI" in web.items(chat)[-1].text and web.look(chat, web.look(chat)["rev"])["items"] == []
+    web.say("chạy kiểm thử", chat=chat)
+    assert "chưa có giao diện" in web.items(chat)[-1].text and web.look(chat, web.look(chat)["rev"])["items"] == []
 
 
 def test_screens_that_the_app_has_are_run(store, tmp_path):
@@ -121,20 +126,20 @@ def test_screens_that_the_app_has_are_run(store, tmp_path):
     assert web.look(chat)["state"] == "waiting", web.items(chat)[-1]
     web.decide(chat, "approved")
     page = web.html(chat)
-    assert "Đã chạy 1 màn hình: 1 PASS" in web.items(chat)[-1].text, web.items(chat)[-1].text
+    assert "Đã chạy 1 màn hình: 1 đạt" in web.items(chat)[-1].text, web.items(chat)[-1].text
     assert "Mở báo cáo" in page and '/run-screens/1/device.png' in page and "Climate" not in web.look(chat)["plan"]
     assert web.look(chat)["plan"].count('<li class="done') == 9, "nothing can be verified before the last check"
     for url in ("/", f"/chats/{chat}", "/projects", "/runs/1/report", "/?repo=" + str(app)):
         assert web.get(url).status_code == 200, url
     drawn["layers"] = without("btn_temp_up")
-    web.say("chạy test lại", chat=chat)
-    assert "1 FAIL" in web.items(chat)[-1].text
+    web.say("chạy kiểm thử lại", chat=chat)
+    assert "1 chưa đạt" in web.items(chat)[-1].text
 
 
 def test_it_asks_for_the_app_and_the_token_and_goes_on(store, tmp_path):
     web, app = Web(store, FakeFigma({"5:0": sheet()})), new_app(tmp_path)
     chat = web.say(LINK)
-    assert "App nằm ở thư mục nào?" in web.html(chat)
+    assert "Ứng dụng nằm ở thư mục nào?" in web.html(chat)
     assert web.post(f"/chats/{chat}/app", data={"repo_dir": str(tmp_path / "nothing")}).status_code == 400
     web.say(str(app), chat=chat)  # typed as a message
     assert "Cần token Figma" in web.html(chat) and web.look(chat)["folder"] == str(app)
@@ -158,7 +163,7 @@ def test_several_modules_and_free_words(store, tmp_path):
     other.mkdir()
     (other / "build.gradle").write_text('android {\n applicationId "com.example.other"\n}\n')
     chat = web.say(LINK, app)
-    assert "dùng module nào?" in web.html(chat) and 'data-say=":other"' in web.html(chat)
+    assert "dùng mô-đun nào?" in web.html(chat) and 'data-say=":other"' in web.html(chat)
     web.say(":app", chat=chat)
     assert "Xem ảnh rồi duyệt" in web.html(chat)
     web.say("em khỏe không", chat=chat)
@@ -174,7 +179,7 @@ def test_a_model_does_the_work_and_only_a_person_approves(store, tmp_path):
     app = new_app(tmp_path)
     behaviour = "- id: level\n  action: Chạm mức 3\n  expected: Sáng 3 vạch\n  source: assumed\n"
     kt = "app/src/main/java"
-    model = Model([("plan", {"steps": [{"text": "Đọc design", "state": "now"}]}), ("read_design", {"link": LINK})],
+    model = Model([("plan", {"steps": [{"text": "Đọc bản thiết kế", "state": "now"}]}), ("read_design", {"link": LINK})],
                   ("take_screens", {"screens": [{"name": "Seat / Heating", "node": "6:1"}]}),
                   [("look_at", {"what": "design", "id": "seat_heating"}), ("guide", {"topic": "behaviour-tests"})],
                   ("write_file", {"path": "ui-match/behaviour/seat_heating.yaml", "text": behaviour}),
@@ -186,7 +191,7 @@ def test_a_model_does_the_work_and_only_a_person_approves(store, tmp_path):
                   *["Xong **1** màn hình."] * 3)
     web = Web(store, FakeFigma({"5:0": sheet()}), model)
     chat = web.say(LINK, app)
-    assert web.look(chat)["state"] == "waiting" and "1 test case hành vi" in web.html(chat) and "agent tự đoán" in web.html(chat)
+    assert web.look(chat)["state"] == "waiting" and "1 ca kiểm thử hành vi" in web.html(chat) and "trợ lý tự đoán" in web.html(chat)
     pictures = [m for m in model.seen[3] if m.images]
     assert len(pictures) == 1 and pictures[0].images[0][:2] == b"\xff\xd8" and model.seen[3][-1] is pictures[0], "after all results"
     web.decide(chat, "approved")
@@ -282,7 +287,7 @@ def test_no_code_before_the_approval_and_nothing_of_a_person_is_lost(store, tmp_
     assert "chưa duyệt" in results(web, chat, "write_file")[0].text and not (app / kt).exists()
     web.decide(chat, "approved")
     rows = results(web, chat, "write_file")
-    assert [x.status for x in rows] == ["failed", "done", "failed", "done", "done"] and "Đọc file trước" in rows[2].text
+    assert [x.status for x in rows] == ["failed", "done", "failed", "done", "done"] and "Đọc tệp trước" in rows[2].text
     assert "ngoặc kép" in rows[4].text and (app / kt).read_text() == "fun mine() {}\nfun b() {}\n"
     assert web.look(chat)["changed"] == 2
 
@@ -297,7 +302,7 @@ def test_undo_puts_the_files_back(store, tmp_path):
     (app / "c.txt").write_text("by hand")
     assert web.post(f"/chats/{chat}/undo").status_code == 200
     assert not (app / "a.txt").exists() and (app / "b.txt").read_text() == "old" and (app / "c.txt").read_text() == "by hand"
-    assert "Đã hoàn tác 2 file" in web.html(chat) and "c.txt" in web.html(chat) and web.look(chat)["changed"] == 0
+    assert "Đã hoàn tác 2 tệp" in web.html(chat) and "c.txt" in web.html(chat) and web.look(chat)["changed"] == 0
     assert web.post(f"/chats/{chat}/undo").status_code == 400
     web.say("tell me", chat=chat)
     assert any("The person undid your changes" in m.text for m in model.seen[-1])
@@ -327,7 +332,7 @@ def test_repairs_end_after_some_rounds(store, tmp_path):
 
 
 def test_it_does_not_stop_too_early(store, tmp_path):
-    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("plan", {"steps": [{"text": "Viết code", "state": "now"}]}), ("write_file", {"path": "app/src/main/java/A.kt", "text": "// a"}), "All done!",
+    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("plan", {"steps": [{"text": "Viết mã", "state": "now"}]}), ("write_file", {"path": "app/src/main/java/A.kt", "text": "// a"}), "All done!",
                             ("run_tests", {}), "", "Finished.", "Really finished.", process=lambda argv, **kw: gradle([])(argv, **kw))
     Web(store).say("https://www.figma.com/design/FILE/x", app)
     web.post("/chats/1/stop")
@@ -382,13 +387,13 @@ def test_end_to_end_without_a_model(store, tmp_path):
     chat = web.say("https://www.figma.com/design/FILE/x", app, auto="true")
     seen = web.look(chat)
     assert seen["state"] == "idle" and [x.name for x in web.items(chat) if x.name in ("ask_review", "run_tests", "final_check")] == ["ask_review", "run_tests", "final_check"]
-    assert "Agent tự duyệt" in web.html(chat) and "Xem báo cáo và Verify" in web.html(chat) and seen["plan"].count('<li class="done') == 5 + 5
+    assert "Trợ lý tự duyệt" in web.html(chat) and "Xem báo cáo và nghiệm thu" in web.html(chat) and seen["plan"].count('<li class="done') == 5 + 5
     page = web.get("/runs/2/report", headers={"accept": "text/html"}).text
-    assert "UI giống Figma ở 1/1 màn hình" in page and "Test case do agent tự duyệt" in page and "Agent không xem được ảnh" in page and "Verify tất cả" in page
+    assert "Giao diện giống Figma ở 1/1 màn hình" in page and "Ca kiểm thử do trợ lý tự duyệt" in page and "Trợ lý không xem được ảnh" in page and "Nghiệm thu tất cả" in page
     assert "node-id=" in page and "Chồng lên nhau" in web.get("/runs/2/export?format=html").text
     assert "Đây là lần chạy thường" in web.get("/runs/1/report", headers={"accept": "text/html"}).text
     assert web.post("/runs/2/verify", data={"by": "An"}).status_code == 200
-    assert "Đã Verify bởi An" in web.get("/runs/2/report", headers={"accept": "text/html"}).text
+    assert "Đã nghiệm thu bởi An" in web.get("/runs/2/report", headers={"accept": "text/html"}).text
     assert "data-auto checked" in web.get("/", headers={"accept": "text/html"}).text, "the choice holds for the next chat"
 
 
@@ -401,9 +406,9 @@ def test_what_nobody_wrote_yet_is_said_and_can_be_given_to_the_agent(store, tmp_
     (app / "ui-match/behaviour/climate_default.yaml").write_text("- id: up\n  action: Chạm nút cộng\n  expected: Tăng\n  source: assumed\n", encoding="utf-8")
     model = Model("Xong.", "Xong.")
     web = Web(store, process=lambda argv, **kw: gradle([])(argv, **kw))
-    chat = web.say("chạy test", app)
+    chat = web.say("chạy kiểm thử", app)
     page = web.get("/runs/1/report", headers={"accept": "text/html"}).text
-    assert "Còn thiếu" in page and "<code>seat</code>" in page and "Chạm nút cộng" in page and "Kết nối LLM để agent làm tiếp" in page and "/runs/1/build" not in page
+    assert "Còn thiếu" in page and "<code>seat</code>" in page and "Chạm nút cộng" in page and "Kết nối LLM để trợ lý làm tiếp" in page and "/runs/1/build" not in page
     assert "Còn thiếu" in web.get("/runs/1/export?format=html").text
     assert "Còn thiếu" in web.html(chat) and "data-say" not in web.html(chat)
     llm_settings.save(store, {"base_url": "http://x/v1", "model": "m"})
@@ -494,7 +499,7 @@ def test_the_flow_shows_what_really_ran():
     assert states(items) == "done done done now todo todo todo"
     assert states([*items, tool("run_tests", "running")]) == "done done done done now todo todo"
     items += [run("run_tests", "PASS", "FAIL")]
-    assert states(items) == "done done done now fail todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 PASS"
+    assert states(items) == "done done done now fail todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 đạt"
     items += [code()]
     assert states(items) == "done done done now old todo todo", "a run before a change says nothing any more"
     items += [run("run_tests", "PASS", "PASS")]
@@ -519,7 +524,7 @@ def test_what_the_agent_may_change(flow):
     test = "app/src/androidTest/java/T.kt"
     files.write(root, test, "@Test\nfun a() {}\n@Test\nfun b() {}\n")
     for worse in ("@Test\nfun a() {}\n", "@Ignore\n@Test\nfun a() {}\n@Test\nfun b() {}\n"):
-        with pytest.raises(UserError, match="test"):
+        with pytest.raises(UserError, match="kiểm thử"):
             files.write(root, test, worse)
     done = files.edit(root, test, "fun b() {}", "fun b() { c() }")
     assert (done["added"], done["removed"], done["new"]) == (1, 1, False)
@@ -584,6 +589,58 @@ def test_an_own_model_file_wins(store):
     (store.dir / llm_settings.FILE).write_text("oops(")
     web.say("hi", chat=chat)
     assert "SyntaxError" in web.items(chat)[-1].text
+
+
+KIT_FILE = Path(__file__).resolve().parents[1] / "kit" / llm_settings.FILE
+
+
+def company_file(tmp_path, monkeypatch, answers, **changes):
+    """The file of the kit after a person filled it in. `answers`: what the service says, `sent`: what it got."""
+    text, sent, file = KIT_FILE.read_text(encoding="utf-8"), [], tmp_path / "kit" / llm_settings.FILE
+    for name, value in {"URL": "https://llm.example/chat", "MODEL": "big", **changes}.items():
+        text = re.sub(rf"^{name} = .*$", f"{name} = {value!r}", text, count=1, flags=re.M)
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    monkeypatch.setenv("UI_MATCH_LLM", str(file))
+
+    def urlopen(request, **_):
+        sent.append(json.loads(request.data))
+        answer = answers.pop(0) if len(answers) > 1 else answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    return sent
+
+
+def says(text=None, **call):
+    return {"choices": [{"message": {"content": text, "tool_calls": [{"id": "1", "function": call}] if call else None}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 7}}
+
+
+def test_the_file_of_the_kit_is_off_until_it_has_an_address(store, tmp_path, monkeypatch):
+    company_file(tmp_path, monkeypatch, [says("x")], URL="")
+    assert llm_settings.create(store) is None and not llm_settings.shown(store)["ready"]
+    assert llm_settings.check(store)[0][0] is False
+
+
+def test_the_file_of_the_kit_with_tools(store, tmp_path, monkeypatch):
+    sent = company_file(tmp_path, monkeypatch, [says("Hello"), says(name="ready", arguments='{"color": "red"}')])
+    assert all(ok for ok, _ in llm_settings.check(store)) and llm_settings.shown(store)["file"].endswith(llm_settings.FILE)
+    assert sent[1]["model"] == "big" and sent[1]["tools"][0]["function"]["name"] == "ready"
+    assert any(part["type"] == "image_url" for m in sent[1]["messages"] if isinstance(m["content"], list) for part in m["content"])
+
+
+def test_the_file_of_the_kit_with_tools_as_text(store, tmp_path, monkeypatch):
+    sent = company_file(tmp_path, monkeypatch, [says("Hello"), says('Sure: {"tool": "ready", "args": {"color": "red"}}')], TOOLS="text", IMAGES=False)
+    assert all(ok for ok, _ in llm_settings.check(store)) and "tools" not in sent[1] and "ready" in json.dumps(sent[1])
+
+
+def test_the_file_of_the_kit_says_what_is_wrong(store, tmp_path, monkeypatch):
+    company_file(tmp_path, monkeypatch, [{"output": "Hello"}])
+    assert "read_answer" in llm_settings.check(store)[-1][1] and '"output": "Hello"' in llm_settings.check(store)[-1][1]
+    company_file(tmp_path, monkeypatch, [urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b"bad key"))])
+    assert "answered 401: bad key" in llm_settings.check(store)[-1][1]
+    assert cli.main(["llm", "--data", str(store.dir)]) == 2
 
 
 def test_messages_in_the_format_of_the_service():

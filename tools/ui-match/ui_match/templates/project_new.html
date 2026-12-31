@@ -1,29 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Tạo project{% endblock %}
+{% block title %}Tạo dự án{% endblock %}
 {% block width %}narrow{% endblock %}
 {% macro figma_fields(empty) %}<fieldset class="sources"><legend>Thiết kế Figma</legend>
-<label class="drop" data-drop><b>Kéo file từ plugin UI Match vào đây, hoặc bấm để chọn</b><span class="hint" data-filename>Chọn đúng các màn hình ngay trong Figma. Không cần token.</span><input type="file" name="design" accept=".json,application/json" style="max-width:260px"></label>
+<label class="drop" data-drop><b>Kéo tệp từ tiện ích UI Match vào đây, hoặc bấm để chọn</b><span class="hint" data-filename></span><input type="file" name="design" accept=".json,application/json"></label>
 {% include "_plugin.html" %}
 <p class="or small muted"><span>hoặc</span></p>
-<label class="field">Link Figma<textarea name="link" rows="3" placeholder="https://www.figma.com/design/…"></textarea><span class="hint">Dán link từng màn hình, mỗi dòng một link: chuột phải vào frame trong Figma, Copy link to selection. Một link của cả file thì UI Match tự tìm màn hình. {{ empty }}</span></label>
-{% if not has_token %}<label class="field">Figma token<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Cần quyền file_content:read, thêm file_metadata:read để kiểm tra design mới mà không tốn lượt gọi. Token được lưu trong database của UI Match.</span></label>{% endif %}</fieldset>{% endmacro %}
+<label class="field">Liên kết Figma<textarea name="link" rows="3" placeholder="https://www.figma.com/design/…"></textarea><span class="hint">Mỗi dòng một liên kết. {{ empty }}</span></label>
+{% if not has_token %}<label class="field">Token Figma<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Quyền file_content:read và file_metadata:read.</span></label>{% endif %}</fieldset>{% endmacro %}
 {% block main %}
-<div class="head"><div><h1>Tạo project</h1><p>Bạn muốn làm gì với thiết kế Figma?</p></div></div>
+<div class="head"><div><h1>Tạo dự án</h1></div></div>
 <div class="stack starts">
-<div class="choices" role="radiogroup" aria-label="Loại project">
-  <label class="choice"><input type="radio" name="kind" value="repo" checked><span><b>Kiểm tra app Android</b> <span class="small muted">Cần repo</span>
-    <span class="what">Chạy test trên device, so UI thật với Figma, báo PASS hoặc FAIL. Màn hình chưa code cũng được: Figma là mẫu để viết UI theo.</span></span></label>
-  <label class="choice"><input type="radio" name="kind" value="figma"><span><b>Chỉ xem thiết kế, so ảnh</b> <span class="small muted">Không cần repo</span>
-    <span class="what">Xem kích thước, cỡ chữ, màu của từng màn hình và so với ảnh chụp từ device. Không chạy được test của app.</span></span></label>
+<div class="choices" role="radiogroup" aria-label="Loại dự án">
+  <label class="choice"><input type="radio" name="kind" value="repo" checked><span><b>Kiểm tra ứng dụng Android</b> <span class="small muted">Cần kho mã</span>
+    </span></label>
+  <label class="choice"><input type="radio" name="kind" value="figma"><span><b>Chỉ xem thiết kế, so ảnh</b> <span class="small muted">Không cần kho mã</span>
+    </span></label>
 </div>
 <form class="panel stack for-repo" style="gap:16px" method="post" action="/projects" data-progress="link design"><input type="hidden" name="review" value="1">
-<label class="field">Thư mục repo<input type="text" name="repo_dir" value="{{ repo }}" required placeholder="/home/me/climate hoặc C:\work\climate"><span class="hint">Thư mục code của app trên máy đang chạy UI Match, nơi có file settings.gradle. UI Match thêm test case và file test vào đây.</span></label>
-{{ figma_fields("Để trống nếu repo đã có ui-match/screens.yaml.") }}
-<div><button class="primary">Tạo project</button></div></form>
+<label class="field">Thư mục kho mã<input type="text" name="repo_dir" value="{{ repo }}" required placeholder="/home/me/climate hoặc C:\work\climate"><span class="hint">Thư mục có tệp settings.gradle</span></label>
+{{ figma_fields("Để trống nếu kho mã đã có ui-match/screens.yaml.") }}
+<div><button class="primary">Tạo dự án</button></div></form>
 <form class="panel stack for-figma" style="gap:16px" method="post" action="/projects" data-progress="link design"><input type="hidden" name="review" value="1">
-<label class="field">Tên project<input type="text" name="title" required maxlength="100" placeholder="Climate"></label>
-{{ figma_fields("Để trống nếu bạn upload ảnh thiết kế.") }}
-<div><button class="primary">Tạo project</button></div></form>
+<label class="field">Tên dự án<input type="text" name="title" required maxlength="100" placeholder="Climate"></label>
+{{ figma_fields("Để trống nếu bạn tải lên ảnh thiết kế.") }}
+<div><button class="primary">Tạo dự án</button></div></form>
 </div>
 {% include "_progress.html" %}
 {% endblock %}

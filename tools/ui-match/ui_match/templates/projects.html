@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block main %}
 <div class="head">
-  <div><h1>Project</h1><p>So UI trên device với thiết kế Figma.</p></div>
-  {% if projects %}<a class="button primary" href="/projects/new">{{ m.sign("plus") }}Tạo project</a>{% endif %}
+  <div><h1>Dự án</h1></div>
+  {% if projects %}<a class="button primary" href="/projects/new">{{ m.sign("plus") }}Tạo dự án</a>{% endif %}
 </div>
 {% if projects %}
 <div class="stack" style="gap:16px">
@@ -11,20 +11,20 @@
     {% if p.image_url %}<a class="thumb" href="/projects/{{ p.id }}/pipeline" tabindex="-1" aria-hidden="true"><img src="{{ p.image_url }}" alt="" loading="lazy"></a>{% endif %}
     <div class="about">
       <h2><a href="/projects/{{ p.id }}/pipeline">{{ p.title }}</a></h2>
-      <p class="small muted">{{ p.screens }} screen{% if p.package %}, <code>{{ p.package }}</code>{% endif %}</p>
-      {% if p.last_run %}<p class="row small" style="gap:8px 12px">{{ m.verdict(p.last_run.result) }}<a href="/runs/{{ p.last_run.id }}/report">Run {{ p.last_run.id }}</a><span class="muted">{{ p.last_run.when }}</span></p>
+      <p class="small muted">{{ p.screens }} màn hình{% if p.package %}, <code>{{ p.package }}</code>{% endif %}</p>
+      {% if p.last_run %}<p class="row small" style="gap:8px 12px">{{ m.verdict(p.last_run.result) }}<a href="/runs/{{ p.last_run.id }}/report">Lần chạy {{ p.last_run.id }}</a><span class="muted">{{ p.last_run.when }}</span></p>
       {% else %}<p class="small muted">Chưa chạy lần nào</p>{% endif %}
     </div>
-    <div class="row">{% if p.waiting %}<a class="button primary" href="/projects/{{ p.id }}/pipeline">{{ p.waiting }} screen chờ xử lý</a>{% endif %}
+    <div class="row">{% if p.waiting %}<a class="button primary" href="/projects/{{ p.id }}/pipeline">{{ p.waiting }} màn hình chờ xử lý</a>{% endif %}
     <a class="button {{ 'primary' if not p.waiting }}" href="/projects/{{ p.id }}/run">Chạy so sánh</a>{{ m.delete_project(p, p) }}</div>
   </article>
   {% endfor %}
 </div>
 {% else %}
 <div class="panel empty">
-  <h2>Chưa có project nào</h2>
-  <p class="muted">Tạo project cho app cần kiểm tra, hoặc mở dữ liệu mẫu để xem report ngay, không cần device.</p>
-  <div class="row"><a class="button primary" href="/projects/new">Tạo project</a>
+  <h2>Chưa có dự án nào</h2>
+  
+  <div class="row"><a class="button primary" href="/projects/new">Tạo dự án</a>
   <form method="post" action="/sample"><button>Xem dữ liệu mẫu</button></form></div>
 </div>
 {% endif %}

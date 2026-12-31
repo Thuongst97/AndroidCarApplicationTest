@@ -5,13 +5,13 @@ from ..models import Chat, ChatItem
 
 # key, name, the tools that belong to it
 STEPS = (
-    ("design", "Đọc design", {"read_design", "find_frames"}),
-    ("cases", "Lấy ảnh, tạo test case", {"take_screens", "update_screens", "drop_screens", "export_assets", "look_at", "regenerate"}),
-    ("review", "Duyệt test case", {"ask_review"}),
-    ("code", "Viết test và UI Compose", set()),
+    ("design", "Đọc bản thiết kế", {"read_design", "find_frames"}),
+    ("cases", "Lấy ảnh, tạo ca kiểm thử", {"take_screens", "update_screens", "drop_screens", "export_assets", "look_at", "regenerate"}),
+    ("review", "Duyệt ca kiểm thử", {"ask_review"}),
+    ("code", "Viết kiểm thử và giao diện Compose", set()),
     ("run", "Chạy, so với Figma", {"run_tests"}),
     ("final", "Kiểm tra lần cuối", {"final_check"}),
-    ("report", "Report, bạn Verify", set()),
+    ("report", "Báo cáo, bạn nghiệm thu", set()),
 )
 ORDER = [k for k, *_ in STEPS]
 WRITES = ("write_file", "edit_file")
@@ -47,12 +47,12 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
             r["rounds"] += 1
         if x.view.get("kind") == "run":
             good = sum(s["status"] == "PASS" for s in x.view["rows"])
-            r["note"], r["state"] = f"{good}/{len(x.view['rows'])} PASS", "done" if x.view["result"] == "PASS" else "fail"
+            r["note"], r["state"] = f"{good}/{len(x.view['rows'])} đạt", "done" if x.view["result"] == "PASS" else "fail"
         elif key == "review" and x.status == "done":
-            r["note"] = "Agent tự duyệt" if x.view.get("agent") else ""
+            r["note"] = "Trợ lý tự duyệt" if x.view.get("agent") else ""
         elif key == "design" and x.view.get("kind") == "design":
             v = x.view
-            r["note"] = f"{v['known']} đã có, {v['new']} frame mới" if "known" in v else f"{v['screens']} màn hình"
+            r["note"] = f"{v['known']} đã có, {v['new']} khung mới" if "known" in v else f"{v['screens']} màn hình"
         if key in ("cases", "code", "design") and x.status == "done":
             for later in ORDER[ORDER.index(key) + 1:]:
                 if rows[later]["state"] in ("done", "fail") and not (later == "code" and key == "cases"):

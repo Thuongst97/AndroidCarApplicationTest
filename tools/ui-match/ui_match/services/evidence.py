@@ -48,14 +48,14 @@ def missing_of(store: Store, s: Session, project: Project, config: RepoConfig, b
 
 def request(run_id: int, todo: dict) -> str:
     """What the button under the list says to the agent, in the name of the person who pressed it."""
-    lines = [t(f"Làm tiếp phần còn thiếu trong report run {run_id}:")]
+    lines = [t(f"Làm tiếp phần còn thiếu trong báo cáo lần chạy {run_id}:")]
     if todo["ui"]:
-        lines.append("- " + t(f"Viết test và UI Compose cho màn hình: {', '.join(todo['ui'])}."))
+        lines.append("- " + t(f"Viết kiểm thử và giao diện Compose cho màn hình: {', '.join(todo['ui'])}."))
     if todo["tests"]:
         names = ", ".join(x["screen"] + "/" + x["id"] for x in todo["tests"])
-        lines.append("- " + t(f"Viết test cho các test case: {names}."))
+        lines.append("- " + t(f"Viết kiểm thử cho các ca kiểm thử: {names}."))
     if todo["cases"]:
-        lines.append("- " + t(f"Thêm test case hành vi cho: {', '.join(todo['cases'])}."))
+        lines.append("- " + t(f"Thêm ca kiểm thử hành vi cho: {', '.join(todo['cases'])}."))
     return "\n".join(lines)
 
 
@@ -86,7 +86,7 @@ def suspicious(store: Store, s: Session, screens: list[Screen], config: RepoConf
         if name in sizes and list(sizes.values()).count(usual) > 1 and sizes[name] != usual:
             rows.append(f"Ảnh mẫu có cỡ {sizes[name][0]} × {sizes[name][1]}, các màn hình khác là {usual[0]} × {usual[1]}.")
         if spec and len(spec["elements"]) < 2:
-            rows.append("Design có dưới 2 thành phần để so.")
+            rows.append("Bản thiết kế có dưới 2 thành phần để so.")
         if rows:
             found[name] = rows
     return found

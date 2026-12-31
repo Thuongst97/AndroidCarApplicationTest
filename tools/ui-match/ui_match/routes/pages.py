@@ -61,7 +61,7 @@ def projects(request: Request, s: S, store: St, deleted: int = 0):
         shown = [d for x in screens_of(s, p.id) if (d := latest_design(s, x.id))]
         rows.append({**project_info(p), "image_url": f"/designs/{shown[0].id}/image" if shown else None, "package": p.package, **contents(s, p), "waiting": waiting,
                      "last_run": run_row(s, last) if last else None})
-    return page(request, "projects.html", projects=rows, **({"flash": {"kind": "good", "text": "Đã xóa project."}} if deleted else {}))
+    return page(request, "projects.html", projects=rows, **({"flash": {"kind": "good", "text": "Đã xóa dự án."}} if deleted else {}))
 
 
 @router.get("/projects/new")
@@ -137,7 +137,7 @@ def make_project(s, store: Store, name: str, title: str, repo_dir: str, has_desi
             if not folder.is_dir():
                 raise UserError(f"Không có thư mục {folder}.")
             if not has_design:
-                raise UserError("Repo này chưa dùng UI Match. Dán link Figma hoặc chọn file từ plugin để tạo test case.")
+                raise UserError("Kho mã này chưa dùng UI Match. Dán liên kết Figma hoặc chọn tệp từ tiện ích để tạo ca kiểm thử.")
             with progress.track(progress_key):
                 client, key, frames = from_figma()
                 project = start.from_frames(store, s, folder, client, key, frames)["project"]
@@ -176,7 +176,7 @@ def sample(request: Request, s: S, store: St):
     return go(f"/projects/{project.id}/reports")
 
 
-NEXT_TEXT = {"edit_cases": "Agent sửa test case theo góp ý", "implement": "Skill implement phần còn thiếu", "run": "Chạy test", "done": "Xong"}
+NEXT_TEXT = {"edit_cases": "Trợ lý sửa ca kiểm thử theo góp ý", "implement": "Trợ lý viết phần còn thiếu", "run": "Chạy kiểm thử", "done": "Xong"}
 
 
 @router.get("/projects/{project_id}/pipeline")
@@ -208,9 +208,9 @@ def pipeline_page(request: Request, project_id: int, s: S, store: St):
         if state.get("problem"):
             waiting, action = "confirm_mapping", {"label": "Đọc Figma", "href": f"/projects/{project.id}/designs"}
         elif waiting == "review_cases":
-            action = {"label": "Duyệt test case", "href": f"/projects/{project.id}/cases?screen={screen.name}"}
+            action = {"label": "Duyệt ca kiểm thử", "href": f"/projects/{project.id}/cases?screen={screen.name}"}
         elif waiting == "confirm_mapping":
-            action = {"label": "Xác nhận mapping", "href": f"/projects/{project.id}/mapping?screen={screen.name}"}
+            action = {"label": "Xác nhận phần ghép", "href": f"/projects/{project.id}/mapping?screen={screen.name}"}
         elif waiting == "review" and run:
             action = {"label": "Duyệt kết quả", "href": f"/runs/{run['id']}/screens/{run['screen_run_id']}"}
         by = screen.verified.get("by")
@@ -250,8 +250,8 @@ THRESHOLD_TEXT = {
     "text_size_dp": ("Rộng, cao của chữ lệch tối đa", "dp"), "delta_e": ("Màu lệch tối đa", "Delta E"),
     "font_size_sp": ("Cỡ chữ lệch tối đa", "sp"), "radius_dp": ("Bo góc lệch tối đa", "dp, 0 là không kiểm tra"),
     "medium_dp": ("Mức Vừa khi lệch hơn", "dp"), "high_dp": ("Mức Cao khi lệch hơn", "dp"),
-    "pass_percent": ("Màn hình PASS khi điểm từ", "%"),
-    "alike_percent": ("Phần tử PASS khi ảnh giống từ", "%, 0 là không kiểm tra"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
+    "pass_percent": ("Màn hình đạt khi điểm từ", "%"),
+    "alike_percent": ("Phần tử đạt khi ảnh giống từ", "%, 0 là không kiểm tra"), "cell_ssim": ("Chỉ có ảnh: SSIM tối thiểu của một ô", "0 đến 1"),
     "cell_delta_e": ("Chỉ có ảnh: màu lệch tối đa của một ô", "Delta E"),
 }
 
@@ -288,7 +288,7 @@ def save_settings(project_id: int, s: S, form: Sent):
     project.frame_unit = "px" if form.get("frame_unit") == "px" else "dp"
     project.density_dpi = int(number("density_dpi", 0, 1000)) or None
     if project.frame_unit == "px" and not project.density_dpi:
-        raise UserError("Frame vẽ theo px thì cần density của device.")
+        raise UserError("Khung vẽ theo px thì cần mật độ điểm ảnh của thiết bị.")
     s.add(project)
     workflow.save_approvals(s, project)
     s.commit()
@@ -299,7 +299,7 @@ def save_settings(project_id: int, s: S, form: Sent):
 def delete_project(project_id: int, s: S, store: St, confirm: Annotated[str, Form()] = ""):
     project = find(s, Project, project_id)
     if confirm != project.name:
-        raise UserError("Chưa xác nhận xóa project.")
+        raise UserError("Chưa xác nhận xóa dự án.")
     runner.delete_project(store, s, project)
     return go("/projects?deleted=1")
 

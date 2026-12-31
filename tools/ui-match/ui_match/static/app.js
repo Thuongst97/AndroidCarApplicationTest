@@ -866,8 +866,8 @@
     };
   };
   // [/movie]
-  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với device, đang chờ để nối lại", booting: "Device đang khởi động, sẽ tự nối lại" };
-  const BUSY = "Device đang bận cài app hoặc chạy test, hình sẽ tự hiện lại";
+  const WAITING = { starting: "Đang kết nối", offline: "Mất kết nối với thiết bị, đang chờ để nối lại", booting: "Thiết bị đang khởi động, sẽ tự nối lại" };
+  const BUSY = "Thiết bị đang bận cài ứng dụng hoặc chạy kiểm thử, hình sẽ tự hiện lại";
   for (const box of $$("[data-live]")) {
     const stage = $(".live-stage", box), video = $("video", box), image = $("img", box), pick = $("[data-live-display]", box);
     let socket = null, peer = null, size = null, locked = null, away = 0, noVideo = false, noDirect = false, film = null, quality = "";
@@ -1087,7 +1087,7 @@
     draw?.addEventListener("click", () => {
       const on = draw.getAttribute("aria-pressed") !== "true";
       draw.setAttribute("aria-pressed", on);
-      draw.textContent = on ? "Kéo trên ảnh device để che" : "Vẽ vùng che";
+      draw.textContent = on ? "Kéo trên ảnh thiết bị để che" : "Vẽ vùng che";
       mapping.classList.toggle("drawing", on);
     });
     const percent = (e) => {

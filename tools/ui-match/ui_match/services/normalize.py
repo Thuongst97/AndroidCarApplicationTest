@@ -101,7 +101,7 @@ def frame_dp(spec: dict, density_dpi: float) -> tuple[float, float]:
 def prepare(design_image: np.ndarray, spec: dict | None, capture_image: np.ndarray, capture: dict,
             insets: Insets) -> tuple[Side, Side]:
     if background_of(spec) and capture.get("source") != "compose_test":
-        raise SizeMismatch("Component chỉ so được bằng Compose test, vì ảnh chụp device là cả màn hình.")
+        raise SizeMismatch("Thành phần chỉ so được bằng kiểm thử Compose, vì ảnh chụp thiết bị là cả màn hình.")
     display = capture["display"]
     dpi = display["density_dpi"]
     cw, ch = px_to_dp(display["width_px"], dpi), px_to_dp(display["height_px"], dpi)
@@ -116,7 +116,7 @@ def prepare(design_image: np.ndarray, spec: dict | None, capture_image: np.ndarr
         if abs(ratio_image / ratio_screen - 1) > 0.01:
             raise SizeMismatch(
                 f"Tỷ lệ khung hình khác nhau: Figma {design_image.shape[1]}×{design_image.shape[0]}, "
-                f"device {display['width_px']}×{display['height_px']}. Export đúng frame của màn hình này, "
+                f"thiết bị {display['width_px']}×{display['height_px']}. Xuất đúng khung của màn hình này, "
                 "hoặc khai báo phần bù trong Cài đặt.")
     design = cut(design_image, dw, dh, spec["elements"] if spec else [], out)
     if abs(design.width - device.width) > 1 or abs(design.height - device.height) > 1:
@@ -124,12 +124,12 @@ def prepare(design_image: np.ndarray, spec: dict | None, capture_image: np.ndarr
             off = insets.capture_cut()
             w, h = design.width + off["left"] + off["right"], design.height + off["top"] + off["bottom"]
             raise SizeMismatch(
-                f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, device {device.width:g}×{device.height:g} dp "
+                f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, thiết bị {device.width:g}×{device.height:g} dp "
                 f"({display['width_px']}×{display['height_px']} px, density {dpi}). Nếu là máy thử, chạy: adb shell wm size {w:.0f}x{h:.0f}, "
-                "rồi adb shell wm density 160. Nếu là màn hình thật, kiểm tra đơn vị của frame và phần bù trong Cài đặt.")
+                "rồi adb shell wm density 160. Nếu là màn hình thật, kiểm tra đơn vị của khung và phần bù trong Cài đặt.")
         raise SizeMismatch(
-            f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, device {device.width:g}×{device.height:g} dp. "
-            "Kiểm tra đơn vị của frame và phần bù trong Cài đặt.")
+            f"Kích thước khác nhau: Figma {design.width:g}×{design.height:g} dp, thiết bị {device.width:g}×{device.height:g} dp. "
+            "Kiểm tra đơn vị của khung và phần bù trong Cài đặt.")
     return design, device
 
 

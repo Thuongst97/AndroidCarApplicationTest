@@ -79,16 +79,16 @@ def match(design: list[dict], capture: list[dict], saved: dict[str, dict] | None
         # A person can point a generated tag at an old one, so an explicit choice goes first.
         if choice and choice.get("capture_id") and choice["capture_id"] != tag:
             c = free.get(choice["capture_id"])
-            take(d, c, "Người dùng đã xác nhận" if c else "Đã xác nhận nhưng không còn trên device",
+            take(d, c, "Người dùng đã xác nhận" if c else "Đã xác nhận nhưng không còn trên thiết bị",
                  SURE if c else NONE, confirmed=True)
         elif tag and tag in free:
-            take(d, free[tag], "Tag được sinh từ Figma", SURE, confirmed=bool(choice))
+            take(d, free[tag], "Thẻ được sinh từ Figma", SURE, confirmed=bool(choice))
         elif choice and choice.get("capture_id") is None:
-            take(d, None, "Đã xác nhận là không có trên device", NONE, confirmed=True)
+            take(d, None, "Đã xác nhận là không có trên thiết bị", NONE, confirmed=True)
 
     for d in rest():
         if owner(d["id"]) is None and d["id"] in free:
-            take(d, free[d["id"]], "Tag trùng tên layer", SURE)
+            take(d, free[d["id"]], "Thẻ trùng tên lớp", SURE)
 
     # Texts under the same tagged owner, in the same order, when both sides have as many of them.
     count_d = Counter(owner(e["id"]) for e in design)

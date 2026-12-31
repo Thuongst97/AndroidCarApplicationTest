@@ -29,9 +29,9 @@ def execute(flow, run, **options):
 
 
 def test_what_a_run_needs(flow):
-    with pytest.raises(UserError, match="Chưa chọn screen"):
+    with pytest.raises(UserError, match="Chưa chọn màn hình"):
         runner.create_run(flow.s, flow.project, [])
-    with pytest.raises(UserError, match="Chưa chọn device"):
+    with pytest.raises(UserError, match="Chưa chọn thiết bị"):
         queued(flow, serial=None)
     other = screen_named(flow.s, flow.project.id, "other", create=True)
     with pytest.raises(UserError, match="Chưa khai báo trong screens.yaml: other"):
@@ -113,12 +113,12 @@ def test_a_build_without_an_apk(flow):
         apk.unlink()
     run = queued(flow)
     assert execute(flow, run) == "ERROR"
-    assert "Chưa có APK" in said(flow, run) and "Build xong nhưng không có APK" in said(flow, run)
+    assert "Chưa có APK" in said(flow, run) and "Biên dịch xong nhưng không có APK" in said(flow, run)
 
 
 @pytest.mark.parametrize("results, words", [
     ([device.TestRun({}, crash="Process crashed.")] * 2, "Process crashed"),
-    ([device.TestRun({})], "cần build lại"),
+    ([device.TestRun({})], "cần biên dịch lại"),
     ([device.TestRun({"T#t": ("FAIL", "No runner")})], "No runner"),
 ])
 def test_a_generated_test_without_a_result(flow, results, words):

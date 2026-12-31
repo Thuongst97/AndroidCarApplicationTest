@@ -21,11 +21,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .i18n import t
+from .llm import settings as llm_settings
 from .services import assets, codegen, design, device, exported, figma, pick, pipeline, region, report, review, robolectric, runner, setup, start, token, workflow
 from .services.repo import SETTINGS, find_repo, load_config
 from .store import Store, UserError, default_data_dir, project_by_name, screens_of, text_of
 
-NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của web app."
+NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở trang Thiết kế của ứng dụng web."
 EXIT = {"PASS": 0, "FAIL": 1}
 
 
@@ -49,102 +50,104 @@ def store_of(a) -> Store:
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="ui-match", description=t("So UI của app Android với thiết kế Figma."))
+    p = argparse.ArgumentParser(prog="ui-match", description=t("So giao diện của ứng dụng Android với thiết kế Figma."))
     commands = p.add_subparsers(dest="command", required=True)
 
-    serve = commands.add_parser("serve", help=t("mở web app, máy khác trong mạng cũng mở được"))
+    serve = commands.add_parser("serve", help=t("mở ứng dụng web, máy khác trong mạng cũng mở được"))
     serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở web app"))
+    serve.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở ứng dụng web"))
     serve.add_argument("--share", action="store_true", help=argparse.SUPPRESS)  # the default since 1.3.0
     serve.add_argument("--data", help=t("thư mục dữ liệu, mặc định là UI_MATCH_DATA hoặc .ui-match trong thư mục người dùng"))
 
-    c = commands.add_parser("setup", help=t("cài đặt cho một repo app: kiểm tra máy, token, skill cho agent, rồi mở web app"))
-    c.add_argument("--repo", type=Path, default=Path("."), help=t("thư mục repo của app, mặc định là thư mục hiện tại"))
-    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là tự nhận ra"))
-    c.add_argument("--no-serve", action="store_true", help=t("không mở web app sau khi cài"))
-    c.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở web app"))
+    c = commands.add_parser("setup", help=t("cài đặt cho một kho mã ứng dụng: kiểm tra máy, token, kỹ năng cho trợ lý, rồi mở ứng dụng web"))
+    c.add_argument("--repo", type=Path, default=Path("."), help=t("thư mục kho mã của ứng dụng, mặc định là thư mục hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("trợ lý đang dùng, mặc định là tự nhận ra"))
+    c.add_argument("--no-serve", action="store_true", help=t("không mở ứng dụng web sau khi cài"))
+    c.add_argument("--local", action="store_true", help=t("chỉ cho máy này mở ứng dụng web"))
     c.add_argument("--share", action="store_true", help=argparse.SUPPRESS)
     c.add_argument("--port", type=int, default=8000)
     c.add_argument("--data", help=argparse.SUPPRESS)
 
-    c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ device, token và repo chưa"))
-    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("doctor", help=t("kiểm tra máy đã đủ thiết bị, token và kho mã chưa"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = commands.add_parser("token", help=t("lưu token Figma vào database của UI Match"))
-    c.add_argument("link", nargs="?", help=t("link file Figma để thử token trước khi lưu"))
+    c = commands.add_parser("llm", help=t("thử LLM đang kết nối: trả lời, gọi công cụ, xem ảnh"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = commands.add_parser("frames", help=t("liệt kê các frame trong một file Figma"))
-    c.add_argument("link", help=t("link file Figma"))
-    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn"))
-    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("token", help=t("lưu token Figma vào cơ sở dữ liệu của UI Match"))
+    c.add_argument("link", nargs="?", help=t("liên kết tệp Figma để thử token trước khi lưu"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = commands.add_parser("cases", help=t("sinh test case kèm ảnh mẫu từ link Figma, chưa cần có UI"))
-    c.add_argument("link", nargs="+", help=t("link file Figma; link của một frame thì chỉ lấy frame đó, hoặc các màn hình bên trong nó. Nhiều link: mỗi link là một màn hình. Hoặc file từ plugin UI Match trong Figma"))
-    c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong file"))
-    c.add_argument("--frame", action="append", default=[], help=t("node id của frame cần lấy, dùng được nhiều lần"))
-    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một frame lớn"))
-    c.add_argument("--module", help=t("module của app, cần khi repo có nhiều app"))
-    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("frames", help=t("liệt kê các khung trong một tệp Figma"))
+    c.add_argument("link", help=t("liên kết tệp Figma"))
+    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một khung lớn"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = commands.add_parser("pick", help=t("từ một link chung: liệt kê các màn hình trong design lớn, và lấy những màn hình đã chọn"))
-    c.add_argument("link", help=t("link của file, trang hoặc frame lớn chứa các màn hình"))
-    c.add_argument("take", nargs="*", metavar="name=node", help=t("lấy frame này và đặt tên, ví dụ \"Seat / Heating=12:34\". Bỏ trống để xem design có gì"))
-    c.add_argument("--size", help=t("cỡ màn hình thật của xe, ví dụ 1920x720. Design vẽ nhỏ hơn được đưa về cỡ này"))
-    c.add_argument("--find", action="append", default=[], help=t("tìm frame theo từ, dùng được nhiều lần"))
-    c.add_argument("--picture", metavar="NODE", help=t("lưu ảnh của một frame để xem"))
-    c.add_argument("--fresh", action="store_true", help=t("đọc lại Figma, khi design đã đổi"))
-    c.add_argument("--module", help=t("module của app, cần khi repo có nhiều app"))
-    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("cases", help=t("sinh ca kiểm thử kèm ảnh mẫu từ liên kết Figma, chưa cần có giao diện"))
+    c.add_argument("link", nargs="+", help=t("liên kết tệp Figma; liên kết của một khung thì chỉ lấy khung đó, hoặc các màn hình bên trong nó. Nhiều liên kết: mỗi liên kết là một màn hình. Hoặc tệp từ tiện ích UI Match trong Figma"))
+    c.add_argument("--all", action="store_true", help=t("lấy mọi màn hình trong tệp"))
+    c.add_argument("--frame", action="append", default=[], help=t("node id của khung cần lấy, dùng được nhiều lần"))
+    c.add_argument("--size", help=t("cỡ màn hình trong Figma, ví dụ 1920x720, khi nhiều màn hình nằm trong một khung lớn"))
+    c.add_argument("--module", help=t("mô-đun của ứng dụng, cần khi kho mã có nhiều ứng dụng"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = commands.add_parser("install-skill", help=t("chép skill cho coding agent vào repo hiện tại"))
-    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("agent đang dùng, mặc định là copilot (.github/skills)"))
-    c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục skill riêng của agent"))
-    c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho agent không đọc thư mục skill"))
+    c = commands.add_parser("pick", help=t("từ một liên kết chung: liệt kê các màn hình trong bản thiết kế lớn, và lấy những màn hình đã chọn"))
+    c.add_argument("link", help=t("liên kết của tệp, trang hoặc khung lớn chứa các màn hình"))
+    c.add_argument("take", nargs="*", metavar="name=node", help=t("lấy khung này và đặt tên, ví dụ \"Seat / Heating=12:34\". Bỏ trống để xem bản thiết kế có gì"))
+    c.add_argument("--size", help=t("cỡ màn hình thật của xe, ví dụ 1920x720. Bản thiết kế vẽ nhỏ hơn được đưa về cỡ này"))
+    c.add_argument("--find", action="append", default=[], help=t("tìm khung theo từ, dùng được nhiều lần"))
+    c.add_argument("--picture", metavar="NODE", help=t("lưu ảnh của một khung để xem"))
+    c.add_argument("--fresh", action="store_true", help=t("đọc lại Figma, khi bản thiết kế đã đổi"))
+    c.add_argument("--module", help=t("mô-đun của ứng dụng, cần khi kho mã có nhiều ứng dụng"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
+    c.add_argument("--data", help=argparse.SUPPRESS)
+    c = commands.add_parser("install-skill", help=t("chép kỹ năng cho trợ lý lập trình vào kho mã hiện tại"))
+    c.add_argument("--agent", action="append", choices=sorted(setup.AGENTS), default=[], help=t("trợ lý đang dùng, mặc định là copilot (.github/skills)"))
+    c.add_argument("--dir", action="append", type=Path, default=[], help=t("thư mục kỹ năng riêng của trợ lý"))
+    c.add_argument("--agents-md", action="store_true", help=t("thêm chỉ dẫn vào AGENTS.md, cho trợ lý không đọc thư mục kỹ năng"))
 
     def command(name: str, text: str, many=True):
         c = commands.add_parser(name, help=t(text))
-        c.add_argument("--project", help=t("tên project, mặc định lấy từ ui-match/screens.yaml của repo hiện tại"))
-        c.add_argument("--screen", action="append" if many else "store", required=not many, help=t("chỉ làm screen này" + (", dùng được nhiều lần" if many else "")))
-        c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+        c.add_argument("--project", help=t("tên dự án, mặc định lấy từ ui-match/screens.yaml của kho mã hiện tại"))
+        c.add_argument("--screen", action="append" if many else "store", required=not many, help=t("chỉ làm màn hình này" + (", dùng được nhiều lần" if many else "")))
+        c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
         c.add_argument("--data", help=argparse.SUPPRESS)
         return c
 
-    command("sync", "tải thiết kế từ Figma và ghi spec vào repo")
-    command("gen", "sinh file tag và Compose test từ spec")
-    command("status", "trạng thái và bước tiếp theo của từng screen")
-    c = command("review", "mở trang để người dùng duyệt test case và ảnh, rồi chờ duyệt xong")
+    command("sync", "tải thiết kế từ Figma và ghi thông số vào kho mã")
+    command("gen", "sinh tệp thẻ và kiểm thử Compose từ thông số")
+    command("status", "trạng thái và bước tiếp theo của từng màn hình")
+    c = command("review", "mở trang để người dùng duyệt ca kiểm thử và ảnh, rồi chờ duyệt xong")
     c.add_argument("--wait", type=float, default=9, metavar="MINUTES", help=t("chờ tối đa bao nhiêu phút, 0 là chỉ mở trang"))
-    c.add_argument("--port", type=int, default=8000, help=t("port của web app; đang bận thì dùng port trống kế tiếp"))
+    c.add_argument("--port", type=int, default=8000, help=t("port của ứng dụng web; đang bận thì dùng port trống kế tiếp"))
     c.add_argument("--no-open", action="store_true", help=t("không mở trình duyệt, chỉ in địa chỉ"))
-    c = commands.add_parser("updates", help=t("so design mới trong Figma với bản đang dùng: màn hình nào cần viết test, sửa test hay sửa UI"))
-    c.add_argument("link", nargs="?", help=t("link chứa các màn hình, mặc định là link đã dùng với ui-match pick"))
-    c.add_argument("--apply", nargs="+", metavar="screen[=node]", help=t("lấy design mới cho các screen này; =node khi màn hình nằm ở frame khác"))
-    c.add_argument("--seen", action="store_true", help=t("đã xem hết các frame mới, lần sau không báo lại"))
-    c.add_argument("--project", help=t("tên project, mặc định lấy từ ui-match/screens.yaml của repo hiện tại"))
-    c.add_argument("--json", action="store_true", help=t("in JSON ra stdout"))
+    c = commands.add_parser("updates", help=t("so bản thiết kế mới trong Figma với bản đang dùng: màn hình nào cần viết kiểm thử, sửa kiểm thử hay sửa giao diện"))
+    c.add_argument("link", nargs="?", help=t("liên kết chứa các màn hình, mặc định là liên kết đã dùng với ui-match pick"))
+    c.add_argument("--apply", nargs="+", metavar="screen[=node]", help=t("lấy bản thiết kế mới cho các màn hình này; =node khi màn hình nằm ở khung khác"))
+    c.add_argument("--seen", action="store_true", help=t("đã xem hết các khung mới, lần sau không báo lại"))
+    c.add_argument("--project", help=t("tên dự án, mặc định lấy từ ui-match/screens.yaml của kho mã hiện tại"))
+    c.add_argument("--json", action="store_true", help=t("in JSON ra màn hình"))
     c.add_argument("--data", help=argparse.SUPPRESS)
-    c = command("assets", "xuất icon và ảnh của các element trong Figma vào ui-match/assets")
-    c.add_argument("--only", action="append", default=[], help=t("chỉ lấy icon hay ảnh này: tên, tên layer hoặc node id, dùng được nhiều lần"))
+    c = command("assets", "xuất biểu tượng và ảnh của các element trong Figma vào ui-match/assets")
+    c.add_argument("--only", action="append", default=[], help=t("chỉ lấy biểu tượng hay ảnh này: tên, tên lớp hoặc node id, dùng được nhiều lần"))
     c.add_argument("--scale", type=float, choices=tuple(assets.DENSITY), default=2, help=t("độ phân giải của ảnh PNG, 2 là xhdpi"))
-    c.add_argument("--png", action="store_true", help=t("xuất thêm icon thành PNG, cho icon không đổi được thành vector drawable"))
+    c.add_argument("--png", action="store_true", help=t("xuất thêm biểu tượng thành PNG, cho biểu tượng không đổi được thành vector drawable"))
     c.add_argument("--list", action="store_true", help=t("chỉ liệt kê, không tải về"))
-    command("changes", "designer đã đổi gì so với bản đã Verify", many=False)
-    for name, text in (("run", "chạy Compose test, so với Figma, tạo report"),
-                       ("verify", "build sạch, chạy lại tất cả, kiểm tra không ai sửa file được sinh, ngưỡng hay vùng che")):
+    command("changes", "người thiết kế đã đổi gì so với bản đã nghiệm thu", many=False)
+    for name, text in (("run", "chạy kiểm thử Compose, so với Figma, tạo báo cáo"),
+                       ("verify", "biên dịch sạch, chạy lại tất cả, kiểm tra không ai sửa tệp được sinh, ngưỡng hay vùng che")):
         c = command(name, text)
-        c.add_argument("--device", action="append", help=t("serial của device, cần khi có nhiều device, dùng được nhiều lần"))
-        c.add_argument("--all-devices", action="store_true", help=t("chạy cùng lúc trên mọi device đang kết nối"))
-        c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
+        c.add_argument("--device", action="append", help=t("số sê-ri của thiết bị, cần khi có nhiều thiết bị, dùng được nhiều lần"))
+        c.add_argument("--all-devices", action="store_true", help=t("chạy cùng lúc trên mọi thiết bị đang kết nối"))
+        c.add_argument("--out", type=Path, help=t("ghi báo cáo HTML và JSON vào thư mục này"))
         if name == "verify":
-            c.add_argument("--robolectric", action="store_true", help=t("không cần device: vẽ trên máy này, report sẽ ghi là chưa kiểm tra trên device"))
+            c.add_argument("--robolectric", action="store_true", help=t("không cần thiết bị: vẽ trên máy này, báo cáo sẽ ghi là chưa kiểm tra trên thiết bị"))
         if name == "run":
-            c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
-            c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; đây là mặc định"))
-            c.add_argument("--on-device", action="store_true", help=t("chạy trên device đang kết nối, thay cho Robolectric"))
-            c.add_argument("--open", action="store_true", help=t("mở kết quả trong web app khi chạy xong"))
-            c.add_argument("--port", type=int, default=8000, help=t("port của web app; đang bận thì dùng port trống kế tiếp"))
-            c.add_argument("--source", choices=("compose", "existing"), help=t("existing: dùng ảnh đã chụp, không cần device"))
-            c.add_argument("--fix-round", type=int, choices=range(0, 4), default=0, metavar="0..3", help=t("vòng sửa thứ mấy của skill"))
+            c.add_argument("--build", action="store_true", help=t("biên dịch lại APK trước khi chạy"))
+            c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần thiết bị; đây là mặc định"))
+            c.add_argument("--on-device", action="store_true", help=t("chạy trên thiết bị đang kết nối, thay cho Robolectric"))
+            c.add_argument("--open", action="store_true", help=t("mở kết quả trong ứng dụng web khi chạy xong"))
+            c.add_argument("--port", type=int, default=8000, help=t("port của ứng dụng web; đang bận thì dùng port trống kế tiếp"))
+            c.add_argument("--source", choices=("compose", "existing"), help=t("existing: dùng ảnh đã chụp, không cần thiết bị"))
+            c.add_argument("--fix-round", type=int, choices=range(0, 4), default=0, metavar="0..3", help=t("vòng sửa thứ mấy của kỹ năng"))
     return p
 
 
@@ -156,14 +159,14 @@ def open_project(store: Store, s, name: str | None):
         return project
     project = project_by_name(s, name) if name else None
     if not project:
-        raise UserError(f"Không tìm thấy project “{name}”." if name else "Không thấy ui-match/screens.yaml. Chạy trong repo của app, hoặc thêm --project.")
+        raise UserError(f"Không tìm thấy dự án “{name}”." if name else "Không thấy ui-match/screens.yaml. Chạy trong kho mã của ứng dụng, hoặc thêm --project.")
     return project
 
 
 def chosen(s, project, names: list[str] | None) -> list:
     screens = screens_of(s, project.id)
     if unknown := set(names or ()) - {x.name for x in screens}:
-        raise UserError(f"Không có screen “{sorted(unknown)[0]}” trong project {project.name}.")
+        raise UserError(f"Không có màn hình “{sorted(unknown)[0]}” trong dự án {project.name}.")
     return [x for x in screens if not names or x.name in names]
 
 
@@ -199,7 +202,7 @@ def do_gen(a, store, s, project, tools):
 def do_status(a, store, s, project, tools):
     config = workflow.config_of(project)
     if not config:
-        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+        raise UserError("Dự án này chưa gắn với kho mã có ui-match/screens.yaml.")
     rows = pipeline.status(store, s, project, config, [x.name for x in chosen(s, project, a.screen)])
     for r in rows:
         if problem := r.pop("problem", None):
@@ -210,7 +213,7 @@ def do_status(a, store, s, project, tools):
 
 def do_review(a, store, s, project, tools):
     if not workflow.config_of(project):
-        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+        raise UserError("Dự án này chưa gắn với kho mã có ui-match/screens.yaml.")
     names, pid = [x.name for x in chosen(s, project, a.screen)], project.id
     s.commit()  # the web app writes while this waits
     found = review.look(store, pid, names)
@@ -228,7 +231,7 @@ def do_review(a, store, s, project, tools):
     return {"schema_version": 1, "url": url, "other_urls": urls[1:], **found}, lines
 
 
-DO_TEXT = {"write_tests": "viết test", "implement": "implement", "update_tests": "sửa test", "update_implementation": "sửa UI", "ask_person": "hỏi người dùng"}
+DO_TEXT = {"write_tests": "viết kiểm thử", "implement": "viết giao diện", "update_tests": "sửa kiểm thử", "update_implementation": "sửa giao diện", "ask_person": "hỏi người dùng"}
 
 
 def do_updates(a, store, s, project, tools):
@@ -240,22 +243,22 @@ def do_updates(a, store, s, project, tools):
         return done, [f"{n}: ui-match/specs/{n}.png" for n in done["updated"]]
     if a.seen:
         waiting = design.seen(store, project, client, a.link)
-        return {"schema_version": 1, "still_waiting": waiting}, waiting or ["Mọi màn hình đang dùng design mới nhất."]
+        return {"schema_version": 1, "still_waiting": waiting}, waiting or ["Mọi màn hình đang dùng bản thiết kế mới nhất."]
     report = design.save_report(store, project, design.check(store, project, client, a.link))
     if not report["quick_check"]:
-        note("Token chưa có quyền file_metadata:read, nên mỗi lần kiểm tra phải đọc cả design và tốn lượt gọi Figma.")
+        note("Token chưa có quyền file_metadata:read, nên mỗi lần kiểm tra phải đọc cả bản thiết kế và tốn lượt gọi Figma.")
     lines = [f"{r['screen_id']}: " + ", ".join(t(DO_TEXT[x]) for x in r["do"]) for r in report["screens"] if r["do"]]
     lines += [f"{f['node_id']} {f['name']}: " + ", ".join(t(DO_TEXT[x]) for x in f["do"]) for f in report["new"]]
-    return report, lines or ["Mọi màn hình đang dùng design mới nhất."]
+    return report, lines or ["Mọi màn hình đang dùng bản thiết kế mới nhất."]
 
 
 def do_assets(a, store, s, project, tools):
     config = workflow.config_of(project)
     if not config:
-        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+        raise UserError("Dự án này chưa gắn với kho mã có ui-match/screens.yaml.")
     names = [x.name for x in chosen(s, project, a.screen) if config.screen(x.name)]
     done = assets.export(store, config, figma_of(store, tools), names, a.only, a.scale, a.list, a.png)
-    return done, [f"{x['name']}: {x['state']}, " + ", ".join(dict.fromkeys(u["screen_id"] for u in x["used_in"])) for x in done["assets"]] or ["Không có icon hay ảnh nào trong các screen này."]
+    return done, [f"{x['name']}: {x['state']}, " + ", ".join(dict.fromkeys(u["screen_id"] for u in x["used_in"])) for x in done["assets"]] or ["Không có biểu tượng hay ảnh nào trong các màn hình này."]
 
 
 def do_changes(a, store, s, project, tools):
@@ -263,10 +266,10 @@ def do_changes(a, store, s, project, tools):
     config = workflow.config_of(project)
     spec = codegen.read_spec(config, screen.name) if config else None
     if not spec:
-        raise UserError("Screen này chưa có spec.")
+        raise UserError("Màn hình này chưa có thông số.")
     found = pipeline.changes(store, s, screen, spec, config.read_lock())
     lines = [f"{c['element_id']}: {c['change']}" + (f" {c['from']} thành {c['to']}" if "to" in c else "") for c in found]
-    return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã Verify."]
+    return {"schema_version": 1, "screen_id": screen.name, "changes": found}, lines or ["Không có thay đổi so với bản đã nghiệm thu."]
 
 
 def own_addresses() -> list[str]:
@@ -296,15 +299,15 @@ def person_at_keyboard() -> bool:
 def pick_devices(wanted: list[str] | None, everything: bool, serials: list[str], preferred: str | None = None) -> list[str]:
     for serial in wanted or ():
         if serial not in serials:
-            raise UserError(f"Không thấy device {serial}. Đang có: {', '.join(serials) or 'không có device nào'}.")
+            raise UserError(f"Không thấy thiết bị {serial}. Đang có: {', '.join(serials) or 'không có thiết bị nào'}.")
     if wanted and not everything:
         return list(dict.fromkeys(wanted))
     if not serials:
-        raise UserError("Không có device nào đang kết nối.")
+        raise UserError("Không có thiết bị nào đang kết nối.")
     if len(serials) > 1 and not everything and preferred in serials:
         return [preferred]  # chosen on the Device page
     if len(serials) > 1 and not everything:
-        raise UserError(f"Có nhiều device, thêm --device hoặc --all-devices: {', '.join(serials)}.")
+        raise UserError(f"Có nhiều thiết bị, thêm --device hoặc --all-devices: {', '.join(serials)}.")
     return serials
 
 
@@ -313,7 +316,7 @@ def do_run(a, store, s, project, tools):
     verify = a.command == "verify"
     source = "compose" if verify else a.source or ("compose" if config else "existing")
     if verify and not config:
-        raise UserError("verify cần repo có ui-match/screens.yaml.")
+        raise UserError("nghiệm thu cần kho mã có ui-match/screens.yaml.")
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
@@ -322,7 +325,7 @@ def do_run(a, store, s, project, tools):
         raise UserError("--robolectric không dùng chung với --device, --on-device, --all-devices hoặc ảnh đã chụp.")
     preview = source == "compose" and not wants_device
     if preview:
-        note("Chạy trên máy này bằng Robolectric. Muốn chạy trên device thì thêm --on-device.")
+        note("Chạy trên máy này bằng Robolectric. Muốn chạy trên thiết bị thì thêm --on-device.")
     serials = [robolectric.SERIAL] if preview else pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
@@ -361,7 +364,7 @@ def do_run(a, store, s, project, tools):
         if review.can_open_browser():
             webbrowser.open(page)
     lines += [t(v) for run in runs for v in run.violations]
-    return data, [*lines, f"Kết quả: {status}", f"Report: {data['report_url']}"], EXIT.get(status, 2)
+    return data, [*lines, f"Kết quả: {status}", f"Báo cáo: {data['report_url']}"], EXIT.get(status, 2)
 
 
 def do_doctor(a, tools):
@@ -375,8 +378,8 @@ def do_setup(a, tools) -> str:
     """Everything a new PC or a new repository needs. Safe to run again. Returns the page to open."""
     root = next((p for p in (a.repo.resolve(), *a.repo.resolve().parents) if any((p / n).is_file() for n in SETTINGS)), None)
     if not root:
-        raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
-    note(f"Repo: {root}")
+        raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc kho mã của ứng dụng Android rồi chạy lại.")
+    note(f"Kho mã: {root}")
     store = store_of(a)
     if not token.get(store) and person_at_keyboard():
         note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chọn quyền file_content:read và file_metadata:read.")
@@ -384,12 +387,12 @@ def do_setup(a, tools) -> str:
         if value:
             token.save(store, value)
     folders = dict.fromkeys(str(Path(f).relative_to(root).parent.as_posix()) for f in setup.install_skill(root, a.agent or setup.agents_in(root), [], False, note) if f.endswith("SKILL.md"))
-    note(f"Skill cho agent: {', '.join(folders)}")
+    note(f"Kỹ năng cho trợ lý: {', '.join(folders)}")
     for r in setup.doctor(root, tools["serials"], store):
         if r["check"] != "repo" or find_repo(root):
             note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
     if not find_repo(root):
-        note("Repo chưa có màn hình nào: dán link Figma vào khung chat của web app.")
+        note("Kho mã chưa có màn hình nào: dán liên kết Figma vào khung trò chuyện của ứng dụng web.")
         return f"/?repo={quote(str(root))}"
     with store.session() as s:
         project = workflow.open_repo(store, s, root)
@@ -406,15 +409,20 @@ def serve(a, first_page: str | None = None) -> int:
             note(f"Máy khác trong mạng mở: http://{address}:{a.port}")
         if sys.platform == "win32":
             note("Máy khác không mở được thì cho phép Python trong Windows Firewall, cả với mạng Public.")
-        note("Ai trong mạng cũng xem và điều khiển được device, sửa cài đặt và duyệt màn hình.")
+        note("Ai trong mạng cũng xem và điều khiển được thiết bị, sửa cài đặt và duyệt màn hình.")
     if first_page:
         url = f"http://127.0.0.1:{a.port}{first_page}"
-        note(f"Web app: {url} (Ctrl+C để dừng)")
+        note(f"Ứng dụng web: {url} (Ctrl+C để dừng)")
         threading.Timer(1.5, webbrowser.open, [url]).start()
     uvicorn.run(create_app(store_of(a), shared=not a.local), host="127.0.0.1" if a.local else "0.0.0.0", port=a.port,
                 ws_per_message_deflate=False,  # H.264 does not get smaller, only later
                 log_level="warning" if first_page else None)
     return 0
+
+
+def do_llm(a, tools):
+    rows = llm_settings.check(store_of(a))
+    return {}, [f"{'OK ' if ok else '!! '} {t(text)}" for ok, text in rows], 0 if all(ok for ok, _ in rows) else 2
 
 
 def do_token(a, tools):
@@ -469,11 +477,11 @@ def do_cases(a, tools):
         s.commit()
     config, ids = made["config"], made["ids"]
     for f in skipped:
-        note(f"Bỏ qua frame “{f['name']}” ({f['w']} × {f['h']}) vì khác cỡ các màn hình. Muốn lấy thì thêm --frame {f['node_id']}.")
+        note(f"Bỏ qua khung “{f['name']}” ({f['w']} × {f['h']}) vì khác cỡ các màn hình. Muốn lấy thì thêm --frame {f['node_id']}.")
     unclear = {f["node_id"] for f in start.designs(listed, sizes_of(a)) if not f.get("board")}
     for f in frames:
         if f["node_id"] in unclear:
-            note(f"Frame “{f['name']}” ({f['w']} × {f['h']}) lớn hơn một màn hình. Nếu nó chứa nhiều màn hình, hãy chọn trên ảnh ở trang Thiết kế của web app.")
+            note(f"Khung “{f['name']}” ({f['w']} × {f['h']}) lớn hơn một màn hình. Nếu nó chứa nhiều màn hình, hãy chọn trên ảnh ở trang Thiết kế của ứng dụng web.")
     for h in made["hints"]:
         note(h)
     rows = [{"screen_id": i, "frame": f["name"], "case": f"ui-match/cases/{i}.md", "image": f"ui-match/specs/{i}.png",
@@ -482,7 +490,7 @@ def do_cases(a, tools):
     data = {"schema_version": 1, "cases": rows, "changed_files": made["changed"], "empty_screens": made["empty"], "todo": [t(h) for h in made["hints"]],
             "skipped_frames": [f["node_id"] for f in skipped]}
     lines = [f"{r['screen_id']}: {r['case']}, {r['checked_elements']} thành phần" for r in rows]
-    return data, [*lines, "Xem và duyệt: chạy ui-match serve, mở project rồi vào trang Test case."], 0
+    return data, [*lines, "Xem và duyệt: chạy ui-match serve, mở dự án rồi vào trang Ca kiểm thử."], 0
 
 
 def do_pick(a, tools):
@@ -517,7 +525,7 @@ def do_pick(a, tools):
         if a.fresh or not file.is_file():
             f = next((f for f in frames if f["node_id"] == a.picture), None)
             if not f:
-                raise UserError(f"Không có frame {a.picture} trong design này.")
+                raise UserError(f"Không có khung {a.picture} trong bản thiết kế này.")
             file.write_bytes(client().overview(key, a.picture, max(f["w"], f["h"])))
         return {"schema_version": 1, "node_id": a.picture, "image": str(file)}, [str(file)], 0
     root = find_repo(here(a))
@@ -540,7 +548,7 @@ def do_install_skill(a, tools):
 
 
 # These work without a project.
-SETUP = {"doctor": do_doctor, "token": do_token, "frames": do_frames, "cases": do_cases, "pick": do_pick, "install-skill": do_install_skill}
+SETUP = {"doctor": do_doctor, "token": do_token, "llm": do_llm, "frames": do_frames, "cases": do_cases, "pick": do_pick, "install-skill": do_install_skill}
 DO = {"sync": do_sync, "gen": do_gen, "status": do_status, "changes": do_changes, "review": do_review, "updates": do_updates, "assets": do_assets, "run": do_run, "verify": do_run}
 
 

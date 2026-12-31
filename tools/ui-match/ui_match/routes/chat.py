@@ -10,7 +10,7 @@ from sqlmodel import select
 
 from ..chat import flow as flowing, text as writing
 from ..chat.tools import app_folder
-from ..i18n import environment, language
+from ..i18n import environment, language, t
 from ..llm import settings as llm_settings
 from ..models import Chat, ChatItem, Project, Setting
 from ..services import cases, token, workflow
@@ -69,7 +69,7 @@ def new_chat(request: Request, s: S, text: Annotated[str, Form()], repo_dir: Ann
 
 def folder_of(text: str) -> str:
     if not (found := app_folder(text)):
-        raise UserError(f"Không thấy app Android (settings.gradle) trong “{text.strip()}”.")
+        raise UserError(f"Không thấy ứng dụng Android (settings.gradle) trong “{text.strip()}”.")
     return str(found)
 
 
@@ -120,7 +120,7 @@ def delete(request: Request, chat_id: int, s: S):
 def choose_app(request: Request, chat_id: int, s: S, repo_dir: Annotated[str, Form()]):
     chat = find(s, Chat, chat_id)
     if chat.state == "working":
-        raise UserError("Agent đang làm. Bấm Dừng trước, rồi đổi app.")
+        raise UserError("Trợ lý đang làm. Bấm Dừng trước, rồi đổi ứng dụng.")
     chats, folder = request.app.state.chats, folder_of(repo_dir)
     chats._set(chat_id, repo_dir=folder)
     if (item := chats.pending(chat_id)) and item.view.get("need") == "app":
@@ -150,6 +150,11 @@ def forget_llm(store: St):
     return llm_settings.shown(store)
 
 
+def said(x: ChatItem) -> str:
+    """Sentences of UI Match itself follow the language of the page, also in an old chat. What a model wrote stays."""
+    return "\n\n".join(t(p) for p in x.text.split("\n\n")) if x.view.get("kind") else x.text
+
+
 # ---- What an open page asks for -------------------------------------------------------------------------------
 
 @router.get("/chats/{chat_id}/updates")
@@ -168,7 +173,7 @@ def updates(request: Request, chat_id: int, s: S, store: St, rev: int = -1):
         if x.view.get("kind") == "hidden":  # between UI Match and the model
             items.append({"id": x.id, "gone": True})
             continue
-        items.append({"id": x.id, "light": light, "html": template.render(x=x, v=view, light=light, chat=chat, llm_ready=ready, body=writing.html(x.text) if x.role == "assistant" else None)})
+        items.append({"id": x.id, "light": light, "html": template.render(x=x, v=view, light=light, chat=chat, llm_ready=ready, body=writing.html(said(x)) if x.role == "assistant" else None)})
     now = s.exec(select(ChatItem).where(ChatItem.chat_id == chat_id, ChatItem.status == "running", ChatItem.name != "plan").order_by(ChatItem.id)).first()
     return {"rev": chat.rev, "state": chat.state, "title": chat.title, "changed": 0 if chat.state == "working" else request.app.state.chats.changed(chat_id), "folder": chat.repo_dir or "", "items": items,
             "plan": env.get_template("_chat_plan.html").render(chat=chat, now=now, flow=flowing.flow(chat, request.app.state.chats._items(chat_id))) if rev < chat.rev else None}

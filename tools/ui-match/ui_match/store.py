@@ -98,15 +98,15 @@ class Store:
 
 def check_png(data: bytes) -> tuple[int, int]:
     if len(data) > MAX_UPLOAD:
-        raise UserError("Ảnh lớn hơn 20 MB. Export lại ở tỷ lệ nhỏ hơn.")
+        raise UserError("Ảnh lớn hơn 20 MB. Xuất lại ở tỷ lệ nhỏ hơn.")
     try:
         with Image.open(io.BytesIO(data), formats=["PNG"]) as im:
             size = im.size
             if size[0] * size[1] > MAX_PIXELS:
-                raise UserError("Ảnh có quá nhiều điểm ảnh. Export lại ở tỷ lệ nhỏ hơn.")
+                raise UserError("Ảnh có quá nhiều điểm ảnh. Xuất lại ở tỷ lệ nhỏ hơn.")
             im.load()
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
-        raise UserError("File này không phải ảnh PNG hợp lệ. Export lại từ Figma với định dạng PNG.") from None
+        raise UserError("Tệp này không phải ảnh PNG hợp lệ. Xuất lại từ Figma với định dạng PNG.") from None
     return size
 
 
@@ -145,7 +145,7 @@ def parse_spec(raw: bytes | str) -> dict:
     data = _parse(raw, "Spec JSON")
     frame = data.get("frame")
     if not isinstance(frame, dict) or frame.get("unit") not in ("dp", "px") or not all(_number(frame.get(k)) and frame[k] > 0 for k in "wh"):
-        raise UserError("Spec JSON thiếu frame (w, h, unit).")
+        raise UserError("Thông số JSON thiếu khung (w, h, unit).")
     return data
 
 
@@ -155,7 +155,7 @@ def parse_capture(raw: bytes | str, screen: str) -> dict:
     if not isinstance(display, dict) or not all(_number(display.get(k)) and display[k] > 0 for k in ("width_px", "height_px", "density_dpi")):
         raise UserError("Capture JSON thiếu display (width_px, height_px, density_dpi).")
     if data.get("screen_id") != screen:
-        raise UserError(f"Capture JSON là của screen “{data.get('screen_id')}”, không phải “{screen}”.")
+        raise UserError(f"Capture JSON là của màn hình “{data.get('screen_id')}”, không phải “{screen}”.")
     return data
 
 
@@ -177,9 +177,9 @@ def project_by_name(s: Session, name: str) -> Project | None:
 
 def create_project(s: Session, name: str, title: str | None = None, **fields) -> Project:
     if not PROJECT_NAME.fullmatch(name):
-        raise UserError("Tên project chỉ gồm chữ thường không dấu, số, gạch ngang và gạch dưới.")
+        raise UserError("Tên dự án chỉ gồm chữ thường không dấu, số, gạch ngang và gạch dưới.")
     if project_by_name(s, name):
-        raise UserError(f"Đã có project tên “{name}”.")
+        raise UserError(f"Đã có dự án tên “{name}”.")
     project = Project(name=name, title=title or name, thresholds=dict(DEFAULT_THRESHOLDS), **fields)
     s.add(project)
     s.flush()
@@ -197,9 +197,9 @@ def screen_named(s: Session, project_id: int, name: str, create: bool = False) -
     if found:
         return found
     if not create:
-        raise UserError(f"Không có screen “{name}” trong project này.")
+        raise UserError(f"Không có màn hình “{name}” trong dự án này.")
     if not SCREEN_ID.fullmatch(name):
-        raise UserError("Tên screen chỉ gồm chữ không dấu, số, gạch ngang và gạch dưới.")
+        raise UserError("Tên màn hình chỉ gồm chữ không dấu, số, gạch ngang và gạch dưới.")
     screen = Screen(project_id=project_id, name=name)
     s.add(screen)
     s.flush()

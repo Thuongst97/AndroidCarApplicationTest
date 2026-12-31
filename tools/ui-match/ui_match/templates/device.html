@@ -3,27 +3,27 @@
 {% block width %}full{% endblock %}
 {% macro state(d) %}<span class="device-state {{ d.state }}"><i></i>{{ {"on": "Đã kết nối", "booting": "Đang khởi động", "off": "Mất kết nối"}[d.state] }}</span>{% endmacro %}
 {% block main %}
-<div class="head"><div><h1>Device</h1><p>Xem và điều khiển device ngay ở đây. Device đang chọn cũng là device mà agent dùng để chạy test.</p></div>
+<div class="head"><div><h1>Thiết bị</h1></div>
 <div class="device-bar">
 {% set now = devices|selectattr("serial", "equalto", chosen)|first %}
-<details class="menu device-menu" data-menu><summary class="button" aria-label="Chọn device"><span id="picker-now">{% if now %}<b class="cut">{{ now.model }}</b>{{ state(now) }}{% else %}<span class="muted">Chưa có device</span>{% endif %}</span>{{ m.sign("down") }}</summary>
+<details class="menu device-menu" data-menu><summary class="button" aria-label="Chọn thiết bị"><span id="picker-now">{% if now %}<b class="cut">{{ now.model }}</b>{{ state(now) }}{% else %}<span class="muted">Chưa có thiết bị</span>{% endif %}</span>{{ m.sign("down") }}</summary>
 <form id="picker" class="sheet" data-serials="{{ connected|join(' ') }}" method="post" action="/projects/{{ project.id }}/device">
 {% for d in devices %}<button name="serial" value="{{ d.serial }}" {% if d.serial == chosen %}aria-current="true"{% endif %}><span class="line"><b class="cut">{{ d.model }}</b>{{ state(d) }}</span><span class="hint num line"><code class="cut" title="{{ d.serial }}">{{ d.serial }}</code>{% if d.width_px %}<span>{{ d.width_px }} × {{ d.height_px }} px</span>{% endif %}</span></button>
-{% else %}<p class="hint">Chưa có device nào. Cắm cáp USB hoặc nối qua mạng.</p>{% endfor %}</form></details>
-<details class="menu" data-menu><summary class="button">{{ m.sign("plus") }}<span>Nối device qua mạng</span></summary>
+{% else %}<p class="hint">Chưa có thiết bị nào.</p>{% endfor %}</form></details>
+<details class="menu" data-menu><summary class="button">{{ m.sign("plus") }}<span>Nối thiết bị qua mạng</span></summary>
 <form class="sheet stack" style="gap:10px;padding:14px" method="post" action="/projects/{{ project.id }}/device/connect">
-<label class="field">Địa chỉ của device<input name="address" placeholder="192.168.1.50:5555" required autocomplete="off" spellcheck="false"></label>
-<p class="hint">Giống lệnh adb connect. Sau khi device reboot, UI Match tự nối lại.</p><button class="primary">Kết nối</button></form></details>
-<button type="button" data-open="manage">{{ m.sign("settings") }}Quản lý device</button>
-{% if project.compose %}<a class="button primary" href="/projects/{{ project.id }}/run?where=device">{{ m.sign("run") }}Chạy test trên device này</a>{% endif %}</div></div>
+<label class="field">Địa chỉ của thiết bị<input name="address" placeholder="192.168.1.50:5555" required autocomplete="off" spellcheck="false"></label>
+<button class="primary">Kết nối</button></form></details>
+<button type="button" data-open="manage">{{ m.sign("settings") }}Quản lý thiết bị</button>
+{% if project.compose %}<a class="button primary" href="/projects/{{ project.id }}/run?where=device">{{ m.sign("run") }}Chạy kiểm thử trên thiết bị này</a>{% endif %}</div></div>
 <div class="stack" style="--above:290px">
-<dialog class="working manage" id="manage" aria-labelledby="manage-title"><div class="row" style="justify-content:space-between"><h2 id="manage-title">Quản lý device</h2><button type="button" class="square" data-close aria-label="Đóng" title="Đóng">{{ m.sign("close") }}</button></div>
+<dialog class="working manage" id="manage" aria-labelledby="manage-title"><div class="row" style="justify-content:space-between"><h2 id="manage-title">Quản lý thiết bị</h2><button type="button" class="square" data-close aria-label="Đóng" title="Đóng">{{ m.sign("close") }}</button></div>
 <div class="stack" style="gap:10px" id="manage-list">
 {% for d in devices %}<details class="panel flush fold" name="device" {{ "open" if d.serial == chosen }}><summary><b>{{ d.model }}</b> {{ state(d) }}</summary><div class="inside">
-<dl class="about">{% for k, v in [("Kiểu nối", d.link), ("Địa chỉ", d.serial), ("Android", d.android), ("Build", d.build), ("Kích thước", "%d × %d px"|format(d.width_px, d.height_px) if d.width_px), ("Density", "%d dpi, %d × %d dp"|format(d.density_dpi, d.width_dp, d.height_dp) if d.density_dpi), ("Số màn hình", d.displays|length if d.displays)] if v %}<dt>{{ k|t }}</dt><dd>{{ v|t if k == "Kiểu nối" else v }}</dd>{% endfor %}</dl>
-<details class="sure"><summary class="button danger">Xóa device</summary><form method="post" action="/projects/{{ project.id }}/device/remove"><input type="hidden" name="serial" value="{{ d.serial }}">
-<p>Device biến khỏi danh sách{% if d.link == "Mạng" %} và bị ngắt kết nối{% endif %}. Report và ảnh đã chụp vẫn còn.</p><button class="danger solid">Xóa khỏi danh sách</button></form></details>
-</div></details>{% else %}<p class="muted">Chưa có device nào.</p>{% endfor %}
+<dl class="about">{% for k, v in [("Kiểu nối", d.link), ("Địa chỉ", d.serial), ("Android", d.android), ("Bản dựng", d.build), ("Kích thước", "%d × %d px"|format(d.width_px, d.height_px) if d.width_px), ("Mật độ", "%d dpi, %d × %d dp"|format(d.density_dpi, d.width_dp, d.height_dp) if d.density_dpi), ("Số màn hình", d.displays|length if d.displays)] if v %}<dt>{{ k|t }}</dt><dd>{{ v|t if k == "Kiểu nối" else v }}</dd>{% endfor %}</dl>
+<details class="sure"><summary class="button danger">Xóa thiết bị</summary><form method="post" action="/projects/{{ project.id }}/device/remove"><input type="hidden" name="serial" value="{{ d.serial }}">
+<p>Thiết bị biến khỏi danh sách{% if d.link == "Mạng" %} và bị ngắt kết nối{% endif %}. Báo cáo và ảnh đã chụp vẫn còn.</p><button class="danger solid">Xóa khỏi danh sách</button></form></details>
+</div></details>{% else %}<p class="muted">Chưa có thiết bị nào.</p>{% endfor %}
 {% if removed %}<div><h3>Đã xóa</h3>{% for x in removed %}<form method="post" action="/projects/{{ project.id }}/device/restore" class="row" style="justify-content:space-between;margin-top:8px"><input type="hidden" name="serial" value="{{ x }}"><code class="small cut">{{ x }}</code><button>Thêm lại</button></form>{% endfor %}</div>{% endif %}
 </div></dialog>
 {% if chosen %}{{ m.live(chosen) }}
@@ -31,9 +31,9 @@
 {% if screens and info %}
 <form class="panel row" style="align-items:end" hx-post="/projects/{{ project.id }}/captures" hx-target="#shot" hx-disabled-elt="find button">
   <input type="hidden" name="serial" value="{{ chosen }}">
-  <label class="field">Chụp màn hình này cho screen<select name="screen_id">{% for s in screens %}<option {{ "selected" if s == current }}>{{ s }}</option>{% endfor %}</select></label>
+  <label class="field">Chụp màn hình này cho màn hình<select name="screen_id">{% for s in screens %}<option {{ "selected" if s == current }}>{{ s }}</option>{% endfor %}</select></label>
   {% if info.displays|length > 1 %}<label class="field">Màn hình cần chụp<select name="display_{{ chosen }}">{% for x in info.displays %}<option value="{{ x.id }}">{{ x.name|t }}</option>{% endfor %}</select></label>{% endif %}
-  <button>{{ m.sign("capture") }}Chụp</button><span class="hint">Không cần viết test.</span>
+  <button>{{ m.sign("capture") }}Chụp</button>
 </form>
 <section id="shot">{% include "_shot.html" %}</section>{% endif %}
 </div>

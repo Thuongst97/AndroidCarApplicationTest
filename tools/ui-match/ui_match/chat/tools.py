@@ -133,7 +133,7 @@ class Toolbox:
             return cli.SETUP[name](a, tools)
         with self.store.session() as s:
             if not find_repo(self.root):
-                raise UserError("App này chưa có màn hình nào trong UI Match. Gửi link Figma trước.")
+                raise UserError("Ứng dụng này chưa có màn hình nào trong UI Match. Gửi liên kết Figma trước.")
             project = workflow.open_repo(self.store, s, find_repo(self.root))
             s.commit()
             return cli.DO[name](a, self.store, s, project, tools)
@@ -141,7 +141,7 @@ class Toolbox:
     def project(self, s) -> Project:
         root = find_repo(self.root)
         if not root:
-            raise UserError("App này chưa có màn hình nào trong UI Match. Gửi link Figma trước.")
+            raise UserError("Ứng dụng này chưa có màn hình nào trong UI Match. Gửi liên kết Figma trước.")
         project = workflow.open_repo(self.store, s, root)
         s.commit()
         return project
@@ -149,7 +149,7 @@ class Toolbox:
     def link(self, link: str = "") -> str:
         found = link.strip() or self.chat.link
         if not found:
-            raise UserError("Chưa có link Figma. Dán link vào khung chat.")
+            raise UserError("Chưa có liên kết Figma. Dán liên kết vào khung trò chuyện.")
         figma.parse_link(found)
         self.chat.link = found
         return found
@@ -180,7 +180,7 @@ class Toolbox:
     def plan(self, steps) -> Result:
         rows = [{"text": str(x.get("text", ""))[:200], "state": x.get("state") if x.get("state") in ("now", "done") else "todo"} for x in steps if isinstance(x, dict) and x.get("text")]
         if not rows:
-            raise UserError("Plan phải có ít nhất một bước.")
+            raise UserError("Kế hoạch phải có ít nhất một bước.")
         self.chat.plan = rows[:12]
         return Result("The person sees the plan. Go on with the work.", {"kind": "plan"})
 
@@ -194,7 +194,7 @@ class Toolbox:
     @_tool("Choose the folder of the Android app, when the person names another one than the current.", folder=("string", "Full path of the folder with settings.gradle"))
     def use_app(self, folder: str) -> Result:
         if not (found := app_folder(folder)):
-            raise UserError(f"Không thấy app Android (settings.gradle) trong “{folder}”.")
+            raise UserError(f"Không thấy ứng dụng Android (settings.gradle) trong “{folder}”.")
         self.chat.repo_dir = str(found)
         return Result({"app": str(found), "has_screens": bool(find_repo(found))}, {"kind": "text", "text": str(found)})
 
@@ -239,7 +239,7 @@ class Toolbox:
         self.figma()
         pairs = [(str(x.get("name", "")).strip(), str(x.get("node", "")).strip()) for x in screens if isinstance(x, dict)]
         if not pairs:
-            raise UserError("Chưa chọn frame nào.")
+            raise UserError("Chưa chọn khung nào.")
         if not find_repo(self.root) and not self.chat.options.get("module") and len(modules := start._app_modules(self.root)) > 1:
             raise Need("module", options=modules[:8])
         done, _, _ = self.command("pick", self.link(), size=self.size(), take=[f"{n}={node}" for n, node in pairs], module=self.chat.options.get("module"))
@@ -298,7 +298,7 @@ class Toolbox:
             project = self.project(s)
             rows = [self.screen(s, project, n) for n in dict.fromkeys(screens)]
             if wrong := [x.name for x in rows if x.name not in self.chat.options.get("taken", []) or f"cases:{x.name}" in project.approved]:
-                raise UserError(f"Không được bỏ {', '.join(wrong)}: đã duyệt, hoặc không phải do chat này lấy.")
+                raise UserError(f"Không được bỏ {', '.join(wrong)}: đã duyệt, hoặc không phải do trò chuyện này lấy.")
             if len(rows) >= len(screens_of(s, project.id)):
                 raise UserError(pick.LAST)
             for x in rows:
@@ -309,7 +309,7 @@ class Toolbox:
     def screen(self, s, project: Project, name: str) -> Screen:
         found = next((x for x in screens_of(s, project.id) if x.name == name), None)
         if not found:
-            raise UserError(f"Không có screen “{name}” trong project này.")
+            raise UserError(f"Không có màn hình “{name}” trong dự án này.")
         return found
 
     # ---- Review, state and runs --------------------------------------------------------------------------------
@@ -357,7 +357,7 @@ class Toolbox:
         rows = self.command("status", screen=[])[0]["screens"]
         built = [r["screen_id"] for r in rows if r["state"] != "NEW"]
         if not built:
-            raise UserError("Chưa có màn hình nào được viết trong app.")
+            raise UserError("Chưa có màn hình nào được viết trong ứng dụng.")
         return self.run("verify", screen=built, robolectric=not on_device)
 
     def run(self, command: str, **options) -> Result:
@@ -441,7 +441,7 @@ class Toolbox:
         waits = [x for x in config.screens if steps.get(x.id) in review.APPROVAL]
         found = [x.id for x in waits if len(waits) == len(steps) or re.search(rf"\b{re.escape(x.composable_name)}\b", text)]
         if found:
-            raise UserError(f"Chưa được viết code cho {', '.join(found[:12])}: người dùng chưa duyệt test case. Gọi ask_review trước.")
+            raise UserError(f"Chưa được viết mã cho {', '.join(found[:12])}: người dùng chưa duyệt ca kiểm thử. Gọi ask_review trước.")
 
     def problem_of(self, path: str) -> str:
         """A mistake in a file of UI Match shows at once, not in the next run."""
@@ -459,7 +459,7 @@ class Toolbox:
         file = files.place(self.root, path)
         files.protect(self.root, file, file.read_text(encoding="utf-8") if file.is_file() else None, text)
         if file.is_file() and self.chat.options.get("seen", {}).get(str(file)) != harness.mark_of(file):
-            raise UserError(f"“{path}” đã có và khác với lần đọc trước, hoặc chưa được đọc. Đọc file trước rồi mới ghi đè, hoặc dùng edit_file.")
+            raise UserError(f"“{path}” đã có và khác với lần đọc trước, hoặc chưa được đọc. Đọc tệp trước rồi mới ghi đè, hoặc dùng edit_file.")
         return self.change(path, text, lambda: files.write(self.root, path, text))
 
     @_tool("Replace one piece of a file.", path=("string", "Path from the folder of the app"), old=("string", "The exact text, it must be there once"), new_=("string", "The text to put there"))

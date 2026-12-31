@@ -24,9 +24,9 @@ The first page is a chat. The other pages stay for whoever wants to do a step by
 
 **Flow of the agent** beside the chat shows live which step runs, which are done and which failed. A click on a step goes to its place in the chat.
 
-### Permission grant or Bypass permission
+### Ask me or Full access
 
-Choose it below the message. With **Permission grant**, the default, the agent stops so that you approve the pictures and test cases. With **Bypass permission** the work goes from the link to the report without a stop. The agent approves the pictures and test cases itself
+Choose it below the message. With **Ask me**, the default, the agent stops so that you approve the pictures and test cases. With **Full access** the work goes from the link to the report without a stop. The agent approves the pictures and test cases itself
 and ends with a last check. That check runs on this computer and needs no device. You only read the report and press **Verify**. Only a person can change the mode, at any time.
 
 - The report says for each screen that the agent approved it, and warns about pictures that look wrong. Look at the Figma picture first: is it the screen that you want?
@@ -43,7 +43,7 @@ behaviour cases. **Let the agent do it** gives this list to the agent (needs a l
 Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
 back the files that the agent changed after your last message.
 
-Free sentences and Compose code need a language model: **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
+Free sentences and Compose code need a language model: fill in `ui-match/company_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
 runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
 
 ## Test cases from Figma first

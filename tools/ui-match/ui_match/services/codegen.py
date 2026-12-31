@@ -158,7 +158,7 @@ def generate(config: RepoConfig, lock: dict) -> dict[Path, str]:
             test = f"{config.test_class(x)}#{x.id}"
             files[config.dir / "cases" / f"{x.id}.md"] = cases.markdown(x.id, with_tags(spec, lock), test)
     if len({g for g, _ in groups}) != len(groups):
-        raise UserError("Hai composable ở package khác nhau có cùng tên, nên không sinh được file. Đổi tên một composable.")
+        raise UserError("Hai composable ở package khác nhau có cùng tên, nên không sinh được tệp. Đổi tên một composable.")
     for (group, package), screens in groups.items():
         elements = {n: e["tag"] for x in screens for n, e in lock["screens"][x.id]["elements"].items()}
         files[source(config.main_source, package, f"{group}Tags")] = tags_file(group, package, elements)
@@ -178,7 +178,7 @@ def gen(config: RepoConfig) -> tuple[dict, list[str]]:
             lock = update_lock(lock, x.id, spec)
     lock["screens"] = {x.id: lock["screens"][x.id] for x in config.screens if x.id in lock["screens"]}
     if not lock["screens"]:
-        raise UserError(f"Chưa có spec của screen nào ({', '.join(missing)}). Chạy ui-match sync trước.")
+        raise UserError(f"Chưa có thông số của màn hình nào ({', '.join(missing)}). Chạy ui-match sync trước.")
     before = config.lock_hash()
     config.write_lock(lock)
     changed = [] if config.lock_hash() == before else [config.lock_path]

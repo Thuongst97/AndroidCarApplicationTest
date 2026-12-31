@@ -130,7 +130,7 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
                                            "có", "không có", None, d["bounds_dp"], None))
             continue
         if c is None or not pair.comparable:
-            skip(d, "all", "Chưa ghép với thành phần nào trên device")
+            skip(d, "all", "Chưa ghép với thành phần nào trên thiết bị")
             continue
 
         def check(name: str, ok: bool, severity: str, expected, actual, unit=None) -> None:
@@ -157,7 +157,7 @@ def compare(pairs: list[Pair], thresholds: dict, flags: dict[str, dict] | None =
 
         if d["text"] is not None and not flag.get("dynamic"):
             if c["text"] is None:
-                skip(d, "text", "Không đọc được chữ trên device")
+                skip(d, "text", "Không đọc được chữ trên thiết bị")
             else:
                 check("text", normalize_text(d["text"]) == normalize_text(c["text"]), "high", d["text"], c["text"])
 
@@ -244,7 +244,7 @@ def _text_style(d: dict, c: dict, thresholds: dict, check, skip) -> None:
     for name, key in (("font_size", "font_size_sp"), ("font_weight", "font_weight"), ("text_color", "color")):
         expected, actual = ds.get(key), cs.get(key)
         if expected is None or actual is None:
-            skip(name, "Figma không có giá trị này" if expected is None else "Không lấy được từ device")
+            skip(name, "Figma không có giá trị này" if expected is None else "Không lấy được từ thiết bị")
         elif name == "font_size":
             check(name, abs(expected - actual) <= thresholds["font_size_sp"] + 1e-6, "medium", expected, actual, "sp")
         elif name == "font_weight":

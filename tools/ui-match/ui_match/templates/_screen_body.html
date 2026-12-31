@@ -6,36 +6,36 @@
     {% if s.score %}
     <div class="score"><span class="small muted">{{ m.score_kind(s.score.kind) }}, điểm gốc</span><span class="num"><strong>{{ s.score.percent }}%</strong> <span class="of">({{ s.score.passed }}/{{ s.score.total }})</span></span><span class="small muted">{{ s.score.not_checked }} {{ "ô nằm trong vùng che" if s.score.kind == "image" else "tiêu chí không kiểm tra được" }}</span></div>
     {% if s.reviewed_score.passed != s.score.passed %}<div class="score"><span class="small muted">Sau khi duyệt</span><span class="num"><strong>{{ s.reviewed_score.percent }}%</strong> <span class="of">({{ s.reviewed_score.passed }}/{{ s.reviewed_score.total }})</span></span><span class="small muted">Ngưỡng đạt {{ s.pass_percent }}%</span></div>{% endif %}
-    {% if s.alike and s.score.kind != "image" %}<div class="score"><span class="small muted">Hai ảnh giống nhau</span><span class="num"><strong>{{ s.alike }}%</strong></span><span class="small muted">Tính trên cả màn hình, chỉ để tham khảo</span></div>{% endif %}
+    {% if s.alike and s.score.kind != "image" %}<div class="score"><span class="small muted">Hai ảnh giống nhau</span><span class="num"><strong>{{ s.alike }}%</strong></span></div>{% endif %}
     {% endif %}
   </div>
   {% if not standalone %}<div style="text-align:right">
-    {% if s.verified %}<p class="notice good small">Đã Verify bởi {{ s.verified.by }}, {{ s.verified.at }}</p>
-    {% elif s.can_verify %}<form class="row" method="post" action="/screen-runs/{{ s.id }}/verify"><input type="text" name="by" required placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer"><button class="primary">Verify screen này</button></form>
+    {% if s.verified %}<p class="notice good small">Đã nghiệm thu bởi {{ s.verified.by }}, {{ s.verified.at }}</p>
+    {% elif s.can_verify %}<form class="row" method="post" action="/screen-runs/{{ s.id }}/verify"><input type="text" name="by" required placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer"><button class="primary">Nghiệm thu màn hình này</button></form>
     {% elif s.verify_hint %}<p class="small muted" style="max-width:34ch">{{ s.verify_hint|t }}</p>{% endif %}
   </div>{% endif %}
 </div>
-{% if s.error %}<div class="notice bad"><p><b>Không so được screen này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
+{% if s.error %}<div class="notice bad"><p><b>Không so được màn hình này.</b></p><p>{{ s.error|t }}</p></div>{% endif %}
 {% if s.design_url and s.device_url %}
 <div class="viewer {{ s.shape }}" data-viewer data-look{% if s.width %} data-width="{{ s.width }}"{% endif %} data-mode="{{ s.mode }}">
   <div class="toolbar">
     {{ m.mode_buttons(s.mode) }}
     {{ m.overlay_tools() }}
-    {% set shown = findings|rejectattr("same_place")|list %}<div class="row only-side tones" role="group" aria-label="Hiện trên ảnh">{% for tone, label, n in [("high", "Cao", shown|selectattr("severity", "equalto", "high")|list|length), ("medium", "Vừa", shown|selectattr("severity", "equalto", "medium")|list|length), ("low", "Thấp", shown|selectattr("severity", "equalto", "low")|list|length), ("good", "PASS", s.good|length)] if n %}<button type="button" class="tone {{ tone }}" data-tone="{{ tone }}" aria-pressed="true"><i></i>{{ label }} <b class="num">{{ n }}</b></button>{% endfor %}</div>
+    {% set shown = findings|rejectattr("same_place")|list %}<div class="row only-side tones" role="group" aria-label="Hiện trên ảnh">{% for tone, label, n in [("high", "Cao", shown|selectattr("severity", "equalto", "high")|list|length), ("medium", "Vừa", shown|selectattr("severity", "equalto", "medium")|list|length), ("low", "Thấp", shown|selectattr("severity", "equalto", "low")|list|length), ("good", "Đạt", s.good|length)] if n %}<button type="button" class="tone {{ tone }}" data-tone="{{ tone }}" aria-pressed="true"><i></i>{{ label }} <b class="num">{{ n }}</b></button>{% endfor %}</div>
     {{ m.zoom_tools(s.shape) }}
   </div>
   <div class="panes">
-    <figure class="only-side"><figcaption><b>Figma</b><span>{{ s.design_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt="Thiết kế Figma"><div class="over">{% for f in s.good if f.design_box %}<button type="button" class="box good {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="PASS {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.design_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
-    <figure class="only-side"><figcaption><b>Device</b><span>{{ s.device_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.device_url }}" alt="UI trên device"><div class="over">{% for f in s.good if f.device_box %}<button type="button" class="box good {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="PASS {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.device_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
+    <figure class="only-side"><figcaption><b>Figma</b><span>{{ s.design_label|t }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.design_url }}" alt="Thiết kế Figma"><div class="over">{% for f in s.good if f.design_box %}<button type="button" class="box good {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="Đạt {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.design_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.design_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.design_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
+    <figure class="only-side"><figcaption><b>Thiết bị</b><span>{{ s.device_label }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.device_url }}" alt="Giao diện trên thiết bị"><div class="over">{% for f in s.good if f.device_box %}<button type="button" class="box good {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="Đạt {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}{% for f in findings if f.device_box %}<button type="button" class="box {{ f.severity }} {{ 'settled' if f.settled }} {{ 'same' if f.same_place }} {{ m.edges(f.device_box) }}" data-focus-finding="{{ f.id }}" style="{{ m.place(f.device_box) }}" aria-label="Lỗi {{ f.number }}"><i>{{ f.number }}</i></button>{% endfor %}</div></div></div></figure>
     {{ m.overlay_figures(s) }}
   </div>
 </div>
 {# One per screen. app.js copies it into a finding when its details are opened, with the images of the viewer above. #}
 <template data-closer-template><div class="closer" data-closer-view>
   <figure><figcaption><b class="is-design">Figma</b></figcaption><div class="crop"><div class="whole"><img data-design alt="Thiết kế Figma"><i class="mark design"></i></div></div></figure>
-  <figure><figcaption><b class="is-device">Device</b></figcaption><div class="crop"><div class="whole"><img data-device alt="UI trên device"><i class="mark device"></i></div></div></figure>
+  <figure><figcaption><b class="is-device">Thiết bị</b></figcaption><div class="crop"><div class="whole"><img data-device alt="Giao diện trên thiết bị"><i class="mark device"></i></div></div></figure>
   <figure><figcaption><b>Chồng lên nhau</b><span class="num" data-alike hidden>Giống nhau <b></b></span></figcaption><div class="crop"><div class="whole"><img data-design alt=""><img class="over" data-device data-top alt="Hai ảnh chồng lên nhau" style="height:100%;opacity:.5"><svg class="over marks" viewBox="0 0 {{ s.look.width }} {{ s.look.height }}" preserveAspectRatio="none" aria-hidden="true">{% for x, y, w, h in s.look.marks %}<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" rx="{{ s.look.height / 100 }}"/>{% endfor %}</svg></div></div>
-    <div class="toolbar"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn UI device</span><span>Hiện UI device</span></button><button type="button" data-marks aria-pressed="true">Khoanh đỏ</button><label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh device">Device</label></div></figure>
+    <div class="toolbar"><button type="button" data-hide-device aria-pressed="false"><span>Ẩn giao diện thiết bị</span><span>Hiện giao diện thiết bị</span></button><button type="button" data-marks aria-pressed="true">Khoanh đỏ</button><label class="slider">Figma<input type="range" min="0" max="100" value="50" data-opacity aria-label="Độ trong suốt của ảnh thiết bị">Thiết bị</label></div></figure>
 </div></template>
 {% endif %}
 {% if findings %}
@@ -47,7 +47,7 @@
 {% if not standalone %}<div class="panel row approve" data-chosen hidden><b style="margin-right:auto">Đã chọn <span class="num" data-count></span> lỗi</b><div class="review">{% for value, label in [("bug", "Lỗi thật"), ("accepted", "Chấp nhận"), ("false_positive", "Báo nhầm")] %}<button type="button" data-review="{{ value }}">{{ label }}</button>{% endfor %}</div></div>{% endif %}
 {% elif not s.error %}<div class="notice good">Không có khác biệt nào vượt ngưỡng.</div>{% endif %}
 {% if s.good %}
-<details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-good"><summary><span class="sev good">PASS</span> <span class="count">{{ s.good|length }}</span></summary>{% for f in s.good %}{% include "_good.html" %}{% endfor %}</details>
+<details class="panel flush fold" data-fold="group" data-key="{{ s.screen_id }}-good"><summary><span class="sev good">đạt</span> <span class="count">{{ s.good|length }}</span></summary>{% for f in s.good %}{% include "_good.html" %}{% endfor %}</details>
 {% endif %}
 {% if not_checked %}
 <details class="panel" data-fold="group" data-key="{{ s.screen_id }}-not-checked"><summary><b>{{ not_checked|length }} mục không kiểm tra được</b>, không tính là đạt</summary>

@@ -74,7 +74,7 @@ async def connect(request: Request, project_id: int, s: S):
         raise UserError("Địa chỉ phải có dạng 192.168.1.50:5555.")
     said = await asyncio.to_thread(lambda: request.app.state.device_factory(address).connect())
     if address not in await asyncio.to_thread(request.app.state.list_serials):
-        raise UserError(f"Không nối được {address}: {said or 'device không trả lời'}")
+        raise UserError(f"Không nối được {address}: {said or 'thiết bị không trả lời'}")
     book.restore(request.app.state.store, address)
     forget_devices(request)
     project.device = address
@@ -89,9 +89,9 @@ async def remove(request: Request, project_id: int, s: S):
     find(s, Project, project_id)
     serial = str((await request.form()).get("serial") or "")
     if not re.fullmatch(r"[\w.\-:]{1,100}", serial) or serial.startswith("-"):
-        raise UserError("Chưa chọn device.")
+        raise UserError("Chưa chọn thiết bị.")
     if busy := next(iter(running(s, serial)), None):
-        raise UserError(f"Device đang chạy run {busy.id}. Dừng run trước khi xóa device.")
+        raise UserError(f"Thiết bị đang chạy lần chạy {busy.id}. Dừng lần chạy trước khi xóa thiết bị.")
     if book.link(serial) == "Mạng":
         try:
             await asyncio.to_thread(lambda: request.app.state.device_factory(serial).disconnect())
@@ -111,7 +111,7 @@ async def restore(request: Request, project_id: int, s: S):
     find(s, Project, project_id)
     serial = str((await request.form()).get("serial") or "")
     if serial not in book.removed(request.app.state.store):
-        raise UserError("Chưa chọn device.")
+        raise UserError("Chưa chọn thiết bị.")
     if book.link(serial) == "Mạng":  # removing it ended the connection
         try:
             await asyncio.to_thread(lambda: request.app.state.device_factory(serial).connect())

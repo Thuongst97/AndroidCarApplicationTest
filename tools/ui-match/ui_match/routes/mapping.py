@@ -64,14 +64,14 @@ def mapping_page(request: Request, project_id: int, s: S, store: St, screen: str
             d = p.design
             is_new = in_flow and codegen.is_tag(d["id"]) and not lock.get(d.get("node_id"), {}).get("confirmed")
             taken = any(e["tag"] == d["id"] for n, e in lock.items() if n not in {x.get("node_id") for x in spec["elements"]})
-            note = ("Layer được vẽ lại trong Figma, dùng lại tag cũ" if taken else "Mới, cần xác nhận") if is_new else None
+            note = ("Lớp được vẽ lại trong Figma, dùng lại thẻ cũ" if taken else "Mới, cần xác nhận") if is_new else None
             pairs.append({"design_id": d["id"], "node_id": d.get("node_id"), "text": d["text"], "capture_id": p.capture and p.capture["id"],
                           "design_box": views.box(original_d[d["id"]], dw, dh),
                           "capture_box": p.capture and views.box(original_c[p.capture["id"]], w, h),
                           "confidence": p.confidence, "method": p.method, "note": note, **flags[d["id"]]})
             if p.capture is None and codegen.is_tag(d["id"]) and d["text"] and \
                     any(matching.normalize_text(e["text"]) == matching.normalize_text(d["text"]) for e in elements):
-                pairs[-1]["hint"] = "Device có chữ này. Có thể app chưa gắn testTag cho phần tử."
+                pairs[-1]["hint"] = "Thiết bị có chữ này. Có thể ứng dụng chưa gắn testTag cho phần tử."
         order = {"none": 0, "likely": 1, "sure": 2}
         pairs.sort(key=lambda p: (p["note"] is None, order[p["confidence"]]))
         used = {p["design_id"] for p in pairs}
@@ -160,7 +160,7 @@ def put_mapping(project_id: int, body: MappingIn, s: S, store: St):
                   "w": round(m.w * w / 100, 1), "h": round(m.h * h / 100, 1)} for m in body.masks]
     taken = [p.capture_id for p in body.pairs if p.capture_id]
     if twice := {x for x in taken if taken.count(x) > 1}:
-        raise UserError(f"“{sorted(twice)[0]}” đang được ghép với hai layer. Mỗi thành phần chỉ ghép một lần.")
+        raise UserError(f"“{sorted(twice)[0]}” đang được ghép với hai lớp. Mỗi thành phần chỉ ghép một lần.")
     pairs = [p.model_dump() for p in body.pairs]
     _confirm(s, project, screen, body.by, pairs, masks, waiting=bool(design and design.has_spec and not capture))
     s.commit()

@@ -12,7 +12,7 @@ from ..store import UserError
 from .device import DeviceError, DeviceInfo, TestRun
 from .repo import RepoConfig
 
-NO_TEST = "không tìm thấy test này trong src/androidTest hoặc src/test"
+NO_TEST = "không tìm thấy kiểm thử này trong src/androidTest hoặc src/test"
 SERIAL = "robolectric"  # stands where the serial of a device stands
 NAME = "Robolectric"
 VERSION = "4.18.1"
@@ -66,13 +66,13 @@ class Robolectric:
         """Each behaviour test, and why it did not pass."""
         def why(test: str) -> str | None:
             state, text = (self._results or {}).get(test, ("", NO_TEST))
-            return None if state == "PASS" else text or ("test bị bỏ qua" if state == "SKIP" else "test bị lỗi")
+            return None if state == "PASS" else text or ("kiểm thử bị bỏ qua" if state == "SKIP" else "kiểm thử bị lỗi")
         return {t: why(t) for t in self.behaviour}
 
     def pull_capture(self, package: str, user: str, screen_id: str) -> tuple[bytes, bytes]:
         files = [self.folder / "captures" / f"{screen_id}.{ext}" for ext in ("png", "json")]
         if missing := next((f for f in files if not f.is_file()), None):
-            raise DeviceError(f"Test đã chạy nhưng không có file {missing.name}.")
+            raise DeviceError(f"Kiểm thử đã chạy nhưng không có tệp {missing.name}.")
         return files[0].read_bytes(), files[1].read_bytes()
 
     def _write_sources(self) -> None:
@@ -99,7 +99,7 @@ class Robolectric:
         capture = self.folder / "src" / Path(*c.test_package.split(".")) / "UiMatchCapture.kt"
         text = capture.read_text(encoding="utf-8") if capture.is_file() else ""
         if ON_DEVICE not in text:
-            raise UserError("Chưa có file test được sinh, hoặc file đã cũ. Chạy ui-match gen trước.")
+            raise UserError("Chưa có tệp kiểm thử được sinh, hoặc tệp đã cũ. Chạy ui-match gen trước.")
         capture.write_text(text.replace(ON_DEVICE, HERE), encoding="utf-8")
         width, height, dpi = self.size
         w, h = round(width * 160 / dpi), round(height * 160 / dpi)

@@ -28,15 +28,15 @@ def doctor(start: Path, serials, store: Store | None) -> list[dict]:
 
     try:
         found = serials()
-        add("device", bool(found), ", ".join(found) or "Chưa có device. Chỉ Verify mới cần: cắm cáp hoặc mở emulator, rồi kiểm tra bằng adb devices.")
+        add("device", bool(found), ", ".join(found) or "Chưa có thiết bị. Chỉ nghiệm thu mới cần: cắm cáp hoặc mở máy ảo, rồi kiểm tra bằng adb devices.")
     except device.DeviceError as e:
         add("device", False, str(e))
     add("figma_token", bool(value := token.get(store)), token.where() if value else "Chưa có token. Chạy ui-match token.")
     java = bool(os.environ.get("JAVA_HOME") or shutil.which("java"))
-    add("java", java, "Có Java để build." if java else "Không thấy Java. Cài JDK, hoặc đặt JAVA_HOME.")
+    add("java", java, "Có Java để biên dịch." if java else "Không thấy Java. Cài JDK, hoặc đặt JAVA_HOME.")
     root = find_repo(start)
     if not root:
-        add("repo", False, "Không thấy ui-match/screens.yaml. Chạy trong repo của app, hoặc thêm --project.")
+        add("repo", False, "Không thấy ui-match/screens.yaml. Chạy trong kho mã của ứng dụng, hoặc thêm --project.")
         return rows
     try:
         config = load_config(root)
@@ -45,9 +45,9 @@ def doctor(start: Path, serials, store: Store | None) -> list[dict]:
         return rows
     wrapper = "gradlew.bat" if os.name == "nt" else "gradlew"
     if not (root / wrapper).is_file():
-        add("repo", False, f"Không thấy {wrapper} ở gốc repo.")
+        add("repo", False, f"Không thấy {wrapper} ở gốc kho mã.")
     elif not config.module_dir.is_dir():
-        add("repo", False, f"Không thấy thư mục của module {config.module}.")
+        add("repo", False, f"Không thấy thư mục của mô-đun {config.module}.")
     else:
         add("repo", True, str(root))
     return rows
@@ -84,7 +84,7 @@ def install_skill(root: Path, agents: list[str], folders: list[Path], agents_md:
     for folder in list(targets):
         for skill in sorted(p for p in SKILLS.iterdir() if (p / "SKILL.md").is_file()):
             if (folder / skill.name / "SKILL.md").exists() and not is_ours(folder / skill.name):
-                say(f"Giữ nguyên skill {skill.name} có sẵn trong {folder}, vì UI Match không tạo ra nó.")
+                say(f"Giữ nguyên kỹ năng {skill.name} có sẵn trong {folder}, vì UI Match không tạo ra nó.")
                 if skill.name == NAME:
                     del targets[folder]
                 continue

@@ -1,6 +1,6 @@
 {# What is not there yet, for the report and the chat. `todo`: evidence.missing_of(...) #}
 {% macro rows(todo) %}<ul class="todo-list">
-{% if todo.ui %}<li><b>Chưa implement UI:</b> {% for n in todo.ui %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
-{% if todo.tests %}<li><b>Test case chưa có test:</b> {% for x in todo.tests %}<span><code>{{ x.screen }}</code> {{ x.action }}</span>{% if not loop.last %}; {% endif %}{% endfor %}</li>{% endif %}
-{% if todo.cases %}<li><b>Chưa có test case hành vi:</b> {% for n in todo.cases %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
+{% if todo.ui %}<li><b>Chưa viết giao diện:</b> {% for n in todo.ui %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
+{% if todo.tests %}<li><b>Ca kiểm thử chưa viết:</b> {% for x in todo.tests %}<span><code>{{ x.screen }}</code> {{ x.action }}</span>{% if not loop.last %}; {% endif %}{% endfor %}</li>{% endif %}
+{% if todo.cases %}<li><b>Chưa có ca kiểm thử hành vi:</b> {% for n in todo.cases %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
 </ul>{% endmacro %}

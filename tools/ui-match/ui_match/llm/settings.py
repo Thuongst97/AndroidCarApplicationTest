@@ -1,12 +1,13 @@
 """Which model the chat uses. Everyone who opens the same web app shares it, like the Figma token.
 
-`company_llm.py` in the data folder wins: a class `CompanyLLM` there replaces everything else."""
+`company_llm.py` wins: a class `CompanyLLM` there replaces what the web app saved. It comes with the kit and is off until its URL is filled in."""
 from __future__ import annotations
 
 import importlib.util
 import inspect
 import io
 import json
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -41,28 +42,46 @@ def forget(store: Store) -> None:
             s.commit()
 
 
+def own_file(store: Store) -> Path | None:
+    """The file with the model of the company, when it is switched on."""
+    source = Path(__file__).resolve().parents[2] / "kit" / FILE  # when UI Match runs from its source
+    for path in (store.dir / FILE, Path(os.environ.get("UI_MATCH_LLM") or source)):
+        if path.is_file():
+            try:
+                if getattr(_load(path), "URL", True):
+                    return path
+            except Exception:  # noqa: BLE001  the chat says what is wrong with it
+                return path
+    return None
+
+
 def shown(store: Store) -> dict:
     """For the page. The key itself never leaves the server."""
     options = saved(store)
-    own = (store.dir / FILE).is_file()
-    return {"ready": own or bool(options), "own": own, "name": FILE if own else options.get("model", ""), "base_url": options.get("base_url", ""),
+    own = own_file(store)
+    return {"ready": bool(own or options), "own": bool(own), "file": str(own or ""), "name": FILE if own else options.get("model", ""), "base_url": options.get("base_url", ""),
             "model": options.get("model", ""), "has_key": bool(options.get("api_key"))}
 
 
 def create(store: Store) -> LLM | None:
     """None: no model is connected."""
-    options, path = saved(store), store.dir / FILE
-    if not path.is_file():
+    options, path = saved(store), own_file(store)
+    if not path:
         return OpenAICompatibleLLM(**options) if options else None
     return _own(path, options)
 
 
+def _load(path: Path):
+    spec = importlib.util.spec_from_file_location("ui_match_company_llm", path)
+    module = importlib.util.module_from_spec(spec)
+    module.__cached__ = None
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), module.__dict__)  # not from __pycache__: a quick change must count
+    return module
+
+
 def _own(path: Path, options: dict) -> LLM:
     try:
-        spec = importlib.util.spec_from_file_location("ui_match_company_llm", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        cls = module.CompanyLLM
+        cls = _load(path).CompanyLLM
         wanted = inspect.signature(cls).parameters
         return cls(**{k: v for k, v in options.items() if k in wanted})
     except Exception as e:  # any mistake in that file
@@ -73,7 +92,7 @@ def connect(store: Store, base_url: str, model: str, api_key: str = "", make=Ope
     """Tries the model, finds out what it can do, and saves it only when it answers."""
     base_url, model, before = base_url.strip().rstrip("/").removesuffix("/chat/completions"), model.strip(), saved(store)
     if not base_url.startswith(("http://", "https://")) or not model:
-        raise UserError("Điền địa chỉ (bắt đầu bằng http:// hoặc https://) và tên model.")
+        raise UserError("Điền địa chỉ (bắt đầu bằng http:// hoặc https://) và tên mô hình.")
     if not api_key.strip() and before.get("base_url") == base_url:  # never sent to another address
         api_key = before.get("api_key", "")
     options = {"base_url": base_url, "model": model, "api_key": api_key.strip()}
@@ -87,7 +106,28 @@ def connect(store: Store, base_url: str, model: str, api_key: str = "", make=Ope
             problem = problem or e
             if e.status is None or e.status in (401, 403, 404):
                 break
-    raise UserError(f"Không dùng được LLM này. {problem}" if problem else "LLM có trả lời nhưng không gọi được công cụ. Thử một model khác, lớn hơn.")
+    raise UserError(f"Không dùng được LLM này. {problem}" if problem else "LLM có trả lời nhưng không gọi được công cụ. Thử một mô hình khác, lớn hơn.")
+
+
+def check(store: Store) -> list[tuple[bool, str]]:
+    """For `ui-match llm`: what works with the model that is connected, one line each."""
+    path = own_file(store)
+    try:
+        llm = create(store)
+    except LLMError as e:
+        return [(False, str(e))]
+    if not llm:
+        return [(False, "Chưa kết nối LLM. Điền URL và MODEL trong company_llm.py, hoặc bấm “Kết nối LLM” trong ứng dụng web.")]
+    found = [(True, f"Đang dùng: {path or saved(store)['model']}")]
+    try:
+        words = llm.chat([Message("system", "Answer in one short sentence."), Message("user", "Say hello.")], []).text.strip()
+        found.append((bool(words), f"Trả lời: {words[:200]}" if words else "LLM trả lời rỗng. Xem lại read_answer."))
+        found.append((works(llm), "Gọi công cụ và xem ảnh" if llm.supports_images else "Gọi công cụ"))
+        if not found[-1][0]:
+            found.append((False, "Thử TOOLS = \"text\", hoặc IMAGES = False nếu LLM không xem được ảnh."))
+    except LLMError as e:
+        found.append((False, str(e)))
+    return found
 
 
 def works(llm: LLM) -> bool:

@@ -2,7 +2,7 @@
   <div class="tick">{% if not standalone %}<input type="checkbox" data-tick="{{ f.id }}" aria-label="Chọn lỗi {{ f.number }}">{% endif %}<button type="button" class="n" data-focus-finding="{{ f.id }}" aria-label="Phóng tới lỗi {{ f.number }}">{{ f.number }}</button></div>
   <div class="what"><b class="mono">{{ f.element_id }}</b>{% if f.label and f.check != "text" %} <span class="small muted">“{{ f.label|truncate(32) }}”</span>{% endif %}<div><span class="sev {{ f.severity }}">{{ {"high": "Cao", "medium": "Vừa", "low": "Thấp"}[f.severity] }}</span>, {{ f.check_text }}{% if f.is_new %} <span class="state">MỚI</span>{% endif %}</div>{% if f.note %}<div class="small" style="color:var(--error)">{{ f.note|t }}</div>{% endif %}</div>
   <div>
-    <dl class="values num"><div><dt>Figma</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.expected_css }}"></span>{% endif %}{{ f.expected_text }}</dd></div><div><dt>Device</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.actual_css }}"></span>{% endif %}{{ f.actual_text }}</dd></div>{% if f.delta_text %}<div><dt>Khác nhau</dt><dd class="delta">{{ f.delta_text }}</dd></div>{% endif %}</dl>
+    <dl class="values num"><div><dt>Figma</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.expected_css }}"></span>{% endif %}{{ f.expected_text }}</dd></div><div><dt>Thiết bị</dt><dd>{% if f.is_color %}<span class="swatch" style="background:{{ f.actual_css }}"></span>{% endif %}{{ f.actual_text }}</dd></div>{% if f.delta_text %}<div><dt>Khác nhau</dt><dd class="delta">{{ f.delta_text }}</dd></div>{% endif %}</dl>
   </div>
   {% if f.area %}{{ m.closer_button(f) }}{% else %}<span></span>{% endif %}
   <div>

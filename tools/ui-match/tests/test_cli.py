@@ -89,7 +89,7 @@ def test_a_failed_build_stops_every_device(ui, monkeypatch):
 
     def broken(self, config, clean):
         tries.append(1)
-        raise UserError("Build không thành công. Xem log của run.")
+        raise UserError("Biên dịch không thành công. Xem nhật ký của lần chạy.")
     monkeypatch.setattr(runner.Execution, "_build", broken)
     assert ui("run", "--build", "--all-devices")[0] == 2
     assert len(tries) == 1

@@ -32,9 +32,9 @@ EXPECTED = (UserError, DeviceError, FigmaError, normalize.SizeMismatch)
 def create_run(s: Session, project: Project, screens: list[Screen], *, kind="compare", source="existing", serial=None,
                build=False, fix_round=0, batch: int | None = None) -> Run:
     if not screens:
-        raise UserError("Chưa chọn screen nào.")
+        raise UserError("Chưa chọn màn hình nào.")
     if source == "compose" and not serial:
-        raise UserError("Chưa chọn device để chạy Compose test.")
+        raise UserError("Chưa chọn thiết bị để chạy kiểm thử Compose.")
     if source == "compose":
         config = config_of(project)
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
@@ -137,7 +137,7 @@ class Execution:
                 if s.get(Run, self.run_id).cancel:
                     raise Cancelled
             if not told:
-                self.say("Device đang bận với run khác, chờ đến lượt.")
+                self.say("Thiết bị đang bận với lần chạy khác, chờ đến lượt.")
                 told = True
             time.sleep(0.5)
 
@@ -164,7 +164,7 @@ class Execution:
             s.add(run)
             s.commit()
             status = run.status
-        self.say(f"Xong: {status}.")
+        self.say({"PASS": "Xong: đạt.", "FAIL": "Xong: chưa đạt.", "CANCELLED": "Xong: đã dừng."}.get(status, "Xong: bị lỗi."))
         return status
 
     def _stop_rest(self, status: str, error: str | None) -> None:
@@ -233,16 +233,16 @@ class Execution:
 
         if run.serial == robolectric.SERIAL and does and not device.failed:
             results = self._behaviour = device.behaviour_results()
-            self.say(f"Test hành vi: {sum(not why for why in results.values())}/{len(results)} đạt")
+            self.say(f"Kiểm thử hành vi: {sum(not why for why in results.values())}/{len(results)} đạt")
             with self.store.session() as s:
-                if found := [f"Test hành vi chưa đạt: {does[test]}, {test}: {why}" for test, why in results.items() if why]:
+                if found := [f"Kiểm thử hành vi chưa đạt: {does[test]}, {test}: {why}" for test, why in results.items() if why]:
                     self._violation(s, s.get(Run, self.run_id), found)
 
         if run.kind == "verify":
             with self.store.session() as s:
                 broken = s.exec(select(RunScreen).where(RunScreen.run_id == self.run_id, RunScreen.status == "ERROR")).first()
             if broken:  # the result is certain, and these tests can take many minutes
-                self.say("Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.")
+                self.say("Bỏ qua các kiểm thử có sẵn, vì có màn hình bị lỗi khi chạy. Sửa lỗi đó rồi nghiệm thu lại.")
             elif run.serial == robolectric.SERIAL:
                 for task in config.unit_tests:
                     self._gradle(config, task)
@@ -274,7 +274,7 @@ class Execution:
             errors = [x for x in lines if x.startswith("e: ")] or lines[next((i for i, x in enumerate(lines) if "went wrong" in x), -15):]
             for x in errors[:20]:
                 self.say(x, "error")
-            raise UserError("Build không thành công. Xem log của run.")
+            raise UserError("Biên dịch không thành công. Xem nhật ký của lần chạy.")
 
     def _build_once(self, run: Run, config: RepoConfig) -> None:
         key = (str(self.store.engine.url), run.batch)
@@ -306,16 +306,16 @@ class Execution:
         for folder, source in self._apks(config):
             apks = sorted(folder.glob("*.apk"))
             if not apks:
-                return f"Chưa có APK trong {folder.relative_to(config.root).as_posix()}. UI Match build lại."
+                return f"Chưa có APK trong {folder.relative_to(config.root).as_posix()}. UI Match biên dịch lại."
             if apks[0].stat().st_mtime < max((p.stat().st_mtime for p in (config.root / source).rglob("*.kt")), default=0):
-                return f"{apks[0].name} cũ hơn code trong {source}. UI Match build lại."
+                return f"{apks[0].name} cũ hơn mã trong {source}. UI Match biên dịch lại."
         return None
 
     def _install(self, config: RepoConfig, device: Device) -> None:
         for folder, _ in self._apks(config):
             apks = sorted(folder.glob("*.apk"))
             if not apks:
-                raise UserError(f"Build xong nhưng không có APK trong {folder.relative_to(config.root).as_posix()}.")
+                raise UserError(f"Biên dịch xong nhưng không có APK trong {folder.relative_to(config.root).as_posix()}.")
             self.say(f"Cài {apks[0].name}")
             device.install(apks[0])
 
@@ -329,14 +329,14 @@ class Execution:
                 screen = s.get(Screen, rs.screen_id)
                 design = latest_design(s, screen.id)
                 if not design:
-                    raise UserError("Chưa có thiết kế cho screen này.")
+                    raise UserError("Chưa có thiết kế cho màn hình này.")
                 rs.design_id = design.id
                 if device:
                     capture = self._compose_capture(s, screen, project, config, code, device, user)
                 else:
                     capture = latest_capture(s, screen.id)
                     if not capture:
-                        raise UserError("Chưa có ảnh chụp từ device cho screen này.")
+                        raise UserError("Chưa có ảnh chụp từ thiết bị cho màn hình này.")
                     rs.code_hash = capture.code_hash
                 rs.capture_id = capture.id
                 compare_screen(self.store, s, project, s.get(Run, self.run_id), rs, screen, design, capture)
@@ -353,7 +353,7 @@ class Execution:
                 rs.status, rs.error = "ERROR", str(e) if expected else f"Lỗi trong UI Match: {type(e).__name__}: {e}"
                 s.add(rs)
                 s.commit()
-                self.say(f"{rs.name}: ERROR. {rs.error}", "error")
+                self.say(f"{rs.name}: lỗi. {rs.error}", "error")
 
     def _compose_capture(self, s: Session, screen: Screen, project: Project, config: RepoConfig, code: str, device: Device, user: str) -> Capture:
         declared = config.screen(screen.name)
@@ -363,12 +363,12 @@ class Execution:
         device.clear_capture(config.package, user, screen.name)
         result: TestRun = device.instrument(f"{config.package}.test", user, **{"class": test})
         if result.crash:  # a slow device can kill the app while it starts; a real crash happens again
-            self.say(f"{screen.name}: test bị dừng giữa chừng, chạy lại một lần. {result.crash[:200]}", "error")
+            self.say(f"{screen.name}: kiểm thử bị dừng giữa chừng, chạy lại một lần. {result.crash[:200]}", "error")
             result = device.instrument(f"{config.package}.test", user, **{"class": test})
         if result.problems:
-            raise DeviceError(f"Test không chạy được. {result.problems[0]}")
+            raise DeviceError(f"Kiểm thử không chạy được. {result.problems[0]}")
         if result.crash or result.results.get(test, ("",))[0] != "PASS":
-            raise DeviceError(f"Test không có kết quả: {result.crash or 'không tìm thấy test trong APK, cần build lại'}")
+            raise DeviceError(f"Kiểm thử không có kết quả: {result.crash or 'không tìm thấy kiểm thử trong APK, cần biên dịch lại'}")
         png, raw = device.pull_capture(config.package, user, screen.name)
         run = s.get(Run, self.run_id)
         return add_capture(self.store, s, screen, png, parse_capture(raw, screen.name), device=run.device, build=run.device_build, code_hash=code)
@@ -376,7 +376,7 @@ class Execution:
     def _existing_tests(self, project: Project, config: RepoConfig, device: Device, user: str, names: list[str]) -> None:
         for task in config.unit_tests:
             self._gradle(config, task)
-        self.say("Chạy các test có sẵn của repo")
+        self.say("Chạy các kiểm thử có sẵn của kho mã")
         generated = sorted({config.test_class(x) for x in config.screens})
         self._tests, self._beat = (0, len(project.known_tests), ""), 0
         self.tick()
@@ -386,15 +386,15 @@ class Execution:
         self.tick()
         with self.store.session() as s:
             row = s.get(Project, project.id)
-            self._behaviour = {t: None if status == "PASS" else why or "test bị lỗi" for t, (status, why) in result.results.items()}
+            self._behaviour = {t: None if status == "PASS" else why or "kiểm thử bị lỗi" for t, (status, why) in result.results.items()}
             passed = sorted(t for t, (status, _) in result.results.items() if status == "PASS")
             gone = [t for t in row.known_tests if t not in passed and result.results.get(t, ("",))[0] != "FAIL"]
-            found = [f"Test có sẵn bị lỗi: {p}" for p in result.problems]
-            found += [f"Test có sẵn đã bị xóa hoặc tắt: {t}" for t in gone]
+            found = [f"Kiểm thử có sẵn bị lỗi: {p}" for p in result.problems]
+            found += [f"Kiểm thử có sẵn đã bị xóa hoặc tắt: {t}" for t in gone]
             found += cases.problems(row, config, names, set(passed))
             if result.crash:
-                found.append(f"Test có sẵn không chạy hết: {result.crash}")
-            self.say(f"Test có sẵn: {len(passed)}/{len(result.results)} đạt")
+                found.append(f"Kiểm thử có sẵn không chạy hết: {result.crash}")
+            self.say(f"Kiểm thử có sẵn: {len(passed)}/{len(result.results)} đạt")
             if found:
                 self._violation(s, s.get(Run, self.run_id), found)
             else:
@@ -564,7 +564,7 @@ def carry_review(s: Session, f: Finding) -> None:
     elif f.check == "region":
         f.note = "Vùng này đã được duyệt, nhưng nay đã khác."
     else:
-        f.note = f"Đã được duyệt khi device là {seen['actual']}{f.unit or ''}, nay giá trị đã đổi."
+        f.note = f"Đã được duyệt khi thiết bị là {seen['actual']}{f.unit or ''}, nay giá trị đã đổi."
 
 
 def review(s: Session, f: Finding, status: str, by: str, reason: str) -> None:
@@ -592,7 +592,7 @@ def forget_screen(store: Store, s: Session, screen: Screen) -> list[Path]:
     rows = s.exec(select(RunScreen).where(RunScreen.screen_id == screen.id)).all()
     runs = [s.get(Run, i) for i in dict.fromkeys(r.run_id for r in rows)]
     if any(not r.finished and (r.status == "QUEUED" or r.heartbeat > time.time() - STALE_S) for r in runs):
-        raise UserError(f"{screen.name} đang được chạy test. Chờ xong hoặc dừng run rồi xóa.")
+        raise UserError(f"{screen.name} đang được chạy kiểm thử. Chờ xong hoặc dừng lần chạy rồi xóa.")
     files = [f for r in rows for f in (*(store.run_file(r.run_id, r.id, x) for x in ("design", "device", "diff")), look_file(store, r))]
     ids = [r.id for r in rows]
     s.execute(delete(Finding).where(Finding.run_screen_id.in_(ids)))
@@ -612,7 +612,7 @@ def delete_project(store: Store, s: Session, project: Project) -> None:
     s.execute(text("UPDATE project SET title = title WHERE id = :id"), {"id": project.id})
     runs = s.exec(select(Run).where(Run.project_id == project.id)).all()
     if any(r.status == "QUEUED" or r.status == "RUNNING" and r.heartbeat > time.time() - STALE_S for r in runs):
-        raise UserError("Project đang có run chưa xong. Chờ xong hoặc dừng run rồi xóa.")
+        raise UserError("Dự án đang có lần chạy chưa xong. Chờ xong hoặc dừng lần chạy rồi xóa.")
     screen_ids = [x.id for x in s.exec(select(Screen).where(Screen.project_id == project.id))]
     run_ids = [r.id for r in runs]
     designs, captures = ([x.id for x in s.exec(select(table).where(table.screen_id.in_(screen_ids)))] for table in (Design, Capture))

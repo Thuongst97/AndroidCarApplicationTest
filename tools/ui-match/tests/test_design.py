@@ -177,7 +177,7 @@ def test_a_token_that_cannot_ask_for_the_version(app):
     app.fake.meta = False
     seen = app("updates")
     assert not seen["quick_check"] and seen["changed"] is False and "file_metadata:read" in app.err
-    assert "file Figma khác" in app("updates", LINK.replace("FILE", "OTHER"), code=2)
+    assert "tệp Figma khác" in app("updates", LINK.replace("FILE", "OTHER"), code=2)
 
 
 def test_edited_again_between_looking_and_taking(app):
@@ -195,10 +195,10 @@ def test_the_page(app):
     app.fake.edit(lambda s: s[0]["children"][2].update(characters="Level 2"))
     assert web.post("/projects/1/designs/updates").json()["url"] == "/projects/1/designs"
     text = web.get("/projects/1/designs", headers=html).text
-    assert "Design đã đổi" in text and "Sửa test" in text and "Level 3 → Level 2" in text
+    assert "Bản thiết kế đã đổi" in text and "Sửa kiểm thử" in text and "Level 3 → Level 2" in text
     assert web.post("/projects/1/designs/updates/apply").status_code == 400
     assert web.post("/projects/1/designs/updates/apply", data={"screen": "seat_heating"}).status_code == 200
-    assert "Mọi màn hình đang dùng design mới nhất" in web.get("/projects/1/designs", headers=html).text
+    assert "Mọi màn hình đang dùng bản thiết kế mới nhất" in web.get("/projects/1/designs", headers=html).text
 
 
 # ---- Icons and pictures ----------------------------------------------------------------------------------
@@ -272,5 +272,5 @@ def test_vector_drawables():
 def test_without_screens(store, tmp_path):
     from ui_match.services import start, workflow
     config, _ = start.declare(new_app(tmp_path), "FILE", [])
-    with store.session() as s, pytest.raises(UserError, match="chưa có screen"):
+    with store.session() as s, pytest.raises(UserError, match="chưa có màn hình"):
         design.check(store, workflow.open_repo(store, s, config.root), None)

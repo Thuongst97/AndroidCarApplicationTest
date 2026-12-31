@@ -24,8 +24,8 @@ def open_repo(store: Store, s: Session, root: Path) -> Project:
     config = load_config(root)
     project = project_by_name(s, config.project)
     if project and project.repo_dir and Path(project.repo_dir) != config.root and Path(project.repo_dir).is_dir():  # a folder that was moved keeps its project
-        raise UserError(f"Project “{config.project}” đang gắn với repo khác: {project.repo_dir}. "
-                        "Dùng --data để có database riêng cho repo này.")
+        raise UserError(f"Dự án “{config.project}” đang gắn với kho mã khác: {project.repo_dir}. "
+                        "Dùng --data để có cơ sở dữ liệu riêng cho kho mã này.")
     first_time = project is None or project.repo_dir is None
     project = project or create_project(s, config.project)
     project.repo_dir, project.package, project.figma_file = str(config.root), config.package, config.figma_file
@@ -86,9 +86,9 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
     """`chosen`: screen name -> Figma node id. Downloads everything first: all frames, or nothing."""
     key = file_key or project.figma_file
     if not key:
-        raise UserError("Project chưa có link file Figma.")
+        raise UserError("Dự án chưa có liên kết tệp Figma.")
     if not chosen:
-        raise UserError("Chưa chọn frame nào.")
+        raise UserError("Chưa chọn khung nào.")
     nodes = list(dict.fromkeys(chosen.values()))
     frames, images = client.screens(key, nodes, capture_scale(store, s, project))
     config = config_of(project)
@@ -123,11 +123,11 @@ def sync(store: Store, s: Session, project: Project, client: figma.FigmaClient, 
 def gen(s: Session, project: Project) -> list[str]:
     config = config_of(project)
     if not config:
-        raise UserError("Project này chưa gắn với repo có ui-match/screens.yaml.")
+        raise UserError("Dự án này chưa gắn với kho mã có ui-match/screens.yaml.")
     # Writing a new lock on top of an edited one would make the edit look legitimate.
     if project.lock_hash != config.lock_hash():
-        raise UserError("ui-match.lock.json đã bị sửa ngoài UI Match. Khôi phục file từ Git, "
-                        "hoặc bấm “Nạp lại từ repo” trong Cài đặt nếu thay đổi này đến từ đồng nghiệp.")
+        raise UserError("ui-match.lock.json đã bị sửa ngoài UI Match. Khôi phục tệp từ Git, "
+                        "hoặc bấm “Nạp lại từ kho mã” trong Cài đặt nếu thay đổi này đến từ đồng nghiệp.")
     _, changed = codegen.gen(config)
     project.lock_hash = config.lock_hash()
     s.add(project)
@@ -141,7 +141,7 @@ def review_cases(store: Store, s: Session, project: Project, screen: Screen, by:
     config = config_of(project)
     rows = cases.behaviour(config, screen.name) if config else []
     if seen != cases.content_hash(rows):
-        raise UserError("Test case đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
+        raise UserError("Ca kiểm thử đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
     approved = cases.review(project, screen.name, rows, by, notes, auto)
     s.add(project)
     if not config or not config.screen(screen.name):

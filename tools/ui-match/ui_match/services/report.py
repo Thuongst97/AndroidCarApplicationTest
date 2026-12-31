@@ -18,7 +18,7 @@ from .compare_spec import CHECK_TEXT
 
 HERE = Path(__file__).resolve().parent.parent
 BASE_URL = os.environ.get("UI_MATCH_URL", "http://127.0.0.1:8000")
-SOURCE_TEXT = {"compose": "Lấy UI từ Compose test", "existing": "Dùng ảnh đã chụp"}
+SOURCE_TEXT = {"compose": "Lấy giao diện từ kiểm thử Compose", "existing": "Dùng ảnh đã chụp"}
 
 
 def when(at: datetime | None) -> str:
@@ -109,20 +109,20 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
     verified = screen.verified if screen.verified.get("run_id") == run.id else None
     hint = None
     if rs.status == "FAIL":
-        hint = "Chưa Verify được: còn lỗi mức Cao chưa duyệt hoặc điểm dưới ngưỡng."
+        hint = "Chưa nghiệm thu được: còn lỗi mức Cao chưa duyệt hoặc điểm dưới ngưỡng."
     elif needs_verify_run:
-        hint = "Muốn Verify thì chạy ui-match verify trước."
+        hint = "Muốn nghiệm thu thì chạy ui-match verify trước."
     elif run.status != "PASS":
-        hint = "Chưa Verify được vì run này chưa đạt."
+        hint = "Chưa nghiệm thu được vì lần chạy này chưa đạt."
     elif design and not design.has_spec:
-        hint = "Chỉ Verify được screen có spec Figma."
+        hint = "Chỉ nghiệm thu được màn hình có thông số Figma."
     return {
         "id": rs.id, "screen_id": rs.name, "result": rs.status, "error": rs.error, "pass_percent": views.number(rs.pass_percent),
         "score": views.score(rs.kind, rs.passed, rs.total, not_checked_count(rs)) if rs.kind else None,
         "reviewed_score": views.score(rs.kind, runner.adjusted(rs, findings), rs.total, 0) if rs.kind else None,
         **{f"{k}_url": image_url(rs, k) if has_images else None for k in ("design", "device", "diff")},
-        "design_label": f"Version {design.version}" if design else "",
-        "device_label": f"{capture.device or 'Device'}, {when(capture.created)}" if capture else "",
+        "design_label": f"Phiên bản {design.version}" if design else "",
+        "device_label": ", ".join(filter(None, (capture.device, when(capture.created)))) if capture else "",
         **{k: sum(f.severity == k for f in open_findings) for k in ("high", "medium", "low")},
         "new": sum(f.is_new and f.status not in runner.SETTLED for f in findings),
         "findings": shown, "causes": cause_views(findings, shown), "good": good_views(rs, like, findings),
@@ -149,7 +149,7 @@ def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None
             continue
         lines, seen, score = [], own["approved"], x["score"]
         if x["screen_id"] in e.get("missing", {}).get("ui", []):
-            lines.append(("bad", "Màn hình này chưa được implement, nên các khác biệt ở dưới là bình thường."))
+            lines.append(("bad", "Màn hình này chưa được viết giao diện, nên các khác biệt ở dưới là bình thường."))
         settled = x["reviewed_score"]["passed"] - score["passed"]
         lines.append(("ok" if x["result"] == "PASS" else "bad", f"Khớp {score['passed']}/{score['total']} giá trị với Figma: vị trí, cỡ, màu, chữ, ảnh. Điểm {score['percent']}%, cần {x['pass_percent']}%."))
         if x["high"] + x["medium"] + x["low"]:
@@ -159,22 +159,22 @@ def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None
         ran = [c for c in own["cases"] if c["result"]]
         good = sum(c["result"] == "PASS" for c in ran)
         if own["cases"]:
-            lines.append(("ok" if good == len(own["cases"]) else "bad" if good < len(ran) else "warn", f"{good}/{len(own['cases'])} test case hành vi đạt."))
+            lines.append(("ok" if good == len(own["cases"]) else "bad" if good < len(ran) else "warn", f"{good}/{len(own['cases'])} ca kiểm thử hành vi đạt."))
         guessed = sum(c["source"] == "assumed" for c in own["cases"])
         if guessed:
-            lines.append(("warn", f"{guessed} test case hành vi do agent tự đoán, Figma không nói rõ."))
+            lines.append(("warn", f"{guessed} ca kiểm thử hành vi do trợ lý tự đoán, Figma không nói rõ."))
         if score["not_checked"]:
             lines.append(("warn", f"{score['not_checked']} giá trị không kiểm tra được, xem lý do trong phần chi tiết."))
         lines += [("warn", w) for w in (seen or {}).get("warnings") or []]
-        lines.append(("ok", f"Test case do {seen['by']} duyệt.") if seen and not seen.get("auto") else ("warn", "Test case do agent tự duyệt, hãy nhìn ảnh Figma xem có đúng màn hình cần làm.") if seen else ("warn", "Chưa ai duyệt test case của màn hình này."))
+        lines.append(("ok", f"Ca kiểm thử do {seen['by']} duyệt.") if seen and not seen.get("auto") else ("warn", "Ca kiểm thử do trợ lý tự duyệt, hãy nhìn ảnh Figma xem có đúng màn hình cần làm.") if seen else ("warn", "Chưa ai duyệt ca kiểm thử của màn hình này."))
         x["proof"] = {"figma": own["figma"], "taken": when(datetime.strptime(own["taken"], "%Y-%m-%dT%H:%M:%SZ")) if own["taken"] else "", "lines": lines, "cases": own["cases"]}
     good, compared = sum(x["result"] == "PASS" for x in screens), [x for x in screens if x["score"]]
-    lines = [("ok" if e["link"] else "warn", "Ảnh mẫu và số đo lấy thẳng từ Figma, không ai nhập tay." if e["link"] else "Không có link Figma của design này trong repo."),
-             ("ok", "Ảnh app là UI Compose thật của code trong repo, do test chụp trong lần chạy này.")]
-    lines.append(("ok", "Build sạch. File test, số đo, ngưỡng và vùng che đúng như UI Match tạo và người dùng xác nhận.") if e["final"] and not run.violations else
-                 ("bad", "Kiểm tra lần cuối có vấn đề, xem phần màu đỏ ở trên.") if e["final"] else ("warn", "Đây là lần chạy thường. Chưa kiểm tra xem có ai sửa file test hay ngưỡng, nên chưa Verify được."))
+    lines = [("ok" if e["link"] else "warn", "Ảnh mẫu và số đo lấy thẳng từ Figma, không ai nhập tay." if e["link"] else "Không có liên kết Figma của bản thiết kế này trong kho mã."),
+             ("ok", "Ảnh ứng dụng là giao diện Compose thật của mã trong kho mã, do kiểm thử chụp trong lần chạy này.")]
+    lines.append(("ok", "Biên dịch sạch. Tệp kiểm thử, số đo, ngưỡng và vùng che đúng như UI Match tạo và người dùng xác nhận.") if e["final"] and not run.violations else
+                 ("bad", "Kiểm tra lần cuối có vấn đề, xem phần màu đỏ ở trên.") if e["final"] else ("warn", "Đây là lần chạy thường. Chưa kiểm tra xem có ai sửa tệp kiểm thử hay ngưỡng, nên chưa nghiệm thu được."))
     if e["here"]:
-        lines.append(("warn", "Vẽ trên máy tính bằng Robolectric. Font và cài đặt riêng của device thật chưa được kiểm tra."))
+        lines.append(("warn", "Vẽ trên máy tính bằng Robolectric. Phông chữ và cài đặt riêng của thiết bị thật chưa được kiểm tra."))
     return {"good": good, "all": len(screens), "link": e["link"], "lines": lines, "passed": sum(x["score"]["passed"] for x in compared), "total": sum(x["score"]["total"] for x in compared)}
 
 
@@ -203,10 +203,10 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
     capture = max((c for rs in rows if rs.capture_id and (c := s.get(Capture, rs.capture_id))), key=lambda c: c.width_px * c.height_px, default=None)
     versions = sorted({s.get(Design, rs.design_id).version for rs in rows if rs.design_id})
     seconds = round((run.finished - run.created).total_seconds()) if run.finished else None
-    facts = [("App", capture and capture.app), ("Device", run.device or (capture and capture.device)),
-             ("Build", run.device_build or (capture and capture.build)),
+    facts = [("Ứng dụng", capture and capture.app), ("Thiết bị", run.device or (capture and capture.device)),
+             ("Bản dựng", run.device_build or (capture and capture.build)),
              ("Màn hình", capture and f"{capture.width_px} × {capture.height_px} px, {capture.density_dpi} dpi"),
-             ("Version thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
+             ("Phiên bản thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
              ("Thời gian chạy", None if seconds is None else f"{seconds} giây" if seconds < 120 else f"{round(seconds / 60)} phút")]
     return {
         "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture), "missing": still(run),

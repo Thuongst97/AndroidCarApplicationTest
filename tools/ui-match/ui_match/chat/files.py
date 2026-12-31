@@ -21,9 +21,9 @@ def place(root: Path, path: str) -> Path:
     root = root.resolve()
     found = (root / str(path).replace("\\", "/").removeprefix("/")).resolve()
     if not found.is_relative_to(root) or found == root:
-        raise UserError(f"“{path}” nằm ngoài thư mục app.")
+        raise UserError(f"“{path}” nằm ngoài thư mục ứng dụng.")
     if SKIP & set(found.relative_to(root).parts) or SECRET.search(found.name):
-        raise UserError(f"Agent không được đọc hay sửa “{path}”.")
+        raise UserError(f"Trợ lý không được đọc hay sửa “{path}”.")
     return found
 
 
@@ -67,11 +67,11 @@ def search(root: Path, text: str, pattern: str = "", most: int = 60) -> dict:
 def read(root: Path, path: str, start: int = 1, lines: int = 400) -> dict:
     file = place(root, path)
     if not file.is_file():
-        raise UserError(f"Không có file “{path}”.")
+        raise UserError(f"Không có tệp “{path}”.")
     try:
         text = file.read_text(encoding="utf-8").splitlines()
     except UnicodeDecodeError:
-        raise UserError(f"“{path}” không phải file chữ.") from None
+        raise UserError(f"“{path}” không phải tệp chữ.") from None
     start = max(1, start)
     part = text[start - 1:start - 1 + max(1, lines)]
     return {"path": path, "from": start, "lines": len(text), "text": "\n".join(part)}
@@ -81,16 +81,16 @@ def protect(root: Path, file: Path, old: str | None, new: str) -> None:
     """The same rules as in the skill, but checked: the agent must not make its own exam easier."""
     path = file.relative_to(root.resolve()).as_posix()
     if path.startswith(OWNED):
-        raise UserError(f"“{path}” do UI Match quản lý, agent không được sửa.")
+        raise UserError(f"“{path}” do UI Match quản lý, trợ lý không được sửa.")
     if (root / "ui-match" / "screens.yaml").is_file():
         config = load_config(root)
         if file in codegen.generate(config, config.read_lock()):
-            raise UserError(f"“{path}” là file được sinh, agent không được sửa.")
+            raise UserError(f"“{path}” là tệp được sinh, trợ lý không được sửa.")
     if TESTS.search(f"/{path}"):
         def count(text, word):
             return len(re.findall(rf"@(?:[\w.]+\.)?{word}\b", text or ""))
         if count(new, "Test") < count(old, "Test") or any(count(new, w) > count(old, w) for w in ("Ignore", "Disabled")):
-            raise UserError("Agent không được xóa hay tắt test có sẵn.")
+            raise UserError("Trợ lý không được xóa hay tắt kiểm thử có sẵn.")
 
 
 def write(root: Path, path: str, text: str) -> dict:
@@ -108,8 +108,8 @@ def write(root: Path, path: str, text: str) -> dict:
 def edit(root: Path, path: str, old: str, new: str) -> dict:
     file = place(root, path)
     if not file.is_file():
-        raise UserError(f"Không có file “{path}”.")
+        raise UserError(f"Không có tệp “{path}”.")
     text, times = file.read_text(encoding="utf-8"), 0
     if not old or (times := text.count(old)) != 1:
-        raise UserError(f"Đoạn cần thay phải có đúng một lần trong “{path}”, hiện có {times} lần. Đọc lại file rồi thử lại.")
+        raise UserError(f"Đoạn cần thay phải có đúng một lần trong “{path}”, hiện có {times} lần. Đọc lại tệp rồi thử lại.")
     return write(root, path, text.replace(old, new))

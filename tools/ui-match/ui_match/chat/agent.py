@@ -10,7 +10,7 @@ from pathlib import Path
 
 from sqlmodel import select
 
-from ..i18n import current, t
+from ..i18n import current, language, t
 from ..llm import LLMError, Message, Reply, ToolCall
 from ..llm.base import parse_json_call
 from ..llm import settings as llm_settings
@@ -113,7 +113,7 @@ class Chats:
         with self._lock:
             chat = self._chat(chat_id)
             if chat.state == "working":
-                raise UserError("Agent đang làm. Bấm Dừng trước, rồi nhắn tiếp.")
+                raise UserError("Trợ lý đang làm. Bấm Dừng trước, rồi nhắn tiếp.")
             self._free(chat)
             item, again = self.pending(chat_id), False
             if item:
@@ -148,7 +148,7 @@ class Chats:
         """Two agents in one app would change the same files."""
         with self.store.session() as s:
             if chat.repo_dir and s.exec(select(Chat).where(Chat.state == "working", Chat.repo_dir == chat.repo_dir, Chat.id != chat.id)).first():
-                raise UserError("Một chat khác đang làm việc với app này. Chờ nó xong hoặc bấm Dừng ở đó.")
+                raise UserError("Một trò chuyện khác đang làm việc với ứng dụng này. Chờ nó xong hoặc bấm Dừng ở đó.")
 
     def stop(self, chat_id: int) -> None:
         with self._lock:
@@ -168,7 +168,7 @@ class Chats:
         with self._lock, self.store.session() as s:
             chat = s.get(Chat, chat_id)
             if chat.state == "working":
-                raise UserError("Agent đang làm. Bấm Dừng trước, rồi xóa.")
+                raise UserError("Trợ lý đang làm. Bấm Dừng trước, rồi xóa.")
             for item in s.exec(select(ChatItem).where(ChatItem.chat_id == chat_id)).all():
                 s.delete(item)
             s.flush()
@@ -178,24 +178,24 @@ class Chats:
     # ---- The work ------------------------------------------------------------------------------------------------
 
     def start(self, chat_id: int) -> None:
-        language = current.get()
+        chosen = current.get()
         self._stop.discard(chat_id)
         self._set(chat_id, state="working")
 
         def work():
-            current.set(language)  # the thread starts without the choice of the person
+            current.set(chosen)  # the thread starts without the choice of the person
             state = "stopped"
             try:
                 state = self._work(chat_id)
             except Stopped:
-                self._add(chat_id, role="assistant", text=t("Đã dừng. Nhắn “tiếp tục” khi muốn agent làm tiếp."), view={"kind": "stopped"})
+                self._add(chat_id, role="assistant", text="Đã dừng. Nhắn “tiếp tục” khi muốn trợ lý làm tiếp.", view={"kind": "stopped"})
             except harness.Stuck as e:
-                self._add(chat_id, role="assistant", text=t(f"Agent thử nhiều lần mà không đi tiếp được nên dừng lại: {t(str(e))}\n\nNhắn cho agent cách xử lý, hoặc để nó thử lại."), view={"kind": "stopped"})
+                self._add(chat_id, role="assistant", text=f"Trợ lý thử nhiều lần mà không đi tiếp được nên dừng lại: {e}\n\nNhắn cho trợ lý cách xử lý, hoặc để nó thử lại.", view={"kind": "stopped"})
             except LLMError as e:
-                self._add(chat_id, role="assistant", text=t(f"LLM không trả lời được: {e}"), view={"kind": "problem"})
+                self._add(chat_id, role="assistant", text=f"LLM không trả lời được: {e}", view={"kind": "problem"})
             except Exception as e:  # the chat must say what happened, not just end
                 log.exception("chat %s", chat_id)
-                self._add(chat_id, role="assistant", text=t(f"UI Match gặp lỗi: {type(e).__name__}: {e}"), view={"kind": "problem"})
+                self._add(chat_id, role="assistant", text=f"UI Match gặp lỗi: {type(e).__name__}: {e}", view={"kind": "problem"})
             self._finish_calls(chat_id)
             self._set(chat_id, state=state)
             if state == "waiting":
@@ -209,7 +209,7 @@ class Chats:
         """For tests: until nothing works any more."""
         end = time.monotonic() + seconds
         while (thread := self._threads.get(chat_id)) and (thread.is_alive() or self._chat(chat_id).state == "working") and time.monotonic() < end:
-            thread.join(0.05)
+            thread.join(0.05) if thread.ident else time.sleep(0.01)  # it is known a moment before it runs
 
     def _work(self, chat_id: int) -> str:
         llm = self.make_llm() or Guided(self._chat(chat_id).auto)
@@ -227,7 +227,7 @@ class Chats:
                 return "waiting"
             if not reply.tool_calls and not self._nudge(chat_id, reply, llm):
                 return "idle"
-        self._add(chat_id, role="assistant", text=t(f"Agent đã làm {STEPS} bước nên dừng lại để bạn xem. Nhắn “tiếp tục” để làm tiếp."))
+        self._add(chat_id, role="assistant", text=f"Trợ lý đã làm {STEPS} bước nên dừng lại để bạn xem. Nhắn “tiếp tục” để làm tiếp.", view={"kind": "stopped"})
         return "idle"
 
     def _nudge(self, chat_id: int, reply: Reply, llm) -> bool:
@@ -306,8 +306,8 @@ class Chats:
         calls = [ToolCall(c.name, c.args, f"{stamp}-{i}") for i, c in enumerate(reply.tool_calls)]  # models repeat ids, or have none
         text = reply.text.rsplit("</think>", 1)[-1].strip()
         if not text and not calls and any(x.view.get("reason") == "empty" for x in harness.turn_of(self._items(chat_id))):
-            text = t("LLM trả lời rỗng. Nhắn lại, hoặc thử một model khác.")
-        self._add(chat_id, role="assistant", text=text, args={"calls": [{"id": c.id, "name": c.name, "args": c.args} for c in calls]}, meta=getattr(reply, "meta", {}))
+            text = t("LLM trả lời rỗng. Nhắn lại, hoặc thử một mô hình khác.")
+        self._add(chat_id, role="assistant", text=text, args={"calls": [{"id": c.id, "name": c.name, "args": c.args} for c in calls]}, meta=getattr(reply, "meta", {}), **({"view": {"kind": "fixed"}} if isinstance(llm, Guided) else {}))
         rows = [self._add(chat_id, role="tool", name=c.name, call_id=c.id, args=c.args, status="running") for c in calls]
         for n, row in enumerate(rows):
             self._check(chat_id)
@@ -398,7 +398,7 @@ class Chats:
         with self._lock:
             chat = self._chat(chat_id)
             if chat.state == "working":
-                raise UserError("Agent đang làm. Bấm Dừng trước, rồi hoàn tác.")
+                raise UserError("Trợ lý đang làm. Bấm Dừng trước, rồi hoàn tác.")
             self._free(chat)
             back, left = self._undo(chat_id).run()
             short = [Path(p).name for p in left]
@@ -497,7 +497,9 @@ class Chats:
     def _state(self, chat: Chat, items: list[ChatItem], llm) -> str:
         """What is true right now, so that the model does not have to remember it."""
         about = [f"App folder: {chat.repo_dir or 'not chosen yet'}", f"Figma link: {chat.link or 'none yet'}", f"You can {'see' if llm.supports_images else 'NOT see'} pictures."]
-        about.append(f"Write the plan and your answers in the language of the person's last message. Their page is in {'Vietnamese' if current.get() == 'vi' else 'English'}.")
+        tongue = "Vietnamese" if language() == "vi" else "English"
+        about.append(f"The person chose {tongue}. Write everything that they read in {tongue} only, whatever language they or the design use: answers, plan, questions, options, "
+                     "`action` and `expected` of the behaviour cases. Do not mix languages. Names from the design and the code stay as they are.")
         about.append("Mode: END TO END. The person allowed you to approve: ask_review does it at once, and nobody stops you before the report. So look at every picture first and drop_screens what is not exactly one screen. "
                      "Ask nothing. Repair until PASS, then final_check. The person only reads the report and presses Verify." if chat.auto else "Mode: the person approves the test cases in the chat.")
         try:
@@ -509,7 +511,7 @@ class Chats:
                     about.append(f"Design last read: {design.load(config)['link'] or 'unknown'}")
                 about.append("Screens (state, next step): " + ("; ".join(f"{r['screen_id']}: {r['state']}, {r['next_step']}" for r in rows[:60]) or "none"))
         except (UserError, OSError, ValueError) as e:
-            about.append(f"The files of UI Match have a problem: {t(str(e))}")
+            about.append(f"The files of UI Match have a problem: {e}")
         if chat.plan:
             about.append("Plan: " + "; ".join(f"[{x['state']}] {x['text']}" for x in chat.plan))
         if run := next((x for x in reversed(items) if x.role == "tool" and x.view.get("kind") == "run"), None):

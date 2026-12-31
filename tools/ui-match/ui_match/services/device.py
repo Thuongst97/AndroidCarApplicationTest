@@ -96,7 +96,7 @@ class Device:
     def adb(self, *args: str, timeout: float = 60, **kw) -> Done:
         done = self._run(self.argv(*args), timeout=timeout, tick=self._tick, **kw)
         if done.timed_out:
-            raise DeviceError(f"Device {self.serial} không trả lời sau {timeout:g} giây (adb {args[0]}).")
+            raise DeviceError(f"Thiết bị {self.serial} không trả lời sau {timeout:g} giây (adb {args[0]}).")
         return done
 
     def shell(self, *args: str, timeout: float = 60) -> str:
@@ -179,7 +179,7 @@ class Device:
         """Android Automotive runs apps as user 10 or higher."""
         user = self.shell("am", "get-current-user")
         if not user.isdigit():
-            raise DeviceError(f"Không đọc được user hiện tại của device: {user[:200]}")
+            raise DeviceError(f"Không đọc được user hiện tại của thiết bị: {user[:200]}")
         return user
 
     def instrument(self, test_package: str, user: str, timeout: float = 300, on_test=None, **args: str) -> "TestRun":
@@ -205,7 +205,7 @@ class Device:
         for ext in ("png", "json"):
             done = self.adb("exec-out", "cat", f"{folder}/{screen_id}.{ext}", merge_errors=False)
             if done.code or not done.out or done.out.startswith(b"cat: "):
-                raise DeviceError(f"Test đã chạy nhưng không có file {screen_id}.{ext} trên device ({folder}).")
+                raise DeviceError(f"Kiểm thử đã chạy nhưng không có tệp {screen_id}.{ext} trên thiết bị ({folder}).")
             found.append(done.out)
         return found[0], found[1]
 
@@ -215,7 +215,7 @@ class Device:
         said = self.adb("root").text
         self.adb("wait-for-device")
         if self.shell("id", "-u") != "0":
-            raise DeviceError(f"App chạy ở user {user} nên cần adb root để lấy file, nhưng device từ chối: {said.strip()[:200]}")
+            raise DeviceError(f"Ứng dụng chạy ở user {user} nên cần adb root để lấy tệp, nhưng thiết bị từ chối: {said.strip()[:200]}")
 
 
 # ---- Parsers ---------------------------------------------------------------------------------------------

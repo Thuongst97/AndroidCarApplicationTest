@@ -72,9 +72,9 @@ def test_the_display_is_that_of_the_last_device(flow):
 
 @pytest.mark.parametrize("options, words", [
     ({"report": "FAILURE\tNo tag"}, "No tag"),
-    ({"report": "SKIPPED\t"}, "Test không có kết quả"),
+    ({"report": "SKIPPED\t"}, "Kiểm thử không có kết quả"),
     ({"files": False}, "climate_default.png"),
-    ({"code": 1}, "Build không thành công"),
+    ({"code": 1}, "Biên dịch không thành công"),
 ])
 def test_what_can_go_wrong(flow, options, words):
     flow.sync(), flow.gen()
@@ -115,11 +115,11 @@ def test_a_last_check_without_a_device(flow):
     assert ":app:clean" in calls[0] and ":app:testDebugUnitTest" in calls[1]
     assert run.evidence["final"] and run.evidence["here"] and view["proof"]["good"] == 1 and view["screens"][0]["can_verify"]
     lines = dict((text, kind) for kind, text in view["proof"]["lines"])
-    assert any("Build sạch" in x and kind == "ok" for x, kind in lines.items()) and any("Robolectric" in x and kind == "warn" for x, kind in lines.items())
+    assert any("Biên dịch sạch" in x and kind == "ok" for x, kind in lines.items()) and any("Robolectric" in x and kind == "warn" for x, kind in lines.items())
     generated = next((flow.root / "app/src/androidTest").rglob("UiMatchCapture.kt"))
     generated.write_text(generated.read_text(encoding="utf-8") + "// easier", encoding="utf-8")
     run, calls, view = check()
-    assert run.status == "FAIL" and not calls and "File được sinh đã bị sửa" in run.violations[0]
+    assert run.status == "FAIL" and not calls and "Tệp được sinh đã bị sửa" in run.violations[0]
 
 
 def test_on_the_command_line(ui, monkeypatch):  # noqa: F811
@@ -177,7 +177,7 @@ def test_the_behaviour_tests_run_too(flow):
     with_behaviour(flow)
     test = "com.example.climate.ClimateScreenTest"
     run, calls = preview(flow, more=f"{test}#tapUp\tSUCCESS\t\n{test}#tapDown\tSUCCESS\t\n")
-    assert run.status == "PASS" and not run.violations and "Test hành vi: 2/2 đạt" in said(flow, run)
+    assert run.status == "PASS" and not run.violations and "Kiểm thử hành vi: 2/2 đạt" in said(flow, run)
     assert f"{test}.tapUp" in calls[0], "the case without a test is no failure"
     folder = flow.root / "app/build/ui-match-robolectric"
     assert {"ClimateScreenTest.kt", "Robot.kt"} <= {p.name for p in (folder / "src").rglob("*.kt")}, "with what it imports"
@@ -190,7 +190,7 @@ def test_the_behaviour_tests_run_too(flow):
     assert report.run_json(flow.s, run)["violations"] == run.violations
     from test_web import Web
     text = Web(flow.store).get(f"/runs/{run.id}/report").text
-    assert "Có test hành vi chưa đạt" in text and "Verify không đạt" not in text
+    assert "Có kiểm thử hành vi chưa đạt" in text and "Nghiệm thu không đạt" not in text
 
 
 def test_a_broken_build_is_tried_once(flow):

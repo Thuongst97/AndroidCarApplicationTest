@@ -130,7 +130,7 @@ def find_repo(start: Path) -> Path | None:
 def load_config(root: Path) -> RepoConfig:
     path = root / "ui-match" / "screens.yaml"
     if not path.is_file():
-        raise UserError(f"Không có file {path}.")
+        raise UserError(f"Không có tệp {path}.")
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
@@ -147,7 +147,7 @@ def load_config(root: Path) -> RepoConfig:
     def folder(key: str, default: str) -> str:
         value = need(android, key, optional=True, where="android.") or default
         if not (root / value).resolve().is_relative_to(root.resolve()):
-            raise UserError(f"screens.yaml: android.{key} phải nằm trong repo.")
+            raise UserError(f"screens.yaml: android.{key} phải nằm trong kho mã.")
         return value
 
     android = data.get("android") if isinstance(data, dict) else None

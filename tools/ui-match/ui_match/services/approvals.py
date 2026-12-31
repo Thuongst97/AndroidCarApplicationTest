@@ -43,7 +43,7 @@ def unapproved(p: Project, screens: list[Screen]) -> list[str]:
         if seen is None and not screen.mapping and not screen.masks:
             continue
         if seen is None or seen["hash"] != digest(screen_part(screen)):
-            found.append(f"Vùng che hoặc mapping của {screen.name} đã đổi mà chưa có người xác nhận.")
+            found.append(f"Vùng che hoặc phần ghép của {screen.name} đã đổi mà chưa có người xác nhận.")
     return found
 
 

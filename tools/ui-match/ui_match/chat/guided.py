@@ -5,15 +5,14 @@ from __future__ import annotations
 import json
 import re
 
-from ..i18n import t
 from ..llm import LLM, Message, Reply, ToolCall
 from ..services import pick, start
 from .tools import OLD
 
 LINK = re.compile(r"https?://(?:[\w-]+\.)?figma\.com/\S+")
-RUN = re.compile(r"(?i)\b(chạy|chay|run|test|so sánh|compare|kiểm tra|check)\b")
+RUN = re.compile(r"(?i)\b(chạy|chay|lần chạy|kiểm thử|so sánh|compare|kiểm tra|check)\b")
 GO_ON = re.compile(r"(?i)^\W*(tiếp|tiep|tiếp tục|làm tiếp|continue|go on|go|ok|oke|okay|làm đi|lam di)\b")
-STEPS = ("Đọc design và nhận ra các màn hình", "Lấy ảnh mẫu, tạo test case", "Lấy icon và ảnh", "Bạn duyệt ảnh và test case", "Chạy test, so với Figma")
+STEPS = ("Đọc bản thiết kế và nhận ra các màn hình", "Lấy ảnh mẫu, tạo ca kiểm thử", "Lấy biểu tượng và ảnh", "Bạn duyệt ảnh và ca kiểm thử", "Chạy kiểm thử, so với Figma")
 MOST = 40
 NOT_DONE, STOPPED = "Not done.", "Stopped before it was finished."  # results of calls that never ran
 
@@ -28,7 +27,7 @@ class Guided(LLM):
         said = [(i, m.text) for i, m in enumerate(messages) if m.role == "user"]
         begin, kind = next(((i, "design" if LINK.search(x) else "run") for i, x in reversed(said) if LINK.search(x) or RUN.search(x)), (None, None))
         if begin is None or said[-1][0] != begin and not GO_ON.search(said[-1][1]) and not any(m.role == "tool" for m in messages[said[-1][0]:]):
-            return Reply(t(HELP))
+            return Reply(HELP)
         names = {c.id: c.name for m in messages[begin:] for c in m.tool_calls}
         done: dict[str, str] = {}
         for i, m in enumerate(messages):
@@ -41,12 +40,12 @@ class Guided(LLM):
 
     def step(self, tool: str, at: int, **args) -> Reply:
         """With the plan, so that the person sees where it is."""
-        plan = {"steps": [{"text": t(x), "state": "done" if i < at else "now" if i == at else "todo"} for i, x in enumerate(self.steps, len(STEPS) - len(self.steps))]}
+        plan = {"steps": [{"text": (x), "state": "done" if i < at else "now" if i == at else "todo"} for i, x in enumerate(self.steps, len(STEPS) - len(self.steps))]}
         return Reply(tool_calls=[ToolCall("plan", plan, f"plan-{tool}"), ToolCall(tool, args, f"do-{tool}")])
 
     def finish(self, text: str, whole: bool = False) -> Reply:
         """The last words. The plan is complete only when everything ran."""
-        self.last_plan = [{"text": t(x), "state": "done"} for x in self.steps] if whole else None
+        self.last_plan = [{"text": (x), "state": "done"} for x in self.steps] if whole else None
         return Reply(text)
 
     def design(self, done: dict[str, str], link: str) -> Reply:
@@ -66,7 +65,7 @@ class Guided(LLM):
             if name in done and value(done[name]) is None:
                 return Reply(done[name])
         if not chosen and read["case"] == "new":
-            return Reply(t("Không thấy frame nào có cỡ của một màn hình trong link này. Gửi link của trang hoặc của frame lớn chứa các màn hình, hoặc chọn bằng tay ở trang Thiết kế."))
+            return Reply("Không thấy khung nào có cỡ của một màn hình trong liên kết này. Gửi liên kết của trang hoặc của khung lớn chứa các màn hình, hoặc chọn bằng tay ở trang Thiết kế.")
         if (chosen or changed) and "export_assets" not in done:
             return self.step("export_assets", 2)
         if "ask_review" not in done:
@@ -90,23 +89,22 @@ class Guided(LLM):
             if ran is None:
                 return Reply(done["run_tests"])
             count = {k: sum(x["result"] == k for x in ran["screens"]) for k in ("PASS", "FAIL", "ERROR")}
-            parts.append(t(f"Đã chạy {len(ran['screens'])} màn hình: {count['PASS']} PASS, {count['FAIL']} FAIL, {count['ERROR']} lỗi."))
+            parts.append(f"Đã chạy {len(ran['screens'])} màn hình: {count['PASS']} đạt, {count['FAIL']} chưa đạt, {count['ERROR']} lỗi.")
             if count["FAIL"]:
-                parts.append(t("Bấm vào từng màn hình ở trên để xem chỗ khác nhau."))
+                parts.append("Bấm vào từng màn hình ở trên để xem chỗ khác nhau.")
             if self.auto and ran["result"] == "PASS":
                 if "final_check" not in done:
                     return self.step("final_check", 4)
                 if value(done["final_check"]) and value(done["final_check"])["result"] == "PASS":
-                    parts.append(t("Đã kiểm tra lần cuối. Mở báo cáo ở trên để xem bằng chứng rồi bấm Verify."))
+                    parts.append("Đã kiểm tra lần cuối. Mở báo cáo ở trên để xem bằng chứng rồi bấm nghiệm thu.")
         if new:
-            parts.append(t(f"{len(new)} màn hình chưa có UI trong app: {', '.join(new[:12])}. Để agent tự viết test và code Compose thì cần kết nối LLM."))
+            parts.append(f"{len(new)} màn hình chưa có giao diện trong ứng dụng: {', '.join(new[:12])}. Để trợ lý tự viết kiểm thử và mã Compose thì cần kết nối LLM.")
         if edit:
-            parts.append(t(f"Có góp ý cho {', '.join(edit[:12])}. Sửa theo góp ý cần LLM đọc hiểu, hoặc chọn lại frame ở trang Thiết kế."))
-        return self.finish("\n\n".join(parts) or t("Mọi thứ đã khớp, không có gì phải làm."), whole=not new and not edit and "run_tests" in done)
+            parts.append(f"Có góp ý cho {', '.join(edit[:12])}. Sửa theo góp ý cần LLM đọc hiểu, hoặc chọn lại khung ở trang Thiết kế.")
+        return self.finish("\n\n".join(parts) or ("Mọi thứ đã khớp, không có gì phải làm."), whole=not new and not edit and "run_tests" in done)
 
 
-HELP = ("Dán link Figma vào đây: agent đọc design, tự nhận ra các màn hình, lấy ảnh mẫu và tạo test case, rồi đưa ảnh cho bạn duyệt. "
-        "Nhắn “chạy test” để so lại các màn hình đã có với Figma. Muốn nói chuyện tự do và để agent viết code Compose thì bấm “Kết nối LLM”.")
+HELP = "Dán liên kết Figma vào đây, hoặc nhắn “chạy kiểm thử”. Muốn trợ lý viết mã thì bấm “Kết nối LLM”."
 
 
 def value(text: str) -> dict | None:

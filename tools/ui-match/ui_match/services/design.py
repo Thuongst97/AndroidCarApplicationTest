@@ -126,11 +126,11 @@ def check(store: Store, project: Project, client, link: str | None = None, fresh
     """Changes nothing in the repository. {changed, screens: [...], new: [...]}. Without `fresh`: with what was read last."""
     config = workflow.config_of(project)
     if not config or not config.screens:
-        raise UserError("Repo chưa có screen nào để so với design mới.")
+        raise UserError("Kho mã chưa có màn hình nào để so với bản thiết kế mới.")
     known, link = load(config), link or load(config)["link"]
     key = config.figma_file
     if link and figma.parse_link(link)[0] != key:
-        raise UserError("Link này là của file Figma khác. Mỗi repo dùng một file Figma.")
+        raise UserError("Liên kết này là của tệp Figma khác. Mỗi kho mã dùng một tệp Figma.")
     version = client.version(key) if fresh else None
     report = {"schema_version": 1, "link": link, "version": version, "quick_check": version is not None}
     if version and version == known["version"]:
@@ -223,7 +223,7 @@ def apply(store: Store, s: Session, project: Project, client, chosen: dict[str, 
     if project.lock_hash != config.lock_hash():
         workflow.gen(s, project)  # says what is wrong
     if unknown := next((n for n in chosen if not config.screen(n)), None):
-        raise UserError(f"Không có screen “{unknown}” trong project {project.name}.")
+        raise UserError(f"Không có màn hình “{unknown}” trong dự án {project.name}.")
     path, lock = config.dir / "screens.yaml", config.read_lock()
     text, before = path.read_text(encoding="utf-8"), {n: codegen.read_spec(config, n) for n in chosen}
     looks = load(config)["screens"]
@@ -269,7 +269,7 @@ def update(store: Store, s: Session, project: Project, client, chosen: dict[str,
     rows = {r["screen_id"]: r for r in check(store, project, client, link, fresh=fresh)["screens"]}
     chosen = {n: node or (r["figma_node"] if (r := rows.get(n)) and r["status"] != "gone" else None) for n, node in chosen.items()}
     if lost := next((n for n, node in chosen.items() if not node and n in rows), None):
-        raise UserError(f"{lost} không còn trong Figma. Chọn frame khác bằng --apply {lost}=<node id>.")
+        raise UserError(f"{lost} không còn trong Figma. Chọn khung khác bằng --apply {lost}=<node id>.")
     done = apply(store, s, project, client, chosen)
     left = check(store, project, client, link, fresh=False)
     if not left["changed"]:

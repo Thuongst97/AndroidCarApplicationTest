@@ -50,6 +50,17 @@ def test_every_template_and_script_is_translated():
         assert not left, path.name
 
 
+# Names and terms that are the same in both languages are not here.
+ENGLISH = re.compile(r"(?<![-./_:])\b(report|screens?|project|repo|app|device|design|frame|layer|link|agent|plan|flow|pipeline|verify|tests?|test case|build|file|icon|popup|plugin|run|sync|approve|reject|code)\b(?![-/_]|\.\w)", re.I)
+
+
+def test_vietnamese_texts_have_no_english_words():
+    texts = [vi for part in i18n.catalog().values() for vi in part if VIETNAMESE.search(vi)]
+    texts = [re.sub(r"<code>.*?</code>|`.*?`|Copy link to selection|Import plugin from manifest|{{.*?}}|<[^>]*>|“[^”]*”|\w+\.yaml|git pull|task Gradle|--?[a-z-]+|ui-match \w+", " ", vi) for vi in texts]
+    mixed = [vi for vi in texts if ENGLISH.search(vi)]
+    assert not mixed
+
+
 def test_placeholders_match():
     c = i18n.catalog()
     for vi, en in c["messages"].items():
@@ -59,8 +70,8 @@ def test_placeholders_match():
 
 
 def test_values_and_nested_messages(english):
-    assert i18n.t("Không có screen “a” trong project này.") == "There is no screen “a” in this project."
-    assert i18n.t("Test không có kết quả: không tìm thấy test trong APK, cần build lại") == "The test gave no result: the test is not in the APK, rebuild it"
+    assert i18n.t("Không có màn hình “a” trong dự án này.") == "There is no screen “a” in this project."
+    assert i18n.t("Kiểm thử không có kết quả: không tìm thấy kiểm thử trong APK, cần biên dịch lại") == "The test gave no result: the test is not in the APK, rebuild it"
     assert i18n.t("home: PASS") == "home: PASS"
 
 

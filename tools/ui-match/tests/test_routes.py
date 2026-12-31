@@ -34,14 +34,14 @@ def test_a_mistake_in_a_browser_shows_a_page(web):
 
 def test_what_an_upload_must_fit_to(repo):
     p, spec = repo.id, figma.to_spec(figma_frame(), "climate", "F", "dp", None)
-    assert "của screen" in repo.upload(p, "other", spec=spec).json()["detail"]
-    assert "Figma token" in repo.upload(p, "climate_default").json()["detail"]
+    assert "của màn hình" in repo.upload(p, "other", spec=spec).json()["detail"]
+    assert "token Figma" in repo.upload(p, "climate_default").json()["detail"]
 
 
 def test_a_sync_from_the_page(web, monkeypatch):
     p = web.project(name="climate")
     r = web.post(f"/projects/{p}/designs/figma-sync", data={"file_key": "FILE", "node": ["1:1", "1:2"], "screen_1:1": "a", "screen_1:2": "a"})
-    assert r.status_code == 400 and "Hai frame" in r.json()["detail"]
+    assert r.status_code == 400 and "Hai khung" in r.json()["detail"]
     r = web.post(f"/projects/{p}/designs/figma-frames", data={"link": "https://www.figma.com/design/FILE1/x"}, headers=HTML)
     assert "Chưa có token" in r.text or r.status_code in (400, 404, 405)
 
@@ -49,7 +49,7 @@ def test_a_sync_from_the_page(web, monkeypatch):
 def test_a_capture_that_fails(web):
     p = web.project(name="climate")
     web.upload(p)
-    assert "Chưa chọn device" in web.post(f"/projects/{p}/captures", data={"screen_id": "climate"}).json()["detail"]
+    assert "Chưa chọn thiết bị" in web.post(f"/projects/{p}/captures", data={"screen_id": "climate"}).json()["detail"]
 
     def broken(*a, **k):
         raise device.DeviceError("màn hình đang chạy animation")
@@ -79,7 +79,7 @@ def test_a_picture_with_another_shape_is_a_warning(web):
     assert "Tỷ lệ ảnh khác" in web.get(f"/projects/{p}/designs").text
     small = figma.to_spec({**figma_frame(), "absoluteBoundingBox": {"x": 100, "y": 50, "width": 700, "height": 480}}, "climate", "F", "dp", None)
     web.upload(p, image=png(size=(700, 480)), spec=small)
-    assert "không khớp màn hình device" in web.get(f"/projects/{p}/designs").text
+    assert "không khớp màn hình thiết bị" in web.get(f"/projects/{p}/designs").text
 
 
 def test_a_small_picture_of_figma_is_a_warning_and_the_next_sync_replaces_it(flow):
@@ -106,7 +106,7 @@ def test_a_screen_without_a_design_is_not_in_the_list(web):
 
 def test_what_a_run_needs(web, repo):
     p = web.project(name="alone")
-    for data, words in (({"kind": "verify"}, "gắn với repo"), ({"source": "compose"}, "Chưa chọn device")):
+    for data, words in (({"kind": "verify"}, "gắn với kho mã"), ({"source": "compose"}, "Chưa chọn thiết bị")):
         r = web.post(f"/projects/{p}/runs", data=data)
         assert r.status_code == 400 and words in r.json()["detail"]
 
@@ -145,7 +145,7 @@ def test_a_repository_that_went_away_does_not_break_the_pages(repo):
     (repo.root / "ui-match/screens.yaml").write_text("project: [", encoding="utf-8")
     assert repo.get("/").status_code == 200
     r = repo.get(f"/projects/{repo.id}/reports")
-    assert r.status_code == 200 and "Không đọc được repo" in r.text
+    assert r.status_code == 200 and "Không đọc được kho mã" in r.text
 
 
 def test_a_repository_with_a_title_of_its_own(web, tmp_path):
@@ -156,7 +156,7 @@ def test_a_repository_with_a_title_of_its_own(web, tmp_path):
 def test_the_pipeline_says_what_is_next(repo):
     at = f"/projects/{repo.id}"
     text = repo.get(f"{at}/pipeline").text
-    assert "Xác nhận mapping" in text or "Đọc Figma" in text or "Duyệt test case" in text
+    assert "Xác nhận phần ghép" in text or "Đọc Figma" in text or "Duyệt ca kiểm thử" in text
     assert repo.post(f"{at}/reload-repo", follow_redirects=False).headers["location"].endswith("saved=1")
 
 
@@ -164,7 +164,7 @@ def test_settings_are_checked(repo):
     at = f"/projects/{repo.id}"
     assert repo.post(f"{at}/approve-config", data={"by": " "}).status_code == 400
     r = repo.post(f"{at}/settings", data={"frame_unit": "px"})
-    assert r.status_code == 400 and "density" in r.json()["detail"]
+    assert r.status_code == 400 and "mật độ" in r.json()["detail"]
 
 
 def test_false_alarms_are_counted(web):

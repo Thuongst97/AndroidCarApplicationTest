@@ -1,29 +1,29 @@
-# UI Match trong repo này
+# UI Match trong kho mã này
 
-UI Match so UI trên device với thiết kế Figma. Thư mục này dùng để cài UI Match lên máy của bạn. [English](README.md)
+UI Match so giao diện trên thiết bị với thiết kế Figma. Thư mục này dùng để cài UI Match lên máy của bạn. [English](README.md)
 
 ## Cài đặt
 
-1. Đặt thư mục `ui-match` này vào gốc repo của app Android, cạnh file `settings.gradle`.
+1. Đặt thư mục `ui-match` này vào gốc kho mã của ứng dụng Android, cạnh tệp `settings.gradle`.
 2. Chạy setup:
    - Windows: bấm đúp `ui-match\setup.bat`
    - macOS, Linux: `sh ui-match/setup.sh`
 
-Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra `adb` và Java, thêm skill cho GitHub Copilot
-(`.github/skills/`) và các agent khác của repo, rồi mở web app.
-Trang đầu tiên là khung chat: dán link Figma, agent làm phần còn lại. Để agent viết được code thì kết nối LLM, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Máy cần có Python 3.11 trở lên, JDK và Android SDK.
+Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra `adb` và Java, thêm kỹ năng cho GitHub Copilot
+(`.github/skills/`) và các trợ lý khác của kho mã, rồi mở ứng dụng web.
+Trang đầu tiên là khung trò chuyện: dán liên kết Figma, trợ lý làm phần còn lại. Để trợ lý viết được mã thì điền tệp `company_llm.py`, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Máy cần có Python 3.11 trở lên, JDK và Android SDK.
 
-Commit thư mục này và thư mục skill. Đồng nghiệp chỉ cần chạy setup một lần trên mỗi máy.
+Commit thư mục này và thư mục kỹ năng. Đồng nghiệp chỉ cần chạy setup một lần trên mỗi máy.
 
 ## Hằng ngày
 
 | | Windows | macOS, Linux |
 |---|---|---|
-| Mở web app | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
+| Mở ứng dụng web | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
 | Chỉ cho máy này mở | thêm `--local` | thêm `--local` |
 | Các lệnh khác | `ui-match\ui-match.bat --help` | `sh ui-match/ui-match.sh --help` |
 
-**Cập nhật:** thay file `.whl` trong thư mục này, xóa file cũ, rồi chạy lại setup.
+**Cập nhật:** thay tệp `.whl` trong thư mục này, xóa tệp cũ, rồi chạy lại setup.
 
 **Máy không vào được PyPI:** dùng bộ cài được tạo với `--offline`. Bộ đó có thêm thư mục `wheels`, nên setup không cần mạng.
-Bộ này nặng khoảng 180 MB, nên gửi dạng file và đừng commit thư mục `wheels`.
+Bộ này nặng khoảng 180 MB, nên gửi dạng tệp và đừng commit thư mục `wheels`.

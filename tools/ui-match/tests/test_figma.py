@@ -26,7 +26,7 @@ def test_token_only_goes_to_the_api_host():
     (httpx.Response(403, json={"err": "Invalid token"}), "Sai token"),
     (httpx.Response(403, json={"err": "Token expired"}), "hết hạn"),
     (httpx.Response(403, json={"err": "Invalid scope(s): need file_content:read"}), "thiếu quyền"),
-    (httpx.Response(404, json={"err": "Not found"}), "Không có quyền đọc file"),
+    (httpx.Response(404, json={"err": "Not found"}), "Không có quyền đọc tệp"),
     (httpx.Response(429, headers={"Retry-After": "86400"}), "hết lượt"),
     (httpx.Response(500), "500"),
 ])
