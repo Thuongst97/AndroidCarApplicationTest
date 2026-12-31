@@ -10,7 +10,7 @@ from ..services import pick, start
 from .tools import OLD
 
 LINK = re.compile(r"https?://(?:[\w-]+\.)?figma\.com/\S+")
-RUN = re.compile(r"(?i)\b(chạy|chay|lần chạy|kiểm thử|so sánh|compare|kiểm tra|check)\b")
+RUN = re.compile(r"(?i)\b(chạy|chay|run|tests?|kiểm thử|so sánh|compare|kiểm tra|check)\b")
 GO_ON = re.compile(r"(?i)^\W*(tiếp|tiep|tiếp tục|làm tiếp|continue|go on|go|ok|oke|okay|làm đi|lam di)\b")
 STEPS = ("Đọc bản thiết kế và nhận ra các màn hình", "Lấy ảnh mẫu, tạo ca kiểm thử", "Lấy biểu tượng và ảnh", "Bạn duyệt ảnh và ca kiểm thử", "Chạy kiểm thử, so với Figma")
 MOST = 40

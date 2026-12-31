@@ -312,6 +312,12 @@ def test_undo_puts_the_files_back(store, tmp_path):
     assert any("The person undid your changes" in m.text for m in model.seen[-1])
 
 
+@pytest.mark.parametrize("words", ["chạy test thôi", "test lại đi", "run the tests", "run it again", "chạy kiểm thử", "kiểm tra lại"])
+def test_a_wish_to_run_in_both_languages(words):
+    from ui_match.chat.guided import Guided
+    assert Guided().chat([Message("user", words)], []).tool_calls[-1].name == "status"
+
+
 def test_the_same_step_again_and_again_ends(store, tmp_path):
     web, app, model = built(store, tmp_path, *[("read_file", {"path": "nothing.kt"})] * 20)
     chat = web.say("go", app)
