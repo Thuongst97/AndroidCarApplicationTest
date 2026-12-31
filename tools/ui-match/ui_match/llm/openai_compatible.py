@@ -26,7 +26,7 @@ class OpenAICompatibleLLM(PromptLLM):
 
     def __init__(self, base_url: str, model: str, api_key: str = "", tools: str = "native",
                  images: bool = True, headers: dict | None = None, extra_body: dict | None = None,
-                 timeout: float = 120, retries: int = 3, ca_file: str = ""):
+                 timeout: float = 300, retries: int = 3, ca_file: str = ""):
         if tools not in ("native", "prompt"):
             raise ValueError(f'llm.tools must be "native" or "prompt", not "{tools}"')
         self.url = base_url.rstrip("/") + "/chat/completions"
@@ -117,7 +117,9 @@ class OpenAICompatibleLLM(PromptLLM):
                     raise error from None
             except json.JSONDecodeError:
                 raise LLMError(f"{self.url} did not answer with JSON. Check the address.", 200) from None
-            except OSError as e:  # no connection, timeout, TLS
+            except TimeoutError:  # it would write the same long answer again
+                raise LLMError(f"{self.url} did not finish its answer in {self.timeout:.0f} seconds") from None
+            except OSError as e:  # no connection, TLS
                 error = LLMError(f"Cannot reach {self.url}: {getattr(e, 'reason', e)}")
             if attempt < self.retries:
                 time.sleep(2 ** attempt)

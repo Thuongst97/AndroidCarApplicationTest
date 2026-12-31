@@ -76,7 +76,7 @@ These rules are code, not requests in a prompt, so they hold for every model (`u
 | The exam stays the same | Generated files, specs and approvals cannot be changed. A test cannot be deleted or switched off |
 | Nothing of yours is lost | A file that you changed must be read again before it is replaced. **Undo** puts back all files that changed after your last message, except those that somebody changed later |
 | No going in circles | The same call with the same result is refused the third time. After 5 comparisons of a screen, 8 failed steps or 6 broken builds in a row it stops and says why |
-| Not finished too early | When code changed after the last run, the build is broken or the plan is open, the model is sent back once for each reason |
+| Not finished too early | When code changed after the last run, the build is broken or the plan is open, the model is sent back once for each reason. The same when it asks for a review without behaviour cases |
 | Limited memory | The true state (screens, plan, last run, changed files) goes with every request. Old results are shortened. A request that the model finds too long is sent again, shorter |
 | Broken answers | An answer that was cut off is not carried out. A call that was written as text is understood |
 | A restart | A chat that waits for you still waits. One that worked stops and offers to go on |

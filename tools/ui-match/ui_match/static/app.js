@@ -1215,6 +1215,8 @@
       for (const li of $$(":scope > li", list)) { if ("light" in li.dataset) row.push(li); else close(); }
       close();
     };
+    let dropping = 0; // when "remove" was pressed once; the card can be drawn again in between
+    const sure = (b) => { b.textContent = dropping ? "Bấm lần nữa để bỏ" : "Bỏ đã chọn"; b.classList.toggle("solid", !!dropping); };
     const put = (item) => {
       const old = $(`[data-item="${item.id}"]`, list), li = document.createElement("li");
       if (item.gone) return old?.remove();
@@ -1238,7 +1240,7 @@
         el.addEventListener("change", () => { try { localStorage.setItem(key, el.value.trim()); } catch { /* storage is blocked */ } });
       }
       const review = $("[data-decide]", li);
-      if (review) counted(review);
+      if (review) { counted(review); const drop = $("[data-review-drop]", review); if (drop) sure(drop); }
     };
     const look = async () => {
       clearTimeout(timer);
@@ -1363,9 +1365,10 @@
       else if ("reviewNote" in b.dataset) { const note = $(".review-note", form); note.hidden = !note.hidden; if (!note.hidden) $("textarea", note).focus(); }
       else if ("reviewSend" in b.dataset) { const note = form.elements.note; note.required = true; if (note.reportValidity()) decide(form, "noted"); note.required = false; }
       else if ("reviewDrop" in b.dataset) {
-        if (b.dataset.sure) return decide(form, "deleted");
-        b.dataset.sure = "1"; b.textContent = "Bấm lần nữa để bỏ"; b.classList.add("solid");
-        setTimeout(() => { delete b.dataset.sure; b.textContent = "Bỏ đã chọn"; b.classList.remove("solid"); }, 4000);
+        if (dropping) { dropping = 0; return decide(form, "deleted"); }
+        const mine = dropping = Date.now();
+        sure(b);
+        setTimeout(() => { if (dropping === mine) { dropping = 0; const x = $("[data-review-drop]", list); if (x) sure(x); } }, 4000);
       } else if ("chatUndo" in b.dataset) {
         if (!b.dataset.sure) {
           b.dataset.sure = "1"; b.textContent = "Bấm lần nữa để hoàn tác"; b.classList.add("danger", "solid");

@@ -205,12 +205,13 @@ def test_a_model_does_the_work_and_only_a_person_approves(store, tmp_path):
 
 def test_notes_go_back_to_the_model_and_questions_wait(store, tmp_path):
     token.save(store, "figd_x")
-    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": json.dumps([]) or []}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}]}), ("ask_review", {"screens": "seat"}),
+    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": json.dumps([]) or []}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}]}), ("ask_review", {"screens": "seat"}), ("ask_review", {"screens": "seat"}),
                   ("ask_person", {"question": "Màu nào?", "options": ["Đỏ", "Xanh"]}), "ok")
     web = Web(store, FakeFigma({"5:0": sheet()}), model)
     chat = web.say(LINK, new_app(tmp_path))
     web.decide(chat, "noted", note="lấy nhầm bản cũ")
-    assert "lấy nhầm bản cũ" in next(x.text for x in web.items(chat) if x.name == "ask_review")
+    asked = results(web, chat, "ask_review")
+    assert "no behaviour cases yet" in asked[0].text and "lấy nhầm bản cũ" in asked[1].text
     assert web.look(chat)["state"] == "waiting" and 'data-say="Xanh"' in web.html(chat)
     web.say("Xanh", chat=chat)
     assert "The person answered: Xanh" in model.seen[-1][-1].text and web.look(chat)["state"] == "idle"
@@ -273,7 +274,7 @@ def test_no_code_before_the_approval_and_nothing_of_a_person_is_lost(store, tmp_
     def person(_):
         (app / kt).write_text("fun mine() {}\n")
         return ("write_file", {"path": kt, "text": "fun b() {}\n"})
-    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}]}), write, ("ask_review", {}), write, person,
+    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}]}), write, ("ask_review", {}), ("ask_review", {}), write, person,
                   ("read_file", {"path": kt}), ("write_file", {"path": kt, "text": "fun mine() {}\nfun b() {}\n"}),
                   ("write_file", {"path": "ui-match/behaviour/seat.yaml", "text": "- id: off\n  action: a\n  expected: b\n  source: assumed\n"}), "x", "x")
     web = Web(store, FakeFigma({"5:0": sheet()}), model)
@@ -316,7 +317,7 @@ def test_the_same_step_again_and_again_ends(store, tmp_path):
 def test_repairs_end_after_some_rounds(store, tmp_path):
     drawn = {"layers": without("btn_temp_up")}
     steps = [s for i in range(7) for s in (("write_file", {"path": f"app/src/main/java/A{i}.kt", "text": f"// {i}"}), ("run_tests", {}))]
-    web, app, model = built(store, tmp_path, ("ask_review", {}), *steps, "It still differs.", "It still differs.", process=lambda argv, **kw: gradle([], **drawn)(argv, **kw))
+    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), *steps, "It still differs.", "It still differs.", process=lambda argv, **kw: gradle([], **drawn)(argv, **kw))
     Web(store).say("https://www.figma.com/design/FILE/x", app)
     web.post("/chats/1/stop")
     chat = web.say("go", app)
@@ -326,7 +327,7 @@ def test_repairs_end_after_some_rounds(store, tmp_path):
 
 
 def test_it_does_not_stop_too_early(store, tmp_path):
-    web, app, model = built(store, tmp_path, ("ask_review", {}), ("plan", {"steps": [{"text": "Viết code", "state": "now"}]}), ("write_file", {"path": "app/src/main/java/A.kt", "text": "// a"}), "All done!",
+    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("plan", {"steps": [{"text": "Viết code", "state": "now"}]}), ("write_file", {"path": "app/src/main/java/A.kt", "text": "// a"}), "All done!",
                             ("run_tests", {}), "", "Finished.", "Really finished.", process=lambda argv, **kw: gradle([])(argv, **kw))
     Web(store).say("https://www.figma.com/design/FILE/x", app)
     web.post("/chats/1/stop")
@@ -335,7 +336,7 @@ def test_it_does_not_stop_too_early(store, tmp_path):
     assert [x.view["reason"] for x in web.items(chat) if x.role == "note"] == ["run", "empty", "plan"]
     page = web.html(chat)
     assert "All done!" not in page and "Really finished." in page and "[UI Match]" not in page
-    assert "[UI Match] You changed code after the last run" in model.seen[4][-1].text and "Last run: PASS" in model.seen[-1][-1].text
+    assert "[UI Match] You changed code after the last run" in model.seen[5][-1].text and "Last run: PASS" in model.seen[-1][-1].text
     log = [json.loads(x) for x in web.get(f"/chats/{chat}/log").text.splitlines()]
     assert log[1]["role"] == "user" and any(x.get("name") == "run_tests" and x["seconds"] >= 0 for x in log[1:])
 
@@ -461,3 +462,15 @@ def test_messages_in_the_format_of_the_service():
     assert body["messages"][1]["tool_calls"][0]["function"]["arguments"] == '{"a": 1}' and body["messages"][2]["tool_call_id"] == "1"
     assert {t["function"]["name"] for t in body["tools"]} >= {"read_design", "take_screens", "ask_review", "run_tests", "edit_file"}
     json.dumps(body)
+
+
+def test_a_model_that_never_ends_is_asked_once(monkeypatch):
+    asked = []
+
+    def slow(*a, **k):
+        asked.append(1)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr("urllib.request.urlopen", slow)
+    with pytest.raises(LLMError, match="did not finish"):
+        OpenAICompatibleLLM("http://x/v1", "m").ask([Message("user", "a")])
+    assert len(asked) == 1

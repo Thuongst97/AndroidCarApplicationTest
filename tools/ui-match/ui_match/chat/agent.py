@@ -266,7 +266,7 @@ class Chats:
 
         def ask():
             try:
-                found.append(llm.chat(messages, Toolbox.specs()))
+                found.append(llm.chat(messages, Toolbox.specs(llm.supports_images)))
             except Exception as e:
                 found.append(e)
 
@@ -327,6 +327,10 @@ class Chats:
         if not isinstance(llm, Guided) and item.status != "waiting" and (why := harness.refuse(item.name, item.args, harness.turn_of(items))):
             self._update(item_id, status="failed", text=harness.REFUSED + why, view={"kind": "hidden"})
             return True
+        if not isinstance(llm, Guided) and item.name == "ask_review" and item.status != "waiting" and not any(x.name == "ask_review" and x.id != item_id for x in items) and self._no_cases(chat, item.args):
+            self._update(item_id, status="failed", view={"kind": "hidden"}, text=harness.REFUSED + "these screens have no behaviour cases yet, so the person would approve pictures only. Write ui-match/behaviour/<screen id>.yaml first (guide behaviour-tests). "
+                         "When there is nothing to press or to change on them, call ask_review again.")
+            return True
         self._update(item_id, status="running", note="")
         said, began = [0.0, ""], time.monotonic()
 
@@ -360,6 +364,12 @@ class Chats:
         text = result.text if len(result.text) <= RESULT else result.text[:RESULT] + "\n… (cut, ask for a smaller part)"
         self._update(item_id, status="failed" if result.failed else "done", note="", text=text, view=result.view, images=result.images if llm.supports_images else [], meta={"seconds": round(time.monotonic() - began, 1)})
         return True
+
+    def _no_cases(self, chat: Chat, args: dict) -> bool:
+        root = find_repo(Path(chat.repo_dir)) if chat.repo_dir else None
+        folder = root and root / "ui-match" / "behaviour"
+        names = args.get("screens") if isinstance(args.get("screens"), list) else []
+        return bool(root) and not any((folder / f"{n}.yaml").is_file() for n in names) and not (not names and any(folder.glob("*.yaml")))
 
     def _keep(self, chat: Chat) -> None:
         """What a tool changed in the chat itself."""
@@ -396,8 +406,13 @@ class Chats:
             return
         project_id, names = item.view["project"], item.view["screens"]
 
+        try:  # now, or a quick decision within the first second would not show
+            first = review._decisions(self.store, project_id)
+        except (UserError, OSError, ValueError):
+            first = "gone"
+
         def watch():
-            before = None
+            before, looked = first, False
             while True:
                 time.sleep(1)
                 chat, waits = self._chat(chat_id), self.pending(chat_id)
@@ -406,19 +421,20 @@ class Chats:
                 self.agents[project_id] = time.monotonic()
                 try:
                     seen = review._decisions(self.store, project_id)
-                    if seen == before:
+                    if seen == before and looked:
                         continue
+                    looked = True
                     done = review.look(self.store, project_id, names)["done"]
                 except (UserError, OSError, ValueError):
                     seen, done = "gone", True  # the tool says what is wrong
-                if before is not None:
+                if seen != before:
                     self._update(item.id)
                 before = seen
                 if done:
                     try:
                         self.go_on(chat_id)
                     except UserError:
-                        before = None  # another chat works in this app: again in a moment
+                        looked = False  # another chat works in this app: again in a moment
                         continue
                     return
 
@@ -473,6 +489,7 @@ class Chats:
     def _state(self, chat: Chat, items: list[ChatItem], llm) -> str:
         """What is true right now, so that the model does not have to remember it."""
         about = [f"App folder: {chat.repo_dir or 'not chosen yet'}", f"Figma link: {chat.link or 'none yet'}", f"You can {'see' if llm.supports_images else 'NOT see'} pictures."]
+        about.append(f"Write the plan and your answers in the language of the person's last message. Their page is in {'Vietnamese' if current.get() == 'vi' else 'English'}.")
         try:
             if project_id := self._project(chat):
                 with self.store.session() as s:

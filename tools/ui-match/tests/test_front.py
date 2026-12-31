@@ -1247,7 +1247,7 @@ def test_the_whole_way_in_the_chat(site, tab, talk):
     tab.locator("[data-app-path]").press("Enter")
     message.press("Enter")
     review = tab.locator("form[data-decide]")
-    expect(review.locator("[name=screen]")).to_have_count(4)
+    expect(review.locator("[name=screen]")).to_have_count(4, timeout=20000)  # the agent does five steps before
     expect(tab).to_have_url(re.compile("/chats/"))
     expect(tab.locator(".plan .now")).to_have_text("Bạn duyệt ảnh và test case")
     assert message.input_value() == "" and tab.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0

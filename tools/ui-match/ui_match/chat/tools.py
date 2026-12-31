@@ -81,8 +81,9 @@ class Toolbox:
     # ---- Used by the tools -------------------------------------------------------------------------------
 
     @classmethod
-    def specs(cls) -> list[dict]:
-        return [f.spec for f in vars(cls).values() if hasattr(f, "spec")]
+    def specs(cls, images: bool = True) -> list[dict]:
+        """A model that cannot see gets no tool for pictures: it would only lose time."""
+        return [f.spec for n, f in vars(cls).items() if hasattr(f, "spec") and (images or n != "look_at")]
 
     def call(self, name: str, args: dict) -> Result:
         f = getattr(type(self), name, None)
