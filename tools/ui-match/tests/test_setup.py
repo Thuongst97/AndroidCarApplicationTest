@@ -101,11 +101,11 @@ def test_setup_opens_the_first_page_that_helps(ui, tmp_path, monkeypatch):
     new = tmp_path / "new"
     new.mkdir()
     (new / "settings.gradle").touch()
-    assert ui("setup", "--repo", str(new))[0] == 0 and pages[0].startswith("/projects/new?repo=")
+    assert ui("setup", "--repo", str(new))[0] == 0 and pages[0].startswith("/?repo=")
     old = make_repo(tmp_path / "old")
     (old / "settings.gradle").touch()
     assert ui("setup", "--repo", str(old))[0] == 0, ui.err
-    assert pages[1] == "/projects/1/pipeline"
+    assert pages[1].startswith("/?repo=")
 
 
 def test_an_update_replaces_the_old_name_and_keeps_the_skills_of_the_team(ui, tmp_path):

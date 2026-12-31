@@ -7,11 +7,13 @@ import pytest
 from test_web import Web, spec_project
 
 from ui_match import i18n
+from ui_match.chat import guided
+from ui_match.chat.tools import OLD
 from helpers import without
 
 ROOT = Path(i18n.__file__).parent
 VIETNAMESE = re.compile("[À-ÖØ-öø-ưẠ-ỹ]")
-NOT_SHOWN = {"mặc định", "% giống", " {} thành {}", ", dùng được nhiều lần", "đ"}  # stored as data, or part of a longer sentence
+NOT_SHOWN = {guided.RUN.pattern, guided.GO_ON.pattern, OLD.pattern, "mặc định", "% giống", " {} thành {}", ", dùng được nhiều lần", "đ"}  # stored as data, or part of a longer sentence
 
 
 @pytest.fixture

@@ -49,7 +49,7 @@ def contents(s, p: Project) -> dict:
     return {"screens": len(screens_of(s, p.id)), "runs": s.exec(select(func.count()).select_from(Run).where(Run.project_id == p.id)).one()}
 
 
-@router.get("/")
+@router.get("/projects")
 def projects(request: Request, s: S, store: St, deleted: int = 0):
     rows = []
     for p in s.exec(select(Project).order_by(Project.title)):
@@ -301,7 +301,7 @@ def delete_project(project_id: int, s: S, store: St, confirm: Annotated[str, For
     if confirm != project.name:
         raise UserError("Chưa xác nhận xóa project.")
     runner.delete_project(store, s, project)
-    return go("/?deleted=1")
+    return go("/projects?deleted=1")
 
 
 @router.post("/projects/{project_id}/reload-repo")

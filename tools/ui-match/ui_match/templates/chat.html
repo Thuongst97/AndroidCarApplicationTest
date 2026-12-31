@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ chat.title if chat and chat.title else "Chat" }} · UI Match{% endblock %}
+{% block width %}full chat-page{% endblock %}
+{% block main %}
+<div class="chat" data-chat="{{ chat.id if chat else '' }}">
+<aside class="chat-list" aria-label="Các cuộc chat">
+  <a class="button" href="/">{{ m.sign("plus") }}Chat mới</a>
+  <ul>{% for c in chats %}<li><a href="/chats/{{ c.id }}" {% if chat and c.id == chat.id %}aria-current="page"{% endif %}><span class="cut">{{ c.title or "Chat" }}</span>{% if c.state == "working" %}<i class="dot busy" title="Đang làm"></i>{% elif c.state == "waiting" %}<i class="dot wait" title="Chờ bạn"></i>{% endif %}</a>
+    {% if chat and c.id == chat.id %}<button type="button" class="ghost square" data-chat-delete aria-label="Xóa cuộc chat này" title="Xóa cuộc chat này">{{ m.sign("trash") }}</button>{% endif %}</li>{% endfor %}</ul>
+</aside>
+<section class="chat-main">
+  <div class="chat-scroll" data-chat-scroll>
+    {% if not chat %}<div class="chat-start">
+      <h1>Dán link Figma, UI Match lo phần còn lại</h1>
+      <p class="muted">Agent tự đọc design, nhận ra từng màn hình, lên plan, lấy ảnh mẫu và tạo test case. Bạn xem ảnh rồi duyệt ngay trong khung chat, agent làm tiếp và so kết quả với Figma.</p>
+      <div class="row chat-tips">{% if has_projects %}<button type="button" data-say="Chạy test tất cả màn hình">Chạy test tất cả màn hình</button>{% endif %}<a class="button" href="/projects">Làm từng bước bằng tay</a></div>
+    </div>{% endif %}
+    <h1 class="visually-hidden">{{ chat.title if chat else "" }}</h1>
+    <ol class="chat-items" data-chat-items aria-live="polite"></ol>
+    <p class="chat-changed" data-chat-changed hidden><span>Agent đã đổi <b data-count></b> file sau tin nhắn cuối.</span><button type="button" data-chat-undo>Hoàn tác</button></p>
+    <p class="chat-now" data-chat-now hidden><i></i><span></span></p>
+  </div>
+  <form class="composer" data-composer>
+    <p class="chat-error" data-chat-error role="alert" hidden></p>
+    <textarea name="text" rows="1" maxlength="20000" aria-label="Tin nhắn" placeholder="{{ 'Nhắn cho agent' if chat else 'Dán link Figma vào đây, nói thêm điều bạn muốn nếu cần' }}" autofocus></textarea>
+    <div class="composer-row">
+      <details class="menu up" data-menu data-app-menu><summary title="App Android mà agent làm việc">{{ m.sign("folder") }}<span class="cut" data-app-name>{{ folder.replace("\\", "/").rstrip("/").split("/")[-1] or "Chọn app" }}</span>{{ m.sign("down") }}</summary>
+        <div class="sheet"><p class="hint">Thư mục app, trên máy đang chạy UI Match</p>
+        {% for a in apps %}<button type="button" class="item" data-app="{{ a.folder }}"><b>{{ a.title }}</b><span class="small muted cut">{{ a.folder }}</span></button>{% endfor %}
+        <div class="app-other"><input type="text" data-app-path aria-label="Thư mục khác" placeholder="D:\duong-dan\app"><button type="button" data-app-use>Dùng</button></div></div></details>
+      <input type="hidden" name="repo_dir" value="{{ folder }}">
+      <button type="button" class="ghost" data-open="llm">{{ m.sign("spark") }}{% if llm.ready %}<span class="cut">{{ llm.name }}</span>{% else %}Kết nối LLM{% endif %}</button>
+      <button type="button" class="round" data-chat-stop hidden aria-label="Dừng" title="Dừng">{{ m.sign("stop") }}</button>
+      <button class="round primary" data-chat-send aria-label="Gửi" title="Gửi">{{ m.sign("send") }}</button>
+    </div>
+  </form>
+  {% if chat and llm.ready %}<p class="hint chat-foot"><a href="/chats/{{ chat.id }}/log" download>Tải nhật ký của agent</a></p>{% endif %}
+  {% if not llm.ready %}<p class="hint chat-foot">Chưa có LLM: agent đi theo các bước có sẵn, chưa nói chuyện tự do và chưa viết code được.</p>{% endif %}
+</section>
+<aside class="chat-plan" data-chat-plan aria-label="Plan" hidden></aside>
+</div>
+<dialog class="working ask" id="llm" aria-labelledby="llm-title"><form data-llm>
+  <h2 id="llm-title">Kết nối LLM</h2>
+  {% if llm.own %}<p>Đang dùng file <code>company_llm.py</code> trong thư mục dữ liệu của UI Match.</p><div class="row"><button type="button" data-close>Đóng</button></div>
+  {% else %}<p class="hint">Dùng được mọi LLM có địa chỉ kiểu OpenAI: gateway của công ty, vLLM, Ollama. API khác thì viết một file <code>company_llm.py</code>, xem hướng dẫn CUSTOM_LLM. Code của app và ảnh design sẽ được gửi tới địa chỉ này.</p>
+  <div class="stack llm-fields"><label class="field">Địa chỉ<input type="url" name="base_url" required value="{{ llm.base_url }}" placeholder="https://llm.company.example/v1"></label>
+  <label class="field">Model<input name="model" required value="{{ llm.model }}" autocomplete="off"></label>
+  <label class="field">Key<input type="password" name="api_key" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if llm.has_key else 'Để trống nếu không cần' }}"></label></div>
+  <p class="chat-error" data-llm-error role="alert" hidden></p>
+  <div class="row">{% if llm.ready %}<button type="button" class="danger" data-llm-forget>Ngắt kết nối</button>{% endif %}<button type="button" data-close>Hủy</button><button class="primary" data-llm-save>Thử và lưu</button></div>{% endif %}
+</form></dialog>
+{% endblock %}

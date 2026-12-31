@@ -1,6 +1,6 @@
 # UI Match
 
-[English](README.md) · **Cách dùng và cách Verify: [docs/GUIDE.vi.md](docs/GUIDE.vi.md)**
+[English](README.md) · **Khung chat: dán link Figma, agent làm phần còn lại**, [cách dùng](docs/GUIDE.vi.md#khung-chat-gửi-một-link-agent-làm-phần-còn-lại), [kết nối LLM](docs/CUSTOM_LLM.md) · **Cách dùng và cách Verify: [docs/GUIDE.vi.md](docs/GUIDE.vi.md)**
 
 So UI của app Android trên device với thiết kế Figma, rồi chỉ ra chính xác thành phần nào lệch và lệch
 bao nhiêu. Chạy trên máy của bạn, không gửi gì ra ngoài trừ lệnh đọc file Figma.
@@ -36,7 +36,7 @@ python -m venv .venv
 .venv/bin/ui-match serve          # Windows: .venv\Scripts\ui-match serve
 ```
 
-Mở http://127.0.0.1:8000 và bấm **Xem dữ liệu mẫu** để xem thử khi chưa có device và token.
+Mở http://127.0.0.1:8000, vào **Project và báo cáo** và bấm **Xem dữ liệu mẫu** để xem thử khi chưa có device và token.
 
 Đổi ngôn ngữ ở góc trên bên phải; report HTML tải về cũng theo ngôn ngữ đang chọn.
 Với lệnh trong terminal thì đặt `UI_MATCH_LANG=en`. JSON không đổi theo ngôn ngữ.

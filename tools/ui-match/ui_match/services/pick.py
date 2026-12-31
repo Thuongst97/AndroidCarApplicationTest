@@ -233,6 +233,9 @@ def _undeclare(s: Session, project: Project, config: RepoConfig, screen: Screen)
     except UserError:
         path.write_text(old, encoding="utf-8", newline="\n")
         raise
+    known = design.load(config)
+    known["left_out"] = sorted({*known["left_out"], region.base(spec.figma_node)} - {region.base(x.figma_node) for x in config.screens})  # not listed as new again
+    design.save(config, known)
     workflow.gen(s, project)
     for file in {*before} - {*codegen.generate(config, config.read_lock())}:
         file.unlink(missing_ok=True)

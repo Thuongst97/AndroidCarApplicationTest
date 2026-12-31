@@ -12,11 +12,27 @@ Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md
 Nếu cài bằng setup trong repo của app, đứng ở gốc repo và gõ `ui-match\ui-match.bat` (Windows) hoặc `sh ui-match/ui-match.sh`
 (macOS, Linux) ở mọi chỗ hướng dẫn này viết `ui-match`.
 
+## Khung chat: gửi một link, agent làm phần còn lại
+
+Trang đầu tiên là khung chat. Các trang khác vẫn còn cho người muốn làm từng bước bằng tay: bấm **Project và báo cáo** ở trên cùng.
+
+1. Chọn thư mục app ở dưới ô nhắn tin, dán link Figma rồi gửi.
+2. Agent đọc design, nhận ra các màn hình, đưa ra plan, lấy ảnh mẫu và tạo test case. Chưa có token Figma thì agent sẽ hỏi.
+3. Xem ảnh ngay trong khung chat. Tất cả đã được chọn sẵn: **Duyệt** để nhận, **Cần sửa** để gửi góp ý cho agent, **Bỏ đã chọn** để xóa. Trang Test case hiện cùng nội dung.
+4. Agent tự làm tiếp: viết test, viết code Compose, chạy, so với Figma, sửa. Bấm vào kết quả trong khung chat để mở báo cáo.
+5. Xem báo cáo rồi bấm **Verify** ở đó. Chỉ người dùng bấm được.
+
+Nhắn “chạy test” để so lại. Khi Figma thay đổi thì dán lại link, agent chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các file mà agent
+đã đổi sau tin nhắn cuối.
+
+Nói chuyện tự do và viết code Compose thì cần một LLM: bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì agent vẫn làm mọi bước trừ viết code, và
+vẫn chạy test được cho các màn hình app đã có. Coding agent của công ty vẫn viết code được bằng các skill ở dưới.
+
 ## Tạo test case từ Figma trước
 
 Chưa cần có UI. Mỗi màn hình trong Figma thành một test case với ảnh mẫu và giá trị cần đạt của từng thành phần.
 
-1. Chạy `ui-match serve`, mở http://127.0.0.1:8000 rồi bấm **Tạo project**.
+1. Chạy `ui-match serve`, mở http://127.0.0.1:8000/projects rồi bấm **Tạo project**.
 2. Nhập thư mục repo, rồi đưa thiết kế vào bằng [file từ plugin hoặc link](#chọn-màn-hình-trong-figma).
 3. Trang **Test case** mở ra: danh sách test case bên trái, ảnh mẫu của test case đang chọn bên phải, chi tiết trong bảng bên dưới. Số trên ảnh trùng với số trong bảng.
 
@@ -101,7 +117,7 @@ Màn hình app đã có sẵn thì không cần duyệt ở đây, chỉ cần x
 
 ## 1. Kiểm tra và Verify bằng web app
 
-Chạy trên PC đang cắm device, rồi mở http://127.0.0.1:8000.
+Chạy trên PC đang cắm device, rồi mở http://127.0.0.1:8000/projects.
 
 ```
 ui-match serve

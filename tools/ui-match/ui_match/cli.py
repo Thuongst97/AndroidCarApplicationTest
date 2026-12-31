@@ -16,6 +16,7 @@ import sys
 import threading
 import webbrowser
 from collections import Counter
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote
 
@@ -28,9 +29,23 @@ NO_TOKEN = "Chưa có token Figma. Chạy ui-match token, hoặc lưu token ở 
 EXIT = {"PASS": 0, "FAIL": 1}
 
 
+heard: ContextVar = ContextVar("heard", default=None)  # the chat of the web app listens to the notes of its own commands
+
+
 def note(message: str) -> None:
     """Progress goes to stderr, so that stdout is only JSON with --json."""
+    if listener := heard.get():
+        return listener(message)
     print(t(message), file=sys.stderr, flush=True)
+
+
+def here(a) -> Path:
+    """The folder to work in. The chat names the one of its app, because all threads of the web app share the current folder."""
+    return getattr(a, "folder", None) or Path.cwd()
+
+
+def store_of(a) -> Store:
+    return getattr(a, "store", None) or Store(a.data)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -310,7 +325,8 @@ def do_run(a, store, s, project, tools):
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,
                                build=getattr(a, "build", False), fix_round=getattr(a, "fix_round", 0))
     s.commit()
-    status = runner.execute_all(store, runs, echo=note, **tools["execution"])
+    tools.get("started", lambda ids: None)([r.id for r in runs])
+    status = runner.execute_all(store, runs, echo=heard.get() or note, **tools["execution"])
     s.expire_all()
     results = [report.run_json(s, run) for run in runs]
     if getattr(a, "fix_round", 0) and len(runs) == 1:
@@ -347,7 +363,7 @@ def do_run(a, store, s, project, tools):
 
 
 def do_doctor(a, tools):
-    rows = setup.doctor(Path.cwd(), tools["serials"], kept(a))
+    rows = setup.doctor(here(a), tools["serials"], kept(a))
     rows = [{**r, "detail": t(r["detail"])} for r in rows]
     ok = all(r["ok"] for r in rows if r["check"] != "device")  # only verify needs one
     return {"schema_version": 1, "ok": ok, "checks": rows}, [f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {r['detail']}" for r in rows], 0 if ok else 2
@@ -359,7 +375,7 @@ def do_setup(a, tools) -> str:
     if not root:
         raise UserError("Không thấy settings.gradle. Đặt thư mục ui-match vào gốc repo của app Android rồi chạy lại.")
     note(f"Repo: {root}")
-    store = Store(a.data)
+    store = store_of(a)
     if not token.get(store) and person_at_keyboard():
         note("Token Figma: trong Figma vào Settings, Security, Personal access tokens, chọn quyền file_content:read và file_metadata:read.")
         value = getpass.getpass(t("Dán token rồi Enter, hoặc chỉ Enter để làm sau (không hiện khi gõ): ")).strip()
@@ -371,12 +387,12 @@ def do_setup(a, tools) -> str:
         if r["check"] != "repo" or find_repo(root):
             note(f"{'OK ' if r['ok'] else '!! '} {r['check']:<12} {t(r['detail'])}")
     if not find_repo(root):
-        note("Repo chưa có màn hình nào: dán link Figma vào web app để tạo test case.")
-        return f"/projects/new?repo={quote(str(root))}"
+        note("Repo chưa có màn hình nào: dán link Figma vào khung chat của web app.")
+        return f"/?repo={quote(str(root))}"
     with store.session() as s:
         project = workflow.open_repo(store, s, root)
         s.commit()
-        return f"/projects/{project.id}/pipeline"
+        return f"/?repo={quote(str(root))}"
 
 
 def serve(a, first_page: str | None = None) -> int:
@@ -393,7 +409,7 @@ def serve(a, first_page: str | None = None) -> int:
         url = f"http://127.0.0.1:{a.port}{first_page}"
         note(f"Web app: {url} (Ctrl+C để dừng)")
         threading.Timer(1.5, webbrowser.open, [url]).start()
-    uvicorn.run(create_app(Store(a.data), shared=not a.local), host="127.0.0.1" if a.local else "0.0.0.0", port=a.port,
+    uvicorn.run(create_app(store_of(a), shared=not a.local), host="127.0.0.1" if a.local else "0.0.0.0", port=a.port,
                 ws_per_message_deflate=False,  # H.264 does not get smaller, only later
                 log_level="warning" if first_page else None)
     return 0
@@ -405,7 +421,7 @@ def do_token(a, tools):
         raise UserError("Chưa có token.")
     if a.link:
         tools["figma"](value).frames(figma.parse_link(a.link)[0])
-    token.save(Store(a.data), value)
+    token.save(store_of(a), value)
     return {}, ["Đã lưu token."], 0
 
 
@@ -445,9 +461,9 @@ def do_cases(a, tools):
             listed = client.frames(key, node)
             frames, skipped = start.choose(listed, node, a.frame, a.all, sizes_of(a))
             frames = [{**f, "component": start.is_component(f, listed)} for f in frames]
-    store = Store(a.data)
+    store = store_of(a)
     with store.session() as s:
-        made = start.from_frames(store, s, Path.cwd(), client, key, frames, a.module)
+        made = start.from_frames(store, s, here(a), client, key, frames, a.module)
         s.commit()
     config, ids = made["config"], made["ids"]
     for f in skipped:
@@ -468,7 +484,7 @@ def do_cases(a, tools):
 
 
 def do_pick(a, tools):
-    store, key, size = Store(a.data), figma.parse_link(a.link)[0], pick.size_of(a.size)
+    store, key, size = store_of(a), figma.parse_link(a.link)[0], pick.size_of(a.size)
     made = []
 
     def client():
@@ -483,7 +499,7 @@ def do_pick(a, tools):
             raise UserError(f"“{bad}” phải có dạng tên=node, ví dụ \"Seat / Heating=12:34\".")
         if len({start.screen_id(name, set()) for name, _ in pairs}) < len(pairs):
             raise UserError("Hai màn hình không được cùng tên.")
-        config, _ = start.declare(Path.cwd(), key, [], a.module)
+        config, _ = start.declare(here(a), key, [], a.module)
         with store.session() as s:
             done = pick.take(store, s, config, client(), key, dict(pairs), size, a.link)
             s.commit()
@@ -502,7 +518,7 @@ def do_pick(a, tools):
                 raise UserError(f"Không có frame {a.picture} trong design này.")
             file.write_bytes(client().overview(key, a.picture, max(f["w"], f["h"])))
         return {"schema_version": 1, "node_id": a.picture, "image": str(file)}, [str(file)], 0
-    root = find_repo(Path.cwd())
+    root = find_repo(here(a))
     taken = {region.base(x.figma_node): x.id for x in load_config(root).screens} if root else {}
     data = {"schema_version": 1, "display": f"{size[0]}x{size[1]}" if size else None, "read_at": design["read"]}
     if a.find:
@@ -518,7 +534,7 @@ def do_pick(a, tools):
 
 
 def do_install_skill(a, tools):
-    return {}, setup.install_skill(Path.cwd(), a.agent, a.dir, a.agents_md, note), 0
+    return {}, setup.install_skill(here(a), a.agent, a.dir, a.agents_md, note), 0
 
 
 # These work without a project.
@@ -541,7 +557,7 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
         if a.command in SETUP:
             data, lines, *code = SETUP[a.command](a, tools)
         else:
-            store = Store(a.data)
+            store = store_of(a)
             with store.session() as s:
                 data, lines, *code = DO[a.command](a, store, s, open_project(store, s, a.project), tools)
     except figma.FigmaError as e:

@@ -76,7 +76,7 @@ def site(tmp_path_factory):
     app = create_app(store, list_devices=lambda: [f() for f in here.values()], list_serials=lambda: list(here), device_factory=phone,
                      live_screen=FakeScreen, figma_client=lambda _: figma_.client(), jobs_options={"process": fake_process([])})
     server = serve(app)
-    x = SimpleNamespace(url=server.url, store=store, phone=phone, figma=figma_, jobs=app.state.jobs, here=here, root=make_repo(folder / "repo"), folder=folder)
+    x = SimpleNamespace(url=server.url, store=store, phone=phone, figma=figma_, jobs=app.state.jobs, chats=app.state.chats, here=here, root=make_repo(folder / "repo"), folder=folder)
     with httpx.Client(base_url=x.url, headers={"accept": "application/json"}, timeout=30) as http:
         x.http = http
         http.post("/sample")
@@ -158,7 +158,7 @@ def test_every_page_opens_without_an_error(site, tab, language, width):
     tab.set_viewport_size({"width": width, "height": 900})
     tab.goto(f"/language/{language}")
     p = site.repo
-    for url in ("/", "/projects/new", "/runs/1/report", "/runs/1/screens/4", "/runs/2", "/runs/2/report", "/projects/1/cases", "/projects/1/mapping",
+    for url in ("/", "/projects", "/projects/new", "/runs/1/report", "/runs/1/screens/4", "/runs/2", "/runs/2/report", "/projects/1/cases", "/projects/1/mapping",
                 *(f"/projects/{p}/{x}" for x in ("pipeline", "designs", "designs?tab=upload", "cases", "run", "reports", "mapping", "settings", "device"))):
         assert tab.goto(url).ok, url
         assert tab.locator("html").get_attribute("lang") == language
@@ -208,7 +208,7 @@ def test_a_project_is_made_with_its_progress_and_deleted_after_a_question(site, 
     expect(working).to_be_visible()
     waits.set()
     tab.wait_for_url("**/projects/*/**")
-    tab.goto("/")
+    tab.goto("/projects")
     card = tab.locator("article.project", has_text="Made in the browser")
     card.locator("button.danger").first.click()
     question = card.locator("dialog")
@@ -1213,3 +1213,121 @@ def test_the_page_follows_the_agent(site, tab, tmp_path):
     assert tab.locator("[name=note_fan]").input_value() == "Not like this"
     notice.locator("button").click()
     expect(tab.locator("[data-cases]")).to_contain_text("Press heat")
+
+
+# The chat --------------------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def talk(site, tab, tmp_path, monkeypatch):
+    """A new app and a large design, for the agent without a model."""
+    from test_exported import new_app
+    from test_pick import sheet
+    from ui_match.chat.agent import Chats
+    token.save(site.store, "figd_x")
+    monkeypatch.setattr(site.figma, "frames", {"5:0": sheet()})
+    monkeypatch.setattr(site.figma, "images", {})
+    (tmp_path / "car").mkdir()
+    root = new_app(tmp_path / "car")
+    assert isinstance(site.chats, Chats)
+    return root
+
+
+def test_the_whole_way_in_the_chat(site, tab, talk):
+    tab.goto("/")
+    tab.locator("[data-app-menu] summary").click()
+    tab.locator("[data-app-path]").fill(str(talk / "nothing"))
+    tab.locator("[data-app-use]").click()
+    message = tab.locator("textarea[name=text]")
+    message.fill("https://www.figma.com/design/FILE/Seat-R24?node-id=5-0")
+    message.press("Enter")
+    expect(tab.locator("[data-composer] [data-chat-error]")).to_contain_text("settings.gradle")
+    tab.problems.clear()  # the browser writes down the refused request
+    tab.locator("[data-app-menu] summary").click()
+    tab.locator("[data-app-path]").fill(str(talk))
+    tab.locator("[data-app-path]").press("Enter")
+    message.press("Enter")
+    review = tab.locator("form[data-decide]")
+    expect(review.locator("[name=screen]")).to_have_count(4)
+    expect(tab).to_have_url(re.compile("/chats/"))
+    expect(tab.locator(".plan .now")).to_have_text("Bạn duyệt ảnh và test case")
+    assert message.input_value() == "" and tab.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    # A note for one screen, and the text stays while the page follows the agent.
+    review.locator("[data-review-all]").uncheck()
+    expect(review.locator("button.primary")).to_be_disabled()
+    review.locator("[value=popup]").check()
+    expect(review.locator("[data-review-count]")).to_have_text("1")
+    drop = review.locator("[data-review-drop]")
+    drop.click()
+    drop.click()
+    expect(review.locator("[name=screen]")).to_have_count(3)
+    review.locator("[value=media]").check()
+    review.locator("[value=seat_heating]").uncheck()
+    review.locator("[value=seat_massage]").uncheck()
+    review.locator("[name=by]").fill("An")
+    review.locator("[data-review-note]").click()
+    review.locator("[name=note]").fill("lấy nhầm bản cũ")
+    review.locator("[data-review-send]").click()
+    expect(review.locator("[name=screen]")).to_have_count(2)
+    expect(review).to_contain_text("lấy nhầm bản cũ")
+    review.locator("[data-review-all]").check()
+    review.locator("button.primary").click()
+    expect(tab.locator(".answer").last).to_contain_text("Có góp ý cho media")
+    assert "1 cần sửa, 1 đã bỏ" in tab.locator("[data-chat-items]").inner_text()
+    tab.reload()
+    expect(tab.locator(".answer").last).to_contain_text("Có góp ý cho media")
+    tab.locator("[data-chat-delete]").click()
+    tab.locator("[data-chat-delete]").click()
+    tab.wait_for_url(site.url + "/")
+
+
+def test_a_model_is_connected_and_can_be_stopped(site, tab, talk, monkeypatch):
+    from ui_match.llm import LLM, LLMError, OpenAICompatibleLLM, Reply, ToolCall
+    from ui_match.llm import settings as llm_settings
+    waits, steps = threading.Event(), []
+
+    class Slow(LLM):
+        def chat(self, messages, tools):
+            steps.append(len(messages))
+            if len(steps) < 7:
+                return Reply("", [ToolCall("list_files", {"pattern": str(len(steps))})])
+            if len(steps) == 7:
+                return Reply("", [ToolCall("ask_person", {"question": "Màu nào?", "options": ["Đỏ", "Xanh"]})])
+            waits.wait(10)
+            return Reply("ok")
+    tab.goto("/")
+    tab.locator("[data-open=llm]").click()
+    form = tab.locator("[data-llm]")
+    form.locator("[name=base_url]").fill("http://llm.example/v1")
+    form.locator("[name=model]").fill("big")
+
+    def refuse(self, body):
+        raise LLMError("answered 401: no", 401)
+    monkeypatch.setattr(OpenAICompatibleLLM, "post", refuse)
+    form.locator("[data-llm-save]").click()
+    expect(form.locator("[data-llm-error]")).to_contain_text("401")
+    tab.problems.clear()
+    monkeypatch.setattr(OpenAICompatibleLLM, "post", lambda self, body: {"choices": [{"message": {"tool_calls": [{"id": "1", "function": {"name": "ready", "arguments": '{"color": "red"}'}}]}}]})
+    form.locator("[data-llm-save]").click()
+    expect(tab.locator("[data-open=llm]")).to_have_text("big")
+    monkeypatch.setattr(site.chats, "make_llm", Slow)
+    message = tab.locator("textarea[name=text]")
+    message.fill("hai\ndòng")
+    tab.locator("[data-app-menu] summary").click()
+    tab.locator("[data-app-path]").fill(str(talk))
+    tab.locator("[data-app-use]").click()
+    tab.locator("[data-chat-send]").click()
+    expect(tab.locator("[data-say=Xanh]")).to_be_visible()
+    more = tab.locator("[data-more] button")
+    expect(more).to_have_text("Xem 3 bước trước")
+    more.click()
+    expect(tab.locator(".act", has_text="Tìm file: 1")).to_be_visible()
+    tab.locator("[data-say=Xanh]").click()
+    expect(tab.locator("[data-chat-now]")).to_contain_text("Đang nghĩ")
+    expect(tab.locator("[data-chat-send]")).to_be_hidden()
+    tab.locator("[data-chat-stop]").click()
+    expect(tab.locator("[data-say='tiếp tục']")).to_be_visible()  # although the model has not answered yet
+    waits.set()
+    tab.locator("[data-open=llm]").click()
+    tab.locator("[data-llm-forget]").click()
+    expect(tab.locator("[data-open=llm]")).to_have_text("Kết nối LLM")
+    assert not llm_settings.saved(site.store)

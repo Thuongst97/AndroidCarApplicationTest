@@ -35,6 +35,8 @@ def behaviour(config: RepoConfig, screen_id: str) -> list[dict]:
     for i, x in enumerate(data):
         x = x if isinstance(x, dict) else {}
         for key in ("id", "action", "expected", "source"):
+            if isinstance(x.get(key), (bool, int, float)):  # YAML reads off, no and 12 as something else
+                raise UserError(f"{where}: {key} của case thứ {i + 1} phải đặt trong dấu ngoặc kép.")
             if not isinstance(x.get(key), str) or not x[key].strip():
                 raise UserError(f"{where}: case thứ {i + 1} thiếu {key}.")
         if not METHOD.fullmatch(x["id"]) or any(r["id"] == x["id"] for r in rows):

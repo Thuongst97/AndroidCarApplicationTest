@@ -1,0 +1,5 @@
+{% set labels = {"read_design": "Đọc design trên Figma", "find_frames": "Tìm trong design", "take_screens": "Lấy ảnh mẫu, tạo test case", "update_screens": "Lấy design mới từ Figma", "export_assets": "Lấy icon và ảnh từ Figma",
+  "changes_of": "Xem designer đã đổi gì", "look_at": "Xem ảnh", "ask_review": "Duyệt ảnh và test case", "status": "Xem tình trạng các màn hình", "regenerate": "Sinh lại tag và test", "run_tests": "Chạy test, so với Figma",
+  "final_check": "Kiểm tra lần cuối trên device", "list_files": "Tìm file", "search_code": "Tìm trong code", "read_file": "Đọc file", "write_file": "Viết file", "edit_file": "Sửa file", "guide": "Đọc hướng dẫn",
+  "check_machine": "Kiểm tra máy", "use_app": "Chọn app", "ask_person": "Hỏi bạn"} %}
+{% macro label(name) %}{{ labels.get(name, name) }}{% endmacro %}

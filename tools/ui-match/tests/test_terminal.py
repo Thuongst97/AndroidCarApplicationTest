@@ -124,7 +124,7 @@ def test_the_server_is_open_to_the_network_and_says_where(ui, started, monkeypat
 def test_setup_opens_the_web_app(ui, started):
     (ui.root / "settings.gradle").touch()
     assert ui("setup")[0] == 0
-    assert started["url"] == "http://127.0.0.1:8000/projects/1/pipeline"
+    assert started["url"].startswith("http://127.0.0.1:8000/?repo=")
 
 
 def test_the_main_address_comes_first(monkeypatch):

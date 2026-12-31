@@ -12,12 +12,28 @@ Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.v
 When UI Match was installed with the setup in your app's repository, type `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh`
 (macOS, Linux) in the root of that repository wherever this guide says `ui-match`.
 
+## The chat: one link, the agent does the rest
+
+The first page is a chat. The other pages stay for whoever wants to do a step by hand: **Projects and reports** at the top.
+
+1. Choose the folder of the app below the message, paste the Figma link and send it.
+2. The agent reads the design, finds the screens, shows its plan, takes the pictures and makes the test cases. It asks for the Figma token when there is none.
+3. Look at the pictures in the chat. All are selected: **Approve** takes them, **Needs changes** sends a note to the agent, **Remove selected** drops them. The page Test case shows the same.
+4. The agent goes on by itself: tests, Compose code, run, comparison, repair. The results in the chat open the report.
+5. Look at the report and press **Verify** there. Only a person does that.
+
+Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
+back the files that the agent changed after your last message.
+
+Free sentences and Compose code need a language model: **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
+runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
+
 ## Test cases from Figma first
 
 There is no need for a UI yet. Each screen in Figma becomes a test case with its reference picture and the expected values of
 every element.
 
-1. Run `ui-match serve`, open http://127.0.0.1:8000 and press **Create project**.
+1. Run `ui-match serve`, open http://127.0.0.1:8000/projects and press **Create project**.
 2. Enter the folder of the repository and add the design with [the file of the plugin or links](#pick-the-screens-in-figma).
 3. The **Test case** page opens: the list of test cases on the left, the reference picture of the chosen one on the right, and its details in a table below. A number in the picture is the same number in the table.
 
@@ -104,7 +120,7 @@ A screen the app already has needs no review here, only the confirmation on **Ma
 
 ## 1. Check and verify with the web app
 
-Start it on the PC that has the device, and open http://127.0.0.1:8000. Choose **English** at the top right to see the pages in English.
+Start it on the PC that has the device, and open http://127.0.0.1:8000/projects. Choose **English** at the top right to see the pages in English.
 
 ```
 ui-match serve

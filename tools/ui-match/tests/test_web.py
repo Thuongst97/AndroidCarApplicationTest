@@ -294,7 +294,7 @@ def test_match_page_has_numbers_and_the_last_result(web):
 
 def test_deleting_says_that_the_repository_stays(web, tmp_path):
     p = web.project(repo_dir=str(make_repo(tmp_path)))
-    for page in ("/", f"/projects/{p}/settings"):
+    for page in ("/projects", f"/projects/{p}/settings"):
         assert "Repo của app, file Figma" in web.get(page).text
 
 
@@ -305,7 +305,7 @@ def test_a_project_can_be_deleted_with_all_that_belongs_to_it(web):
         web.post(f"/projects/{p}/captures", data={"serial": "fake", "screen_id": "climate"})
     kept_run, _ = web.compare(keep)
     run, _ = web.compare(gone)
-    assert f'action="/projects/{gone}/delete"' in web.get("/").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
+    assert f'action="/projects/{gone}/delete"' in web.get("/projects").text and f'action="/projects/{gone}/delete"' in web.get(f"/projects/{gone}/settings").text
     files = {f for f in web.store.dir.rglob("*") if f.is_file() and "ui-match.db" not in f.name}
 
     assert web.post(f"/projects/{gone}/delete").status_code == 400  # not confirmed

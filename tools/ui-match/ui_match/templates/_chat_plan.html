@@ -1,0 +1,1 @@
+{% import "_macros.html" as m %}{% import "_chat_labels.html" as l %}{% if chat.plan %}<h2>Plan</h2><ol class="plan">{% for x in chat.plan %}<li class="{{ x.state }}"><i></i>{{ x.text }}</li>{% endfor %}</ol>{% endif %}<span data-now hidden>{% if now %}{{ l.label(now.name) }}{% if now.note %}: {{ now.note|t }}{% endif %}{% endif %}</span>

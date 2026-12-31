@@ -44,6 +44,7 @@ def main() -> None:
             for name in PARTS:
                 text = (HERE / name).read_bytes().replace(b"\r\n", b"\n")
                 z.writestr(f"ui-match/{name}", text.replace(b"\n", b"\r\n") if name.endswith(".bat") else text)
+            z.write(TOOL / "docs" / "CUSTOM_LLM.md", "ui-match/CUSTOM_LLM.md")
             z.write(wheel, f"ui-match/{wheel.name}")
             for path in sorted(libraries.glob("*.whl")):
                 if path.name != wheel.name:
