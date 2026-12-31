@@ -609,8 +609,6 @@
   "Xem báo cáo và Verify": "See the report and verify",
   "Bỏ màn hình lấy nhầm": "Drop wrong screens",
   "Kiểm tra lần cuối": "Last check",
-  "Agent tự duyệt ảnh và test case, không dừng để hỏi. Bạn chỉ xem báo cáo rồi bấm Verify. Agent vẫn không được đổi ngưỡng, chấp nhận lỗi hay bấm Verify.": "The agent approves pictures and test cases itself and does not stop to ask. You only look at the report and press Verify. It still cannot change thresholds, accept findings or press Verify.",
-  "Agent tự duyệt": "Agent approves",
   "Chưa tới": "Not yet",
   "\"Xong\"": "\"Done\"",
   "Chưa đạt": "Not passed",
@@ -628,7 +626,17 @@
   "Lấy lúc {{ s.proof.taken }}": "Taken {{ s.proof.taken }}",
   "{{ s.look.marks|length }} chỗ khác nhau, khoanh đỏ": "{{ s.look.marks|length }} places differ, marked red",
   "Không thấy chỗ nào khác": "No difference seen",
-  "Không cần": "Not needed"
+  "Không cần": "Not needed",
+  "Quyền của agent": "Permissions of the agent",
+  "Agent dừng lại để bạn duyệt ảnh và test case.": "The agent stops, so that you approve the pictures and test cases.",
+  "Agent tự duyệt và làm một mạch đến report. Bạn chỉ xem report rồi bấm Verify.": "The agent approves by itself and goes on to the report. You only read the report and press Verify.",
+  "Ở cả hai chế độ, agent không được đổi ngưỡng, bỏ qua lỗi hay bấm Verify.": "In both modes the agent cannot change thresholds, ignore findings or press Verify.",
+  "Chưa implement UI:": "No UI yet:",
+  "Test case chưa có test:": "Test cases without a test:",
+  "Chưa có test case hành vi:": "No behaviour test cases:",
+  "Còn thiếu": "Missing",
+  "Để agent làm tiếp": "Let the agent do it",
+  "Kết nối LLM để agent làm tiếp": "Connect an LLM, so that the agent can do it"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi spec vào repo": "download the designs from Figma and write the specs to the repository",
@@ -1181,6 +1189,13 @@
   "Chưa có màn hình nào được viết trong app.": "No screen is built in the app yet.",
   "Chưa xem ảnh của {}. Gọi look_at với `design` cho từng ảnh: phải là đúng một màn hình. Sai thì drop_screens rồi lấy lại đúng node.": "You have not looked at the pictures of {}. Call look_at with `design` for each one: it must be exactly one screen. If not, drop_screens and take the right node.",
   "Chỉ người dùng được bỏ màn hình. Gọi ask_review để người dùng chọn.": "Only a person removes screens. Call ask_review and let them choose.",
-  "Không được bỏ {}: đã duyệt, hoặc không phải do chat này lấy.": "{} cannot be dropped: approved already, or not taken by this chat."
+  "Không được bỏ {}: đã duyệt, hoặc không phải do chat này lấy.": "{} cannot be dropped: approved already, or not taken by this chat.",
+  "Màn hình này chưa được implement, nên các khác biệt ở dưới là bình thường.": "This screen is not implemented yet, so the differences below are normal.",
+  "Làm tiếp phần còn thiếu trong report run {}:": "Do what is still missing in the report of run {}:",
+  "Viết test và UI Compose cho màn hình: {}.": "Write tests and Compose UI for the screens: {}.",
+  "Viết test cho các test case: {}.": "Write tests for the test cases: {}.",
+  "Thêm test case hành vi cho: {}.": "Add behaviour test cases for: {}.",
+  "Report này không còn phần nào thiếu.": "Nothing is missing in this report.",
+  "Agent đang làm trong app này. Mở khung chat để xem, rồi bấm lại khi agent xong.": "The agent already works in this app. Open the chat to see it, and press again when it is done."
  }
 }

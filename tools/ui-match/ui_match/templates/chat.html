@@ -29,7 +29,11 @@
         {% for a in apps %}<button type="button" class="item" data-app="{{ a.folder }}"><b>{{ a.title }}</b><span class="small muted cut">{{ a.folder }}</span></button>{% endfor %}
         <div class="app-other"><input type="text" data-app-path aria-label="Thư mục khác" placeholder="D:\duong-dan\app"><button type="button" data-app-use>Dùng</button></div></div></details>
       <input type="hidden" name="repo_dir" value="{{ folder }}">
-      <label class="auto-run" title="Agent tự duyệt ảnh và test case, không dừng để hỏi. Bạn chỉ xem báo cáo rồi bấm Verify. Agent vẫn không được đổi ngưỡng, chấp nhận lỗi hay bấm Verify."><input type="checkbox" role="switch" data-auto {{ "checked" if auto }}><i></i>Agent tự duyệt</label>
+      <details class="menu up perm" data-menu data-perm><summary title="Quyền của agent">{{ m.sign("shield") }}<span data-perm-name>{{ "Bypass permission" if auto else "Permission grant" }}</span>{{ m.sign("down") }}</summary>
+        <div class="sheet" role="radiogroup" aria-label="Quyền của agent">
+        <label class="item"><input type="radio" name="permission" value="grant" {{ "" if auto else "checked" }}><b>Permission grant</b><span class="small muted">Agent dừng lại để bạn duyệt ảnh và test case.</span></label>
+        <label class="item"><input type="radio" name="permission" value="bypass" data-auto {{ "checked" if auto }}><b>Bypass permission</b><span class="small muted">Agent tự duyệt và làm một mạch đến report. Bạn chỉ xem report rồi bấm Verify.</span></label>
+        <p class="hint">Ở cả hai chế độ, agent không được đổi ngưỡng, bỏ qua lỗi hay bấm Verify.</p></div></details>
       <button type="button" class="ghost" data-open="llm">{{ m.sign("spark") }}{% if llm.ready %}<span class="cut">{{ llm.name }}</span>{% else %}Kết nối LLM{% endif %}</button>
       <button type="button" class="round" data-chat-stop hidden aria-label="Dừng" title="Dừng">{{ m.sign("stop") }}</button>
       <button class="round primary" data-chat-send aria-label="Gửi" title="Gửi">{{ m.sign("send") }}</button>

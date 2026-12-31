@@ -123,7 +123,7 @@ def test_screens_that_the_app_has_are_run(store, tmp_path):
     page = web.html(chat)
     assert "Đã chạy 1 màn hình: 1 PASS" in web.items(chat)[-1].text, web.items(chat)[-1].text
     assert "Mở báo cáo" in page and '/run-screens/1/device.png' in page and "Climate" not in web.look(chat)["plan"]
-    assert web.look(chat)["plan"].count('<li class="done') == 10
+    assert web.look(chat)["plan"].count('<li class="done') == 9, "nothing can be verified before the last check"
     for url in ("/", f"/chats/{chat}", "/projects", "/runs/1/report", "/?repo=" + str(app)):
         assert web.get(url).status_code == 200, url
     drawn["layers"] = without("btn_temp_up")
@@ -390,6 +390,40 @@ def test_end_to_end_without_a_model(store, tmp_path):
     assert web.post("/runs/2/verify", data={"by": "An"}).status_code == 200
     assert "Đã Verify bởi An" in web.get("/runs/2/report", headers={"accept": "text/html"}).text
     assert "data-auto checked" in web.get("/", headers={"accept": "text/html"}).text, "the choice holds for the next chat"
+
+
+def test_what_nobody_wrote_yet_is_said_and_can_be_given_to_the_agent(store, tmp_path):
+    token.save(store, "figd_x")
+    app = make_repo(tmp_path / "repo")
+    yaml = app / "ui-match/screens.yaml"
+    yaml.write_text(yaml.read_text(encoding="utf-8").rstrip("\n") + '\n  - id: seat\n    figma_node: "1:2"\n    composable: com.example.climate.ui.SeatScreen\n', encoding="utf-8")
+    (app / "ui-match/behaviour").mkdir(exist_ok=True)
+    (app / "ui-match/behaviour/climate_default.yaml").write_text("- id: up\n  action: Chạm nút cộng\n  expected: Tăng\n  source: assumed\n", encoding="utf-8")
+    model = Model("Xong.", "Xong.")
+    web = Web(store, process=lambda argv, **kw: gradle([])(argv, **kw))
+    chat = web.say("chạy test", app)
+    page = web.get("/runs/1/report", headers={"accept": "text/html"}).text
+    assert "Còn thiếu" in page and "<code>seat</code>" in page and "Chạm nút cộng" in page and "Kết nối LLM để agent làm tiếp" in page and "/runs/1/build" not in page
+    assert "Còn thiếu" in web.get("/runs/1/export?format=html").text
+    assert "Còn thiếu" in web.html(chat) and "data-say" not in web.html(chat)
+    llm_settings.save(store, {"base_url": "http://x/v1", "model": "m"})
+    web.chats.make_llm = lambda: model
+    assert 'action="/runs/1/build"' in web.get("/runs/1/report", headers={"accept": "text/html"}).text and "data-say" in web.html(chat)
+    assert web.post("/runs/1/build", follow_redirects=False).headers["location"] == f"/chats/{chat}"
+    web.chats.wait(chat)
+    said = [x.text for x in web.items(chat) if x.role == "user"][-1]
+    assert "màn hình: seat." in said and "climate_default/up" in said
+
+
+def test_an_agent_is_told_once_what_it_did_not_write():
+    from ui_match.chat import harness
+    from ui_match.models import ChatItem
+    todo = {"ui": ["seat"], "tests": [{"screen": "media", "id": "up", "action": "x"}], "cases": []}
+    turn = [ChatItem(id=1, chat_id=1, role="tool", name="ask_review"), ChatItem(id=2, chat_id=1, role="tool", name="run_tests", view={"kind": "run", "result": "PASS", "missing": todo})]
+    reason, words = harness.unfinished(turn, [], True)
+    assert reason == "missing" and "seat, the test of media/up" in words
+    assert harness.unfinished(turn[1:], [], True) is None, "only a wish to run it"
+    assert harness.unfinished([*turn, ChatItem(id=3, chat_id=1, role="note", view={"reason": "missing"})], [], True) is None
 
 
 def test_an_agent_that_approves_looks_first(store, tmp_path):

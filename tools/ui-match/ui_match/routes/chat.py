@@ -159,7 +159,7 @@ def updates(request: Request, chat_id: int, s: S, store: St, rev: int = -1):
     rows = s.exec(select(ChatItem).where(ChatItem.chat_id == chat_id, ChatItem.rev > rev).order_by(ChatItem.id)).all()
     env = environment(language())
     template = env.get_template("_chat_item.html")
-    items = []
+    items, ready = [], llm_settings.shown(store)["ready"]
     for x in rows:
         if x.role == "assistant" and not x.text or x.name == "plan" and x.status != "failed":
             continue
@@ -168,7 +168,7 @@ def updates(request: Request, chat_id: int, s: S, store: St, rev: int = -1):
         if x.view.get("kind") == "hidden":  # between UI Match and the model
             items.append({"id": x.id, "gone": True})
             continue
-        items.append({"id": x.id, "light": light, "html": template.render(x=x, v=view, light=light, chat=chat, body=writing.html(x.text) if x.role == "assistant" else None)})
+        items.append({"id": x.id, "light": light, "html": template.render(x=x, v=view, light=light, chat=chat, llm_ready=ready, body=writing.html(x.text) if x.role == "assistant" else None)})
     now = s.exec(select(ChatItem).where(ChatItem.chat_id == chat_id, ChatItem.status == "running", ChatItem.name != "plan").order_by(ChatItem.id)).first()
     return {"rev": chat.rev, "state": chat.state, "title": chat.title, "changed": 0 if chat.state == "working" else request.app.state.chats.changed(chat_id), "folder": chat.repo_dir or "", "items": items,
             "plan": env.get_template("_chat_plan.html").render(chat=chat, now=now, flow=flowing.flow(chat, request.app.state.chats._items(chat_id))) if rev < chat.rev else None}

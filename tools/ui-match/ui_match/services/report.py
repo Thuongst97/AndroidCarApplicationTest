@@ -134,6 +134,11 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
     }
 
 
+def still(run: Run) -> dict | None:
+    todo = (run.evidence or {}).get("missing")
+    return todo if todo and any(todo.values()) else None
+
+
 def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None:
     """What this run proves, and what it does not. Each line: (ok, warn or bad; text)."""
     e = run.evidence
@@ -143,6 +148,8 @@ def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None
         if not (own := e["screens"].get(x["screen_id"])) or not x["score"]:
             continue
         lines, seen, score = [], own["approved"], x["score"]
+        if x["screen_id"] in e.get("missing", {}).get("ui", []):
+            lines.append(("bad", "Màn hình này chưa được implement, nên các khác biệt ở dưới là bình thường."))
         settled = x["reviewed_score"]["passed"] - score["passed"]
         lines.append(("ok" if x["result"] == "PASS" else "bad", f"Khớp {score['passed']}/{score['total']} giá trị với Figma: vị trí, cỡ, màu, chữ, ảnh. Điểm {score['percent']}%, cần {x['pass_percent']}%."))
         if x["high"] + x["medium"] + x["low"]:
@@ -202,7 +209,7 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
              ("Version thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
              ("Thời gian chạy", None if seconds is None else f"{seconds} giây" if seconds < 120 else f"{round(seconds / 60)} phút")]
     return {
-        "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture),
+        "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture), "missing": still(run),
         "screens": sorted(screens, key=lambda x: order.get(x["result"], 2)),
         "counts": {k: sum(rs.status == k for rs in rows) for k in ("PASS", "FAIL", "ERROR")},
         "previous": previous, "integrity": run.violations,

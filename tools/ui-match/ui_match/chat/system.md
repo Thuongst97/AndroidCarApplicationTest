@@ -31,6 +31,7 @@ Call `plan` first, and again when a step begins or ends. Then:
 8. For each approved screen: write one test for each case and put its name in `test`; keep the composable empty and `run_tests` once: it must FAIL, not ERROR. Then write the UI from
    `ui-match/specs/<screen id>.json` and the picture, with the exported icons, the components and the theme that the app has, and the generated tag constants.
 9. `run_tests`. FAIL: repair the causes, highest severity first, and run again with `fix_round` 1, 2, 3. Stop after 3 rounds, or when a round does not help. A run with ERROR is a broken build: read `log`, repair, run again.
+   `not_written_yet` in the result lists screens without UI and cases without a test in the whole app: write those that belong to this work.
 10. When everything passes: `final_check`. It makes the report for the person.
 11. End with one message: what passes, what is left and why, what you assumed. Say that they can look at the report and press Verify.
 

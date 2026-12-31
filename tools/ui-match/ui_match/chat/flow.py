@@ -71,7 +71,7 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
         rows["design" if links else "run"]["state"] = "now"
     done = next((rows[k] for k in ("final", "run") if rows[k]["state"] in ("done", "fail") and rows[k]["note"]), None)
     if done and chat.state != "working":
-        rows["report"].update(state="wait" if done["key"] == "final" and done["state"] == "done" else "done", item=done["item"])
+        rows["report"].update(state="wait" if done["key"] == "final" and done["state"] == "done" else "todo", item=done["item"])
     reached = max((i for i, k in enumerate(ORDER) if rows[k]["state"] != "todo"), default=-1)
     for k in ORDER[:reached]:  # for example no code: the app had these screens already
         rows[k]["state"] = "skip" if rows[k]["state"] == "todo" and k != "final" else rows[k]["state"]

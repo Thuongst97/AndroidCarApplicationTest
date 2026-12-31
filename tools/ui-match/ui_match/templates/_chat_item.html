@@ -34,6 +34,7 @@
 {%- elif v.kind == "run" %}{{ act() }}<div class="card results"><ul>{% for r in v.rows %}<li><a class="result" href="{{ r.url }}">
   {% if r.images.device and r.status in ("PASS", "FAIL") %}<span class="mat"><img src="{{ r.images.device }}" alt="" loading="lazy"></span>{% endif %}<b class="mono">{{ r.name }}</b>{{ m.verdict(r.status) }}{% if r.percent is not none %}<span class="num">{{ r.percent }}%</span>{% endif %}{% if r.error %}<span class="small muted">{{ r.error|t }}</span>{% endif %}</a></li>{% endfor %}</ul>
   {% if v.violations %}<details open><summary>{{ v.violations|length }} test chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if v.missing %}<div class="missing"><b>Còn thiếu</b>{% import "_missing.html" as todo %}{{ todo.rows(v.missing) }}<p>{% if llm_ready %}<button type="button" class="primary" data-say="{{ v.ask }}">Để agent làm tiếp</button>{% else %}<button type="button" data-open="llm">Kết nối LLM để agent làm tiếp</button>{% endif %}</p></div>{% endif %}
   <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và Verify" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
 {%- elif v.kind == "diff" %}<details class="diff"><summary>{{ act(": " ~ v.path ~ " +" ~ v.added ~ " −" ~ v.removed) }}</summary><pre>{% for line in v.diff.splitlines() %}<span class="{{ 'add' if line[0:1] == '+' else 'del' if line[0:1] == '-' else 'at' if line[0:2] == '@@' else '' }}">{{ line }}
 </span>{% endfor %}</pre></details>

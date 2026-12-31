@@ -24,10 +24,10 @@ Trang đầu tiên là khung chat. Các trang khác vẫn còn cho người mu�
 
 **Flow của agent** ở cạnh khung chat cho thấy ngay agent đang chạy bước nào, bước nào xong, bước nào lỗi. Bấm vào một bước để tới đúng chỗ đó trong khung chat.
 
-### Cho agent tự duyệt
+### Permission grant hay Bypass permission
 
-Bật **Agent tự duyệt** ở dưới ô nhắn tin thì agent làm một mạch từ link đến báo cáo. Agent tự duyệt ảnh và test case, rồi chạy kiểm tra lần cuối ngay trên máy tính, không
-cần device. Bạn chỉ xem báo cáo rồi bấm **Verify**. Chỉ người dùng bật tắt được, lúc nào cũng được.
+Chọn ở dưới ô nhắn tin. **Permission grant** là mặc định: agent dừng lại để bạn duyệt ảnh và test case. **Bypass permission** thì agent làm một mạch từ link đến báo cáo. Agent tự duyệt ảnh và test case, rồi chạy kiểm tra lần cuối ngay trên máy tính, không
+cần device. Bạn chỉ xem báo cáo rồi bấm **Verify**. Chỉ người dùng đổi được chế độ, lúc nào cũng được.
 
 - Báo cáo ghi rõ màn hình nào do agent duyệt, và cảnh báo những ảnh trông không ổn. Hãy nhìn ảnh Figma trước: có đúng màn hình cần làm không?
 - Agent vẫn không được đổi ngưỡng, vùng che, chấp nhận khác biệt hay bấm **Verify**.
@@ -36,6 +36,9 @@ cần device. Bạn chỉ xem báo cáo rồi bấm **Verify**. Chỉ người d
 
 Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh app và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Ở dưới là: ảnh mẫu lấy từ đâu, ai duyệt test case, khớp bao nhiêu
 giá trị, test hành vi nào đạt, và điều gì **chưa** được kiểm tra.
+
+Mục **Còn thiếu**, ở đầu báo cáo và dưới kết quả trong khung chat, liệt kê những gì chưa ai viết trong cả app: màn hình chưa có UI, test case chưa có test, màn hình chưa có
+test case hành vi. Bấm **Để agent làm tiếp** thì agent làm luôn danh sách này (cần kết nối LLM).
 
 Nhắn “chạy test” để so lại. Khi Figma thay đổi thì dán lại link, agent chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các file mà agent
 đã đổi sau tin nhắn cuối.

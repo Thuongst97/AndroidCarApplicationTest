@@ -1311,10 +1311,17 @@
       look();
     });
 
-    $("[data-auto]", composer).addEventListener("change", async (e) => {
+    const perm = $("[data-perm]", composer), bypass = $("[data-auto]", perm), grant = $("[value=grant]", perm);
+    const named = () => { $("[data-perm-name]", perm).textContent = $("input:checked + b", perm).textContent; };
+    perm.addEventListener("change", async () => {
+      named();
       if (!id) return;
-      try { await post(`/chats/${id}/auto`, { on: e.target.checked }); say(problem, ""); look(); } catch (x) { e.target.checked = !e.target.checked; say(problem, x.message); }
+      const on = bypass.checked;
+      try { await post(`/chats/${id}/auto`, { on }); say(problem, ""); look(); } catch (x) { (on ? grant : bypass).checked = true; named(); say(problem, x.message); }
     });
+    perm.addEventListener("click", (e) => { if (e.detail && e.target.matches("input")) perm.open = false; }); // the arrow keys only move the choice
+    named(); // the browser may keep the choice of before a reload
+    if (location.hash === "#llm") $("#llm").showModal();
 
     // The app that the agent works in.
     const useApp = async (folder) => {

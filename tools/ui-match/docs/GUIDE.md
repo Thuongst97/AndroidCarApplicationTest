@@ -24,10 +24,10 @@ The first page is a chat. The other pages stay for whoever wants to do a step by
 
 **Flow of the agent** beside the chat shows live which step runs, which are done and which failed. A click on a step goes to its place in the chat.
 
-### Let the agent approve
+### Permission grant or Bypass permission
 
-Switch on **Agent approves** below the message, and the work goes from the link to the report without a stop. The agent approves the pictures and test cases itself
-and ends with a last check. That check runs on this computer and needs no device. You only read the report and press **Verify**. Only a person can use the switch, at any time.
+Choose it below the message. With **Permission grant**, the default, the agent stops so that you approve the pictures and test cases. With **Bypass permission** the work goes from the link to the report without a stop. The agent approves the pictures and test cases itself
+and ends with a last check. That check runs on this computer and needs no device. You only read the report and press **Verify**. Only a person can change the mode, at any time.
 
 - The report says for each screen that the agent approved it, and warns about pictures that look wrong. Look at the Figma picture first: is it the screen that you want?
 - The agent still cannot change thresholds or masks, accept a difference or press **Verify**.
@@ -36,6 +36,9 @@ and ends with a last check. That check runs on this computer and needs no device
 
 For each screen the report shows the picture from Figma, the picture of the app and both on top of each other with the differences in red. Below them:
 where the picture comes from, who approved the test cases, how many values match, which behaviour cases passed, and what was **not** checked.
+
+**Missing**, at the top of the report and below the results in the chat, lists what nobody wrote yet in the whole app: screens without UI, test cases without a test, screens without
+behaviour cases. **Let the agent do it** gives this list to the agent (needs a language model).
 
 Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
 back the files that the agent changed after your last message.

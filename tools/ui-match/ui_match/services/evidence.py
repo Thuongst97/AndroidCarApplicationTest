@@ -7,7 +7,8 @@ from sqlmodel import Session, select
 
 from ..models import Design, Project, Run, RunScreen, Screen
 from ..store import Store, latest_design
-from . import cases, codegen, design, normalize, region, robolectric
+from ..i18n import t
+from . import cases, codegen, design, normalize, pipeline, region, robolectric
 from .repo import RepoConfig
 
 AGENT = "UI Match agent"  # stands where the name of a person stands
@@ -30,7 +31,32 @@ def collect(store: Store, s: Session, run: Run, project: Project, config: RepoCo
             "figma": figma_url(codegen.read_spec(config, rs.name)), "taken": row and row.created.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "approved": {k: mark.get(k) for k in ("by", "at", "auto", "warnings")} if fresh and not mark.get("notes") else None,
             "cases": [{k: r[k] for k in ("action", "expected", "source")} | {"result": None if behaviour is None or not r["test"] or r["test"] not in behaviour else "FAIL" if behaviour[r["test"]] else "PASS"} for r in rows]}
-    return {"here": run.serial == robolectric.SERIAL, "final": run.kind == "verify", "link": design.load(config)["link"], "screens": screens}
+    return {"here": run.serial == robolectric.SERIAL, "final": run.kind == "verify", "link": design.load(config)["link"], "screens": screens,
+            "missing": missing_of(store, s, project, config, behaviour)}
+
+
+def missing_of(store: Store, s: Session, project: Project, config: RepoConfig, behaviour: dict[str, str | None] | None) -> dict:
+    """What nobody wrote yet, in the whole app and not only in the screens of this run. A screen that is left out of a run
+    must not look as if it were fine."""
+    states = {r["screen_id"]: r["state"] for r in pipeline.status(store, s, project, config)}
+    built = {name: cases.behaviour(config, name) for name, state in states.items() if state != "NEW"}
+    return {"ui": [name for name, state in states.items() if state == "NEW"],
+            "tests": [{"screen": name, "id": r["id"], "action": r["action"]} for name, rows in built.items() for r in rows
+                      if not r["test"] or robolectric.NO_TEST in ((behaviour or {}).get(r["test"]) or "")],
+            "cases": [name for name, rows in built.items() if not rows]}
+
+
+def request(run_id: int, todo: dict) -> str:
+    """What the button under the list says to the agent, in the name of the person who pressed it."""
+    lines = [t(f"Làm tiếp phần còn thiếu trong report run {run_id}:")]
+    if todo["ui"]:
+        lines.append("- " + t(f"Viết test và UI Compose cho màn hình: {', '.join(todo['ui'])}."))
+    if todo["tests"]:
+        names = ", ".join(x["screen"] + "/" + x["id"] for x in todo["tests"])
+        lines.append("- " + t(f"Viết test cho các test case: {names}."))
+    if todo["cases"]:
+        lines.append("- " + t(f"Thêm test case hành vi cho: {', '.join(todo['cases'])}."))
+    return "\n".join(lines)
 
 
 def suspicious(store: Store, s: Session, screens: list[Screen], config: RepoConfig, names: list[str]) -> dict[str, list[str]]:

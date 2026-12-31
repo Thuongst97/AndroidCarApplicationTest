@@ -12,6 +12,7 @@ from ..store import UserError
 from .device import DeviceError, DeviceInfo, TestRun
 from .repo import RepoConfig
 
+NO_TEST = "không tìm thấy test này trong src/androidTest hoặc src/test"
 SERIAL = "robolectric"  # stands where the serial of a device stands
 NAME = "Robolectric"
 VERSION = "4.18.1"
@@ -64,7 +65,7 @@ class Robolectric:
     def behaviour_results(self) -> dict[str, str | None]:
         """Each behaviour test, and why it did not pass."""
         def why(test: str) -> str | None:
-            state, text = (self._results or {}).get(test, ("", "không tìm thấy test này trong src/androidTest hoặc src/test"))
+            state, text = (self._results or {}).get(test, ("", NO_TEST))
             return None if state == "PASS" else text or ("test bị bỏ qua" if state == "SKIP" else "test bị lỗi")
         return {t: why(t) for t in self.behaviour}
 

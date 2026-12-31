@@ -12,6 +12,8 @@
 </div>{% endif %}
 {% if integrity %}<div class="notice bad"><p><b>{% if run.kind == "verify" %}Verify không đạt: có thay đổi trái phép hoặc test có sẵn bị lỗi.{% else %}Có test hành vi chưa đạt.{% endif %}</b></p>{% for v in integrity %}<p>{{ v|t }}</p>{% endfor %}</div>{% endif %}
 {% macro line(kind, text) %}<li class="{{ kind }}"><i>{{ m.icon("PASS" if kind == "ok" else "FAIL" if kind == "bad" else "ERROR") }}</i><span>{{ text|t }}</span></li>{% endmacro %}
+{% if missing %}<section class="notice warn missing"><h2>Còn thiếu</h2>{% import "_missing.html" as todo %}{{ todo.rows(missing) }}
+{% if can_build is defined %}{% if can_build %}<form method="post" action="/runs/{{ run.id }}/build"><button class="primary">Để agent làm tiếp</button></form>{% else %}<p><a class="button" href="/#llm">Kết nối LLM để agent làm tiếp</a></p>{% endif %}{% endif %}</section>{% endif %}
 {% if proof %}<section class="panel proof"><h2>{% if proof.good == proof.all %}UI giống Figma ở {{ proof.good }}/{{ proof.all }} màn hình{% else %}{{ proof.good }}/{{ proof.all }} màn hình giống Figma, {{ proof.all - proof.good }} chưa đạt{% endif %}</h2>
 <p class="muted">Khớp {{ proof.passed }}/{{ proof.total }} giá trị trên tất cả màn hình.{% if proof.link %} <a href="{{ proof.link }}" target="_blank" rel="noreferrer">Mở design trong Figma</a>{% endif %}</p>
 <ul class="proofs">{% for kind, text in proof.lines %}{{ line(kind, text) }}{% endfor %}</ul></section>{% endif %}

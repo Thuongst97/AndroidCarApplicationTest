@@ -94,6 +94,10 @@ def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool, auto: 
         return "error", "The last run ended with ERROR: nothing was compared. Repair it and run again, or tell the person plainly that it does not run and why."
     if auto and "final" not in said and runs and done[runs[-1]].name == "run_tests" and done[runs[-1]].view.get("result") == "PASS":
         return "final", "Every screen of the last run passes. Do final_check now: the person waits for that report."
+    todo = done[runs[-1]].view.get("missing") if runs else None
+    if "missing" not in said and todo and (todo["ui"] or todo["tests"]) and (code or any(x.name in ("take_screens", "ask_review") for x in done)):
+        what = [*todo["ui"], *("the test of " + x["screen"] + "/" + x["id"] for x in todo["tests"])]
+        return "missing", f"Not written yet: {', '.join(what)}. Write what belongs to the wish of the person and is approved, then run again. Name the rest in your last message, with the reason."
     left = [x["text"] for x in plan if x["state"] != "done"]
     if "plan" not in said and left and any(x.name == "plan" for x in done):
         return "plan", f"These steps of your plan are not done: {'; '.join(left)}. Go on with them. If they are done or cannot be done, correct the plan and tell the person."

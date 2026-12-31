@@ -15,9 +15,9 @@ from sqlmodel import select
 from .. import cli
 from ..i18n import t
 from ..models import Chat, Project, Run, RunScreen, Screen
-from ..services import cases, figma, pick, pipeline, review, runner, setup, start, token, workflow
+from ..services import cases, evidence, figma, pick, pipeline, review, runner, setup, start, token, workflow
 from ..services.repo import SETTINGS, find_repo, load_config
-from ..services.report import not_checked_count, run_screens
+from ..services.report import not_checked_count, run_screens, still
 from ..store import Store, UserError, latest_capture, latest_design, screens_of
 from .. import views
 from . import files, harness
@@ -375,8 +375,8 @@ class Toolbox:
                     score = views.score(x.kind, x.passed, x.total, not_checked_count(x)) if x.kind else {}
                     rows.append({"name": x.name, "status": x.status, "percent": score.get("percent"), "error": x.error, "url": f"/runs/{run.id}/screens/{x.id}" if x.status in ("PASS", "FAIL") else f"/runs/{run.id}"})
                 page = f"/batches/{ids[0]}" if len(ids) > 1 else f"/runs/{ids[0]}/report"
-                violations = list(run.violations)
-        said = {"result": data["result"], "screens": [], "violations": violations}
+                violations, todo = list(run.violations), still(run)
+        said = {"result": data["result"], "screens": [], "violations": violations, **({"not_written_yet": todo} if todo else {})}
         for run in data.get("runs", [data]):
             for x in run.get("screens", []):
                 error = next((r["error"] for r in rows if r["name"] == x["screen_id"] and r["error"]), None)
@@ -385,7 +385,7 @@ class Toolbox:
         if data["result"] == "ERROR":
             said["log"] = self.log_of(ids)
             said["next"] = "Repair the build or the settings first. This does not count as a fix round."
-        return Result(said, {"kind": "run", "final": command == "verify", "result": data["result"], "rows": rows, "url": page, "violations": violations}, failed=data["result"] == "ERROR")
+        return Result(said, {"kind": "run", "final": command == "verify", "result": data["result"], "rows": rows, "url": page, "violations": violations, **({"missing": todo, "ask": evidence.request(ids[0], todo)} if todo else {})}, failed=data["result"] == "ERROR")
 
     def log_of(self, ids: list[int]) -> str:
         from ..models import RunEvent

@@ -11,8 +11,9 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import views
 from ..i18n import environment, language, t
-from ..models import Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
-from ..services import report, robolectric, runner, workflow
+from ..models import Chat, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, Setting, now
+from ..llm import settings as llm_settings
+from ..services import evidence, report, robolectric, runner, workflow
 from ..services.compare_spec import percent
 from ..store import UserError, iso, latest_capture, screens_of
 from .common import S, Sent, St, devices, find, go, page, picture, wants_json
@@ -177,7 +178,26 @@ def run_report(request: Request, run_id: int, s: S, store: St):
     run = find(s, Run, run_id)
     if not run.finished:
         return go(f"/runs/{run.id}")
-    return page(request, "report.html", project=find(s, Project, run.project_id), page="reports", **report.run_view(store, s, run, image_url))
+    return page(request, "report.html", project=find(s, Project, run.project_id), page="reports", can_build=llm_settings.shown(store)["ready"], **report.run_view(store, s, run, image_url))
+
+
+@router.post("/runs/{run_id}/build")
+def build_missing(request: Request, run_id: int, s: S):
+    """The agent writes what the report says is missing, in the last chat of this app."""
+    run = find(s, Run, run_id)
+    project, todo = find(s, Project, run.project_id), report.still(run)
+    if not todo or not project.repo_dir:
+        raise UserError("Report này không còn phần nào thiếu.")
+    chat = s.exec(select(Chat).where(Chat.repo_dir == project.repo_dir).order_by(Chat.updated.desc())).first()
+    if chat and chat.state in ("working", "waiting"):
+        raise UserError("Agent đang làm trong app này. Mở khung chat để xem, rồi bấm lại khi agent xong.")
+    if not chat:
+        last = s.get(Setting, "chat_auto")
+        chat = Chat(repo_dir=project.repo_dir, auto=bool(last and last.value))
+        s.add(chat)
+        s.commit()
+    request.app.state.chats.send(chat.id, evidence.request(run.id, todo))
+    return go(f"/chats/{chat.id}")
 
 
 @router.get("/runs/{run_id}/screens/{rs_id}")

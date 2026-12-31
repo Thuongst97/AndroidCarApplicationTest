@@ -541,9 +541,9 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 .composer { display: grid; gap: 8px; margin-bottom: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 6px 24px rgb(23 24 27 / .07); width: calc(100% - 48px); }
 .composer:focus-within { border-color: var(--ink-2); }
 .composer textarea { width: 100%; border: 0; padding: 4px 6px; resize: none; font-size: 15px; line-height: 22px; outline: 0; background: none; }
-.composer-row { display: flex; align-items: center; gap: 6px; } .auto-run { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; } .auto-run input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.auto-run i { width: 30px; height: 18px; border-radius: 9px; background: var(--ink-3); position: relative; transition: background .15s; } .auto-run i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.auto-run input:checked + i { background: var(--pass); } .auto-run input:checked + i::after { transform: translateX(12px); } .auto-run input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.composer-row { display: flex; align-items: center; gap: 6px; }
+
+.perm label.item { padding: 8px 10px; border-radius: 8px; } .perm label.item:hover { background: var(--sunken); } .perm label.item { grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; justify-items: start; cursor: pointer; } .perm label.item .small { grid-column: 2; white-space: normal; } .perm .sheet { width: 360px; max-width: calc(100vw - 40px); } .perm summary { white-space: nowrap; } .perm:has([data-auto]:checked) summary { color: var(--medium); }
 .composer-row > .ghost { margin-right: auto; min-width: 0; color: var(--ink-2); } .composer .menu .cut { max-width: 24ch; }
 .menu.up .sheet { top: auto; bottom: calc(100% + 6px); min-width: 320px; } .menu.up .sheet .hint { padding: 6px 10px; }
 .sheet .item { display: grid; justify-items: start; gap: 0; width: 100%; border: 0; text-align: left; } .sheet .item .cut { max-width: 100%; } .app-other { display: flex; gap: 6px; padding: 8px 4px 4px; } .app-other input { flex: 1; min-width: 0; }
@@ -581,3 +581,7 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 .three .mat { padding: 8px; } .three img { display: block; width: 100%; height: auto; } .laid { position: relative; } .laid .top, .laid svg { position: absolute; inset: 0; width: 100%; height: 100%; } .laid .top { opacity: .5; } .laid rect { fill: none; stroke: #ff3b30; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .cases b.PASS { color: var(--pass); } .cases b.FAIL { color: var(--fail); }
 @media (max-width: 900px) { .three { grid-template-columns: minmax(0, 1fr); } }
+.missing { display: grid; gap: 10px; } .missing h2 { font-size: 18px; } .todo-list { display: grid; gap: 6px; } .card.results .missing { padding: 12px 0; border-top: 1px solid var(--line); }
+/* only the newest result offers it, and not while the agent works */
+.chat[data-state=working] .missing [data-say], .chat-items > li:has(~ li .results) .missing [data-say] { display: none; }
+@media (max-width: 760px) { .composer-row { flex-wrap: wrap; } .composer-row > .ghost { max-width: 100%; order: 3; } .composer-row > .round { margin-left: auto; } .menu.up.perm .sheet { left: auto; right: -60px; } }

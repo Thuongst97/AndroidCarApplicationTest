@@ -73,7 +73,7 @@ These rules are code, not requests in a prompt, so they hold for every model (`u
 | Rule | What happens |
 |---|---|
 | A person approves | No tool can accept a finding, change a threshold or press Verify. Code for a screen is refused until its test cases are approved |
-| Approval by the agent only when a person allows it | Only the switch **Agent approves** in the web app allows it. A model that sees pictures must look at each one first. The report says that the agent approved, and warns about pictures that look wrong. The work ends with a last check, not with a normal run |
+| Approval by the agent only when a person allows it | Only **Bypass permission** in the web app allows it; the default is **Permission grant**. A model that sees pictures must look at each one first. The report says that the agent approved, and warns about pictures that look wrong. The work ends with a last check, not with a normal run |
 | The exam stays the same | Generated files, specs and approvals cannot be changed. A test cannot be deleted or switched off |
 | Nothing of yours is lost | A file that you changed must be read again before it is replaced. **Undo** puts back all files that changed after your last message, except those that somebody changed later |
 | No going in circles | The same call with the same result is refused the third time. After 5 comparisons of a screen, 8 failed steps or 6 broken builds in a row it stops and says why |
