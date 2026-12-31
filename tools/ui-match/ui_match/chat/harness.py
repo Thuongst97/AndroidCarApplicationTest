@@ -51,7 +51,7 @@ def refuse(name: str, args: dict, turn: list[ChatItem]) -> str | None:
         rounds = tries(done)
         over = [n for n in args.get("screens") or rounds if rounds.get(n, 0) >= ROUNDS]
         if over:
-            return f"{', '.join(over)} was repaired and compared {ROUNDS} times. Stop repairing it. Tell the person what still differs and why, and let them decide."
+            return f"{', '.join(over)} was compared {ROUNDS} times. Running it again changes nothing. Call hand_over, and tell the person what still differs."
     return None
 
 
@@ -91,13 +91,15 @@ def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool, auto: 
     if "run" not in said and has_screens and code and (not runs or runs[-1] < code[-1]):
         return "run", "You changed code after the last run, so nobody knows whether it works. Run the tests of these screens now. If that is not possible, tell the person that it was not run."
     if "error" not in said and runs and done[runs[-1]].view.get("result") == "ERROR":
-        return "error", "The last run ended with ERROR: nothing was compared. Repair it and run again, or tell the person plainly that it does not run and why."
+        return "error", "The last run ended with ERROR: nothing was compared. Repair it when a test or a setting is the cause. When the code of the app is the cause, call hand_over and tell the person plainly that it does not run and why."
     if auto and "final" not in said and runs and done[runs[-1]].name == "run_tests" and done[runs[-1]].view.get("result") == "PASS":
         return "final", "Every screen of the last run passes. Do final_check now: the person waits for that report."
     todo = done[runs[-1]].view.get("missing") if runs else None
-    if "missing" not in said and todo and (todo["ui"] or todo["tests"]) and (code or any(x.name in ("take_screens", "ask_review") for x in done)):
-        what = [*todo["ui"], *("the test of " + x["screen"] + "/" + x["id"] for x in todo["tests"])]
+    if "missing" not in said and todo and (todo["tests"] or todo["cases"]) and (code or any(x.name in ("take_screens", "ask_review") for x in done)):
+        what = [*("the test of " + x["screen"] + "/" + x["id"] for x in todo["tests"]), *("the behaviour cases of " + n for n in todo["cases"])]
         return "missing", f"Not written yet: {', '.join(what)}. Write what belongs to the wish of the person and is approved, then run again. Name the rest in your last message, with the reason."
+    if "hand" not in said and runs and done[runs[-1]].view.get("result") == "FAIL" and not any(x.name == "hand_over" for x in done[runs[-1]:]):
+        return "hand", "The last run does not pass. You do not write the UI: call hand_over now, so that the person gets the list for the agent that does."
     left = [x["text"] for x in plan if x["state"] != "done"]
     if "plan" not in said and left and any(x.name == "plan" for x in done):
         return "plan", f"These steps of your plan are not done: {'; '.join(left)}. Go on with them. If they are done or cannot be done, correct the plan and tell the person."

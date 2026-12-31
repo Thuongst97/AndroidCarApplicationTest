@@ -8,8 +8,9 @@ STEPS = (
     ("design", "Đọc bản thiết kế", {"read_design", "find_frames"}),
     ("cases", "Lấy ảnh, tạo ca kiểm thử", {"take_screens", "update_screens", "drop_screens", "export_assets", "look_at", "regenerate"}),
     ("review", "Duyệt ca kiểm thử", {"ask_review"}),
-    ("code", "Viết kiểm thử và giao diện Compose", set()),
+    ("code", "Viết kiểm thử", set()),
     ("run", "Chạy, so với Figma", {"run_tests"}),
+    ("ui", "Giao diện, bạn đưa cho trợ lý lập trình", {"hand_over"}),
     ("final", "Kiểm tra lần cuối", {"final_check"}),
     ("report", "Báo cáo, bạn nghiệm thu", set()),
 )
@@ -43,8 +44,12 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
         r["seconds"] += x.meta.get("seconds", 0)
         r["item"] = x.id
         r["state"] = {"running": "now", "waiting": "wait", "failed": "fail"}.get(x.status, "done")
+        if key == "ui" and x.view.get("kind") == "handoff":
+            r["state"], r["note"] = ("wait", f"{len(x.view['found'])} màn hình") if x.view["found"] else ("done", "")
         if key == "run" and x.view.get("kind") == "run":
             r["rounds"] += 1
+            if rows["ui"]["state"] == "wait":  # the list was made for the run before
+                rows["ui"].update(state="done" if x.view["result"] == "PASS" else "old", note="")
         if x.view.get("kind") == "run":
             good = sum(s["status"] == "PASS" for s in x.view["rows"])
             r["note"], r["state"] = f"{good}/{len(x.view['rows'])} đạt", "done" if x.view["result"] == "PASS" else "fail"
@@ -59,12 +64,13 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
                     rows[later]["state"] = "old"
         if key == "code":
             r["files"] = r.get("files", set()) | {x.view.get("path")} if x.status == "done" else r.get("files", set())
-            r["note"] = f"{len(r['files'])} file" if r["files"] else ""
+            r["note"] = f"{len(r['files'])} tệp" if r["files"] else ""
         if key == "run" and x.status == "done":  # an older last check says nothing about this code
             rows["final"]["state"] = "old" if rows["final"]["state"] in ("done", "fail") else rows["final"]["state"]
     if chat.state == "working" and last and not any(r["state"] == "now" for r in rows.values()):
-        # The model thinks: about a repair after a FAIL, else about the step after the last one that is complete.
-        at = "code" if last in ("run", "final") and rows[last]["state"] == "fail" else last if rows[last]["state"] != "done" or last in ("cases", "code") else ORDER[ORDER.index(last) + 1]
+        # The model thinks: about tests or the list for the person after a FAIL, else about the step after the last one that is complete.
+        failed = last in ("run", "final") and rows[last]["state"] == "fail"
+        at = "report" if last == "ui" else "ui" if failed else "final" if last == "run" and rows[last]["state"] == "done" else last if rows[last]["state"] != "done" or last in ("cases", "code") else ORDER[ORDER.index(last) + 1]
         if at != "report":
             rows[at]["state"] = "now"
     elif chat.state == "working" and not last:

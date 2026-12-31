@@ -15,7 +15,7 @@ from sqlmodel import select
 from .. import cli
 from ..i18n import t
 from ..models import Chat, Project, Run, RunScreen, Screen
-from ..services import cases, evidence, figma, pick, pipeline, review, runner, setup, start, token, workflow
+from ..services import cases, evidence, figma, handoff, pick, pipeline, review, runner, setup, start, token, workflow
 from ..services.repo import SETTINGS, find_repo, load_config
 from ..services.report import not_checked_count, run_screens, still
 from ..store import Store, UserError, latest_capture, latest_design, screens_of
@@ -332,7 +332,7 @@ class Toolbox:
         if not found["done"]:
             raise Need("review", project=pid, screens=names)
         return Result({**{k: found[k] for k in ("ready", "edit", "removed")},
-                       "next": "Approved screens: write the tests and the UI. `edit`: change what the notes say, then ask_review again. `removed`: do not take them again."},
+                       "next": "Approved screens: write the tests, not the UI. `edit`: change what the notes say, then ask_review again. `removed`: do not take them again."},
                       {"kind": "review", "project": pid, "screens": names, "done": True, "agent": len(agent)})
 
     @_tool("State and next step of every screen.", screens_=("list", "Screen ids, all when left out"))
@@ -340,16 +340,27 @@ class Toolbox:
         done, _ = self.command("status", screen=list(screens))
         return Result({"screens": done["screens"]}, {"kind": "count", "count": len(done["screens"]), "what": "screens"})
 
-    @_tool("Write the tags and capture tests again, after a change in ui-match/screens.yaml.")
+    @_tool("Write the tags and capture tests again, after a change in ui-match/screens.yaml. A screen whose composable does not exist gets an empty one, so that the tests compile.")
     def regenerate(self) -> Result:
         done, _ = self.command("gen")
+        config = load_config(find_repo(self.root))
+        start.add_empty_screens(config, [x.id for x in config.screens])
         return Result({"changed_files": done["changed_files"]}, {"kind": "count", "count": len(done["changed_files"]), "what": "files"})
 
-    @_tool("Run the tests of the screens and compare them with Figma. Draws them on this computer, no device needed. FAIL with `presence` findings is right before a screen is built.",
-           screens_=("list", "Screen ids, all when left out"), fix_round_=("integer", "1 to 3, when you repaired something after a FAIL. The number of runs of a screen is limited"),
+    @_tool("Run the tests of the screens and compare them with Figma. Draws them on this computer, no device needed. FAIL with `presence` findings is right while a screen has no UI.",
+           screens_=("list", "Screen ids, all when left out"), fix_round_=("integer", "1 to 3, when you repaired a test after a FAIL. The number of runs of a screen is limited"),
            on_device_=("boolean", "Only when the screen cannot be drawn without a device"))
     def run_tests(self, screens=(), fix_round: int = 0, on_device: bool = False) -> Result:
         return self.run("run", screen=list(screens), fix_round=min(3, max(0, fix_round)), on_device=on_device)
+
+    @_tool("Show the person what the app does not have yet or what differs from Figma, ready to copy for the agent that writes the UI. Call it after the last run when a screen has no UI or does not pass.")
+    def hand_over(self) -> Result:
+        with self.store.session() as s:
+            project = self.project(s)
+            found = handoff.now(self.store, s, project, workflow.config_of(project))
+        return Result({"screens": [{"screen_id": r["screen"], "no_ui": r["new"], "absent": len(r["absent"]), "different": len(r["wrong"]), "failed_tests": len(r["tests"])} for r in found],
+                       "next": "The person sees the list with a button to copy it. Say in one or two sentences what is missing, and that they send “run the tests” when the UI is written. Do not repeat the list." if found
+                       else "The app has everything that was compared."}, {"kind": "handoff", "found": found})
 
     @_tool("Last check when run_tests says PASS: a clean build, the built screens again, and proof that nothing generated or approved was changed. Makes the report in which the person presses Verify.",
            on_device_=("boolean", "On the connected device, only when the person asks for it. Otherwise it is drawn on this computer"))
@@ -384,7 +395,9 @@ class Toolbox:
                                         "findings": [{k: f[k] for k in ("element_id", "check", "severity", "expected", "actual")} for f in x["findings"] if f["status"] not in pipeline.SETTLED][:40]})
         if data["result"] == "ERROR":
             said["log"] = self.log_of(ids)
-            said["next"] = "Repair the build or the settings first. This does not count as a fix round."
+            said["next"] = "Repair it when a test or a setting is the cause. When the code of the app does not build, call hand_over."
+        elif data["result"] == "FAIL":
+            said["next"] = "Do not repair the UI. Write tests that are still missing, correct a test that is wrong, then call hand_over."
         return Result(said, {"kind": "run", "final": command == "verify", "result": data["result"], "rows": rows, "url": page, "violations": violations, **({"missing": todo, "ask": evidence.request(ids[0], todo)} if todo else {})}, failed=data["result"] == "ERROR")
 
     def log_of(self, ids: list[int]) -> str:

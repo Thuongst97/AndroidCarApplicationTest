@@ -750,6 +750,27 @@
     }));
   }
 
+  // ---- Copy for another agent ----------------------------------------------------------------------
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("[data-copy]");
+    if (!button) return;
+    const text = $("[data-text]", button.closest("[data-handoff]")).textContent;
+    let done = false;
+    try { await navigator.clipboard.writeText(text); done = true; } catch {  // a browser has no clipboard for http://<address in the network>
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.cssText = "position:fixed;top:0;opacity:0";
+      document.body.append(area);
+      area.select();
+      done = document.execCommand("copy");
+      area.remove();
+    }
+    const old = button.textContent;
+    button.textContent = done ? "Đã sao chép" : "Không sao chép được, mở nội dung để chọn";
+    if (!done) $("details", button.closest("[data-handoff]")).open = true;
+    setTimeout(() => { button.textContent = old; }, 2000);
+  });
+
   // ---- Upload: drag and drop ---------------------------------------------------------------------
   for (const drop of $$("[data-drop]")) {
     const input = $("input[type=file]", drop);

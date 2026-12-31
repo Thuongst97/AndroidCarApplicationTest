@@ -1,4 +1,4 @@
-"""The files of the app, for the agent: it can look at the code and change it, but not what decides about PASS."""
+"""The files of the app, for the agent: it can look at all of the code, but writes only tests, and not what decides about PASS."""
 from __future__ import annotations
 
 import difflib
@@ -10,6 +10,9 @@ from ..services import codegen
 from ..services.repo import load_config
 from ..store import UserError
 
+TEST_CODE = re.compile(r"(^|/)src/(test|androidTest|sharedTest)[A-Za-z]*/")
+SETTINGS = re.compile(r"(^|/)(build\.gradle(\.kts)?|libs\.versions\.toml)$")  # a test library has to get into the app somehow
+OURS = ("ui-match/behaviour/", "ui-match/screens.yaml")
 SKIP = {".git", ".gradle", ".idea", ".kotlin", "build", "node_modules", ".cxx"}
 SECRET = re.compile(r"(?i)(^local\.properties|^\.env.*|\.(jks|keystore|p12|pem|key)|^google-services\.json|^secrets?\..*)$")
 OWNED = ("ui-match/specs/", "ui-match/cases/", "ui-match/assets/", "ui-match/ui-match.lock.json", "ui-match/approvals.json", "ui-match/design.json")
@@ -82,6 +85,8 @@ def protect(root: Path, file: Path, old: str | None, new: str) -> None:
     path = file.relative_to(root.resolve()).as_posix()
     if path.startswith(OWNED):
         raise UserError(f"“{path}” do UI Match quản lý, trợ lý không được sửa.")
+    if not (TEST_CODE.search(path) or SETTINGS.search(path) or path.startswith(OURS)):
+        raise UserError(f"“{path}” là mã của ứng dụng. Trợ lý chỉ viết kiểm thử; phần giao diện thì gọi hand_over để người dùng đưa cho trợ lý lập trình.")
     if (root / "ui-match" / "screens.yaml").is_file():
         config = load_config(root)
         if file in codegen.generate(config, config.read_lock()):

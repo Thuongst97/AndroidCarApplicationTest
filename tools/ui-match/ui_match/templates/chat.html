@@ -40,7 +40,7 @@
     </div>
   </form>
   {% if chat and llm.ready %}<p class="hint chat-foot"><a href="/chats/{{ chat.id }}/log" download>Tải nhật ký của trợ lý</a></p>{% endif %}
-  {% if not llm.ready %}<p class="hint chat-foot">Chưa có LLM nên trợ lý chưa viết mã được.</p>{% endif %}
+  {% if not llm.ready %}<p class="hint chat-foot">Chưa có LLM nên trợ lý chưa viết kiểm thử được.</p>{% endif %}
 </section>
 <aside class="chat-plan" data-chat-plan aria-label="Kế hoạch" hidden></aside>
 </div>

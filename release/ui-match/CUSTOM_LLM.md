@@ -1,6 +1,6 @@
 # Connect your internal LLM
 
-The chat needs a model to understand free sentences and to write code. Without one it follows fixed steps: read the design, take the
+The chat needs a model to understand free sentences and to write tests. Without one it follows fixed steps: read the design, take the
 pictures, make the test cases, wait for the approval, run. Only `ui_match/llm` knows about a model.
 
 There is one file to change: **`internal_llm.py`**, next to `setup.bat` in the folder `ui-match`.
@@ -26,7 +26,7 @@ An address in the style of OpenAI also works without the file: **Connect LLM** i
 The model should have a context of 32,000 tokens or more. With Ollama, raise `num_ctx`: it cuts longer texts without a message.
 
 The code of the app, the names and texts of the design and, for models that see, its pictures are sent to this address. The key and the Figma
-token are never sent to the model. Everybody who can open the web app can use the chat, and the agent can change files of the app.
+token are never sent to the model. Everybody who can open the web app can use the chat, and the agent can change the tests of the app.
 
 ## What UI Match checks itself
 
@@ -35,6 +35,7 @@ These rules are code, not requests in a prompt, so they hold for every model (`u
 | Rule | What happens |
 |---|---|
 | A person approves | No tool can accept a finding, change a threshold or press Verify. Code for a screen is refused until its test cases are approved |
+| The app stays yours | The agent writes only tests, behaviour cases, `screens.yaml` and test libraries in build files. Every other file is refused, and it lists the UI for your coding agent |
 | Approval by the agent only when a person allows it | Only **Full access** in the web app allows it; the default is **Ask me**. A model that sees pictures must look at each one first. The report says that the agent approved, and warns about pictures that look wrong. The work ends with a last check, not with a normal run |
 | The exam stays the same | Generated files, specs and approvals cannot be changed. A test cannot be deleted or switched off |
 | Nothing of yours is lost | A file that you changed must be read again before it is replaced. **Undo** puts back all files that changed after your last message, except those that somebody changed later |

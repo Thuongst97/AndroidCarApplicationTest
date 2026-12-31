@@ -107,14 +107,17 @@ def test_a_link_becomes_test_cases_without_a_model(new):
     web.decide(chat, "approved", ["seat_heating", "seat_massage", "media"])
     seen = web.look(chat)
     assert seen["state"] == "idle"
-    assert "3 đã duyệt, 0 cần sửa, 1 đã bỏ" in web.html(chat) and "chưa có giao diện trong ứng dụng: seat_heating, seat_massage, media" in web.items(chat)[-1].text
+    assert "3 đã duyệt, 0 cần sửa, 1 đã bỏ" in web.html(chat) and "Sao chép cho trợ lý lập trình" in web.items(chat)[-1].text
+    listed = results(web, chat, "hand_over")[-1].view["found"]
+    assert [r["screen"] for r in listed] == ["seat_heating", "seat_massage", "media"] and all(r["new"] for r in listed)
+    assert "data-copy" in web.html(chat) and listed[0]["file"].endswith("Screen.kt") and listed[0]["file"] in web.html(chat)
     before = len(web.figma.requests)
     web.say(LINK, chat=chat)
     assert "ask_review" in [x.name for x in web.items(chat)[-8:]] and "3 màn hình đã có, 0 thay đổi" in web.html(chat)
     assert [x.id for x in repo.load_config(app).screens] == ["seat_heating", "seat_massage", "media"], "what the person removed does not come back"
     assert len(web.figma.requests) - before <= 4
     web.say("chạy kiểm thử", chat=chat)
-    assert "chưa có giao diện" in web.items(chat)[-1].text and web.look(chat, web.look(chat)["rev"])["items"] == []
+    assert "Sao chép cho" in web.items(chat)[-1].text and web.look(chat, web.look(chat)["rev"])["items"] == []
 
 
 def test_screens_that_the_app_has_are_run(store, tmp_path):
@@ -178,7 +181,7 @@ def test_a_model_does_the_work_and_only_a_person_approves(store, tmp_path):
     token.save(store, "figd_x")
     app = new_app(tmp_path)
     behaviour = "- id: level\n  action: Chạm mức 3\n  expected: Sáng 3 vạch\n  source: assumed\n"
-    kt = "app/src/main/java"
+    kt = "app/src/androidTest/java"
     model = Model([("plan", {"steps": [{"text": "Đọc bản thiết kế", "state": "now"}]}), ("read_design", {"link": LINK})],
                   ("take_screens", {"screens": [{"name": "Seat / Heating", "node": "6:1"}]}),
                   [("look_at", {"what": "design", "id": "seat_heating"}), ("guide", {"topic": "behaviour-tests"})],
@@ -271,7 +274,7 @@ def results(web, chat, name):
 
 
 def test_no_code_before_the_approval_and_nothing_of_a_person_is_lost(store, tmp_path):
-    kt = "app/src/main/java/com/example/x/New.kt"
+    kt = "app/src/androidTest/java/com/example/x/New.kt"
     write = ("write_file", {"path": kt, "text": "fun a() {}\n"})
     token.save(store, "figd_x")
     app = new_app(tmp_path)
@@ -293,15 +296,16 @@ def test_no_code_before_the_approval_and_nothing_of_a_person_is_lost(store, tmp_
 
 
 def test_undo_puts_the_files_back(store, tmp_path):
-    web, app, model = built(store, tmp_path, ("write_file", {"path": "a.txt", "text": "1"}), ("edit_file", {"path": "b.txt", "old": "old", "new": "new"}), ("edit_file", {"path": "b.txt", "old": "new", "new": "newer"}),
-                            ("edit_file", {"path": "c.txt", "old": "old", "new": "new"}), ("edit_file", {"path": "c.txt", "old": "nothing"}), "done", "ok")
+    web, app, model = built(store, tmp_path, ("write_file", {"path": "src/test/a.txt", "text": "1"}), ("edit_file", {"path": "src/test/b.txt", "old": "old", "new": "new"}), ("edit_file", {"path": "src/test/b.txt", "old": "new", "new": "newer"}),
+                            ("edit_file", {"path": "src/test/c.txt", "old": "old", "new": "new"}), ("edit_file", {"path": "src/test/c.txt", "old": "nothing"}), "done", "ok")
+    (app / "src/test").mkdir(parents=True)
     for n in "bc":
-        (app / f"{n}.txt").write_text("old")
+        (app / f"src/test/{n}.txt").write_text("old")
     chat = web.say("go", app)
     assert web.look(chat)["changed"] == 3
-    (app / "c.txt").write_text("by hand")
+    (app / "src/test/c.txt").write_text("by hand")
     assert web.post(f"/chats/{chat}/undo").status_code == 200
-    assert not (app / "a.txt").exists() and (app / "b.txt").read_text() == "old" and (app / "c.txt").read_text() == "by hand"
+    assert not (app / "src/test/a.txt").exists() and (app / "src/test/b.txt").read_text() == "old" and (app / "src/test/c.txt").read_text() == "by hand"
     assert "Đã hoàn tác 2 tệp" in web.html(chat) and "c.txt" in web.html(chat) and web.look(chat)["changed"] == 0
     assert web.post(f"/chats/{chat}/undo").status_code == 400
     web.say("tell me", chat=chat)
@@ -321,24 +325,24 @@ def test_the_same_step_again_and_again_ends(store, tmp_path):
 
 def test_repairs_end_after_some_rounds(store, tmp_path):
     drawn = {"layers": without("btn_temp_up")}
-    steps = [s for i in range(7) for s in (("write_file", {"path": f"app/src/main/java/A{i}.kt", "text": f"// {i}"}), ("run_tests", {}))]
+    steps = [s for i in range(7) for s in (("write_file", {"path": f"app/src/androidTest/java/A{i}.kt", "text": f"// {i}"}), ("run_tests", {}))]
     web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), *steps, "It still differs.", "It still differs.", process=lambda argv, **kw: gradle([], **drawn)(argv, **kw))
     Web(store).say("https://www.figma.com/design/FILE/x", app)
     web.post("/chats/1/stop")
     chat = web.say("go", app)
     web.decide(chat, "approved")
     rows = results(web, chat, "run_tests")
-    assert [x.view.get("result") for x in rows[:5]] == ["FAIL"] * 5 and all(x.text.startswith("Refused: climate_default was repaired") for x in rows[5:]) and len(rows) == 7
+    assert [x.view.get("result") for x in rows[:5]] == ["FAIL"] * 5 and all(x.text.startswith("Refused: climate_default was compared") for x in rows[5:]) and len(rows) == 7
 
 
 def test_it_does_not_stop_too_early(store, tmp_path):
-    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("plan", {"steps": [{"text": "Viết mã", "state": "now"}]}), ("write_file", {"path": "app/src/main/java/A.kt", "text": "// a"}), "All done!",
-                            ("run_tests", {}), "", "Finished.", "Really finished.", process=lambda argv, **kw: gradle([])(argv, **kw))
+    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("plan", {"steps": [{"text": "Viết mã", "state": "now"}]}), ("write_file", {"path": "app/src/androidTest/java/A.kt", "text": "// a"}), "All done!",
+                            ("run_tests", {}), "", "Finished.", "Nearly finished.", "Really finished.", process=lambda argv, **kw: gradle([])(argv, **kw))
     Web(store).say("https://www.figma.com/design/FILE/x", app)
     web.post("/chats/1/stop")
     chat = web.say("go", app)
     web.decide(chat, "approved")
-    assert [x.view["reason"] for x in web.items(chat) if x.role == "note"] == ["run", "empty", "plan"]
+    assert [x.view["reason"] for x in web.items(chat) if x.role == "note"] == ["run", "empty", "missing", "plan"]
     page = web.html(chat)
     assert "All done!" not in page and "Really finished." in page and "[UI Match]" not in page
     assert "[UI Match] You changed code after the last run" in model.seen[5][-1].text and "Last run: PASS" in model.seen[-1][-1].text
@@ -408,16 +412,17 @@ def test_what_nobody_wrote_yet_is_said_and_can_be_given_to_the_agent(store, tmp_
     web = Web(store, process=lambda argv, **kw: gradle([])(argv, **kw))
     chat = web.say("chạy kiểm thử", app)
     page = web.get("/runs/1/report", headers={"accept": "text/html"}).text
-    assert "Còn thiếu" in page and "<code>seat</code>" in page and "Chạm nút cộng" in page and "Kết nối LLM để trợ lý làm tiếp" in page and "/runs/1/build" not in page
-    assert "Còn thiếu" in web.get("/runs/1/export?format=html").text
-    assert "Còn thiếu" in web.html(chat) and "data-say" not in web.html(chat)
+    assert "Kiểm thử còn thiếu" in page and "Giao diện cần viết" in page and "<code>seat</code>" in page and "data-copy" in page and "SeatScreen" in page and "Chạm nút cộng" in page and "Kết nối LLM để trợ lý viết kiểm thử" in page and "/runs/1/build" not in page
+    exported = web.get("/runs/1/export?format=html").text
+    assert "Kiểm thử còn thiếu" in exported and "Giao diện cần viết" in exported and "<button type=\"button\" class=\"primary\" data-copy>" not in exported
+    assert "Kiểm thử còn thiếu" in web.html(chat) and "data-say" not in web.html(chat)
     llm_settings.save(store, {"base_url": "http://x/v1", "model": "m"})
     web.chats.make_llm = lambda: model
     assert 'action="/runs/1/build"' in web.get("/runs/1/report", headers={"accept": "text/html"}).text and "data-say" in web.html(chat)
     assert web.post("/runs/1/build", follow_redirects=False).headers["location"] == f"/chats/{chat}"
     web.chats.wait(chat)
     said = [x.text for x in web.items(chat) if x.role == "user"][-1]
-    assert "màn hình: seat." in said and "climate_default/up" in said
+    assert "climate_default/up" in said and "giao diện" not in said, "the agent does not write the UI"
 
 
 def test_an_agent_is_told_once_what_it_did_not_write():
@@ -426,9 +431,12 @@ def test_an_agent_is_told_once_what_it_did_not_write():
     todo = {"ui": ["seat"], "tests": [{"screen": "media", "id": "up", "action": "x"}], "cases": []}
     turn = [ChatItem(id=1, chat_id=1, role="tool", name="ask_review"), ChatItem(id=2, chat_id=1, role="tool", name="run_tests", view={"kind": "run", "result": "PASS", "missing": todo})]
     reason, words = harness.unfinished(turn, [], True)
-    assert reason == "missing" and "seat, the test of media/up" in words
+    assert reason == "missing" and "the test of media/up" in words and "seat" not in words
     assert harness.unfinished(turn[1:], [], True) is None, "only a wish to run it"
     assert harness.unfinished([*turn, ChatItem(id=3, chat_id=1, role="note", view={"reason": "missing"})], [], True) is None
+    failed = [turn[0], ChatItem(id=2, chat_id=1, role="tool", name="run_tests", view={"kind": "run", "result": "FAIL"})]
+    assert harness.unfinished(failed, [], True)[0] == "hand"
+    assert harness.unfinished([*failed, ChatItem(id=3, chat_id=1, role="tool", name="hand_over")], [], True) is None
 
 
 def test_an_agent_that_approves_looks_first(store, tmp_path):
@@ -489,24 +497,50 @@ def test_the_flow_shows_what_really_ran():
 
     def states(items, state="working"):
         return " ".join(r["state"] for r in chart(Chat(state=state), items))
-    code = lambda: tool("write_file", path="app/src/main/java/A.kt")  # noqa: E731
+    code = lambda: tool("write_file", path="app/src/androidTest/java/A.kt")  # noqa: E731
     items = [ChatItem(id=next(n), chat_id=1, role="user", text="https://www.figma.com/design/F/x")]
-    assert states(items) == "now todo todo todo todo todo todo"
+    assert states(items) == "now todo todo todo todo todo todo todo"
     items += [tool("read_design", kind="design", screens=2), tool("take_screens"), tool("write_file", path="ui-match/behaviour/a.yaml")]
-    assert states(items) == "done now todo todo todo todo todo"
-    assert states([*items, tool("ask_review", "waiting", need="review")], "waiting") == "done done wait todo todo todo todo"
+    assert states(items) == "done now todo todo todo todo todo todo"
+    assert states([*items, tool("ask_review", "waiting", need="review")], "waiting") == "done done wait todo todo todo todo todo"
     items += [tool("ask_review"), code(), tool("read_file")]
-    assert states(items) == "done done done now todo todo todo"
-    assert states([*items, tool("run_tests", "running")]) == "done done done done now todo todo"
+    assert states(items) == "done done done now todo todo todo todo"
+    assert states([*items, tool("run_tests", "running")]) == "done done done done now todo todo todo"
     items += [run("run_tests", "PASS", "FAIL")]
-    assert states(items) == "done done done now fail todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 đạt"
+    assert states(items) == "done done done done fail now todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 đạt"
+    listed = [*items, tool("hand_over", kind="handoff", found=[1])]
+    assert states(listed) == states(listed, "idle") == "done done done done fail wait todo todo" and chart(Chat(state="idle"), listed)[5]["note"] == "1 màn hình"
+    assert states([*listed, run("run_tests", "PASS")]) == "done done done done done done now todo"
     items += [code()]
-    assert states(items) == "done done done now old todo todo", "a run before a change says nothing any more"
+    assert states(items) == "done done done now old todo todo todo", "a run before a change says nothing any more"
     items += [run("run_tests", "PASS", "PASS")]
-    assert states(items) == "done done done done done now todo" and chart(Chat(state="idle"), items)[4]["rounds"] == 2
+    assert states(items) == "done done done done done skip now todo" and chart(Chat(state="idle"), items)[4]["rounds"] == 2
     items += [run("final_check", "PASS", "PASS")]
-    assert states(items, "idle") == "done done done done done done wait"
-    assert states([*items, code()], "idle") == "done done done done old old todo"
+    assert states(items, "idle") == "done done done done done skip done wait"
+    assert states([*items, code()], "idle") == "done done done done old skip old todo"
+
+
+def test_the_list_for_the_other_agent(store, tmp_path):
+    """Elements that are absent or wrong, and the behaviour tests that fail, in the language of who copies it."""
+    from ui_match import i18n
+    from ui_match.services import handoff
+    web, app, model = built(store, tmp_path, ("ask_review", {}), ("ask_review", {}), ("run_tests", {}), ("hand_over", {}), "Hết.", "Hết.", process=lambda argv, **kw: gradle([], layers=without("btn_temp_up"))(argv, **kw))
+    Web(store).say("https://www.figma.com/design/FILE/x", app)
+    web.post("/chats/1/stop")
+    chat = web.say("go", app)
+    web.decide(chat, "approved")
+    found = results(web, chat, "hand_over")[-1].view["found"]
+    assert [r["screen"] for r in found] == ["climate_default"] and not found[0]["new"] and [x["id"] for x in found[0]["absent"]] == ["btn_temp_up"]
+    words = handoff.text(found)
+    assert "- [ ] btn_temp_up" in words and "ui-match/specs/climate_default.json" in words and found[0]["file"] in words and (app / found[0]["file"]).is_file()
+    page = web.get("/runs/1/report", headers={"accept": "text/html"}).text
+    assert "Giao diện cần viết" in page and "- [ ] btn_temp_up" in page
+    mark = i18n.current.set("en")
+    try:
+        english = handoff.text(found)
+    finally:
+        i18n.current.reset(mark)
+    assert "Elements that are absent:" in english and "Chỉ sửa" not in english
 
 
 # ---- Files -----------------------------------------------------------------------------------------------------
@@ -515,7 +549,7 @@ def test_what_the_agent_may_change(flow):
     flow.ready()
     root, config = flow.root, repo.load_config(flow.root)
     generated = next(p for p in codegen.generate(config, config.read_lock()) if p.suffix == ".kt").relative_to(root).as_posix()
-    for path in ("../out.txt", "/etc/../../x", ".git/config", "app/build/x.kt", "local.properties", "release.jks", generated, "ui-match/specs/climate_default.json", "ui-match/ui-match.lock.json"):
+    for path in ("../out.txt", "/etc/../../x", ".git/config", "app/build/x.kt", "local.properties", "release.jks", generated, "app/src/main/java/com/example/climate/ui/ClimateScreen.kt", "app/src/main/java/com/example/test/A.kt", "README.md", "ui-match/specs/climate_default.json", "ui-match/ui-match.lock.json"):
         with pytest.raises(UserError):
             files.write(root, path, "x")
     assert not (root.parent / "out.txt").exists()
@@ -530,9 +564,10 @@ def test_what_the_agent_may_change(flow):
     assert (done["added"], done["removed"], done["new"]) == (1, 1, False)
     with pytest.raises(UserError, match="2 lần"):
         files.edit(root, test, "@Test", "x")
-    (root / "win.kt").write_bytes(b"a\r\nb\r\n")
-    files.edit(root, "win.kt", "b", "c")
-    assert (root / "win.kt").read_bytes() == b"a\r\nc\r\n"
+    (root / "ui-match/behaviour").mkdir(exist_ok=True)
+    (root / "ui-match/behaviour/win.yaml").write_bytes(b"a\r\nb\r\n")
+    files.edit(root, "ui-match/behaviour/win.yaml", "b", "c")
+    assert (root / "ui-match/behaviour/win.yaml").read_bytes() == b"a\r\nc\r\n"
     assert files.listing(root, "androidTest/java/T.kt")["files"] == [test] and files.search(root, "c(")["found"][0].startswith("app")
 
 

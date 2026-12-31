@@ -13,7 +13,7 @@ from .. import views
 from ..i18n import environment, language, script
 from ..models import Capture, Design, Finding, Project, Run, RunScreen, Screen
 from ..store import Store
-from . import causes, robolectric, runner
+from . import causes, handoff, robolectric, runner
 from .compare_spec import CHECK_TEXT
 
 HERE = Path(__file__).resolve().parent.parent
@@ -135,8 +135,9 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
 
 
 def still(run: Run) -> dict | None:
+    """Tests and cases that the agent can write."""
     todo = (run.evidence or {}).get("missing")
-    return todo if todo and any(todo.values()) else None
+    return todo if todo and (todo["tests"] or todo["cases"]) else None
 
 
 def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None:
@@ -209,7 +210,7 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
              ("Phiên bản thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
              ("Thời gian chạy", None if seconds is None else f"{seconds} giây" if seconds < 120 else f"{round(seconds / 60)} phút")]
     return {
-        "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture), "missing": still(run),
+        "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture), "missing": still(run), "handoff": (found := handoff.of_run(s, run, rows)), "handoff_text": handoff.text(found),
         "screens": sorted(screens, key=lambda x: order.get(x["result"], 2)),
         "counts": {k: sum(rs.status == k for rs in rows) for k in ("PASS", "FAIL", "ERROR")},
         "previous": previous, "integrity": run.violations,

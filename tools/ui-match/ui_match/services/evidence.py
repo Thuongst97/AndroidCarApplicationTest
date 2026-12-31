@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 from ..models import Design, Project, Run, RunScreen, Screen
 from ..store import Store, latest_design
 from ..i18n import t
-from . import cases, codegen, design, normalize, pipeline, region, robolectric
+from . import cases, codegen, design, handoff, normalize, pipeline, region, robolectric
 from .repo import RepoConfig
 
 AGENT = "UI Match agent"  # stands where the name of a person stands
@@ -21,7 +21,7 @@ def figma_url(spec: dict | None) -> str | None:
 
 def collect(store: Store, s: Session, run: Run, project: Project, config: RepoConfig, behaviour: dict[str, str | None] | None) -> dict:
     """`behaviour`: test and why it did not pass; None when they did not run."""
-    screens = {}
+    screens, states = {}, pipeline.status(store, s, project, config)
     for rs in s.exec(select(RunScreen).where(RunScreen.run_id == run.id)):
         row = s.get(Design, rs.design_id) if rs.design_id else None
         mark = project.approved.get(f"cases:{rs.name}") or {}
@@ -30,27 +30,25 @@ def collect(store: Store, s: Session, run: Run, project: Project, config: RepoCo
         screens[rs.name] = {
             "figma": figma_url(codegen.read_spec(config, rs.name)), "taken": row and row.created.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "approved": {k: mark.get(k) for k in ("by", "at", "auto", "warnings")} if fresh and not mark.get("notes") else None,
-            "cases": [{k: r[k] for k in ("action", "expected", "source")} | {"result": None if behaviour is None or not r["test"] or r["test"] not in behaviour else "FAIL" if behaviour[r["test"]] else "PASS"} for r in rows]}
+            "cases": [{k: r[k] for k in ("action", "expected", "source", "test")} | {"why": (behaviour or {}).get(r["test"]) or "", "result": None if behaviour is None or not r["test"] or r["test"] not in behaviour else "FAIL" if behaviour[r["test"]] else "PASS"} for r in rows]}
     return {"here": run.serial == robolectric.SERIAL, "final": run.kind == "verify", "link": design.load(config)["link"], "screens": screens,
-            "missing": missing_of(store, s, project, config, behaviour)}
+            "missing": missing_of(config, states, behaviour), "app": handoff.record(config, states)}
 
 
-def missing_of(store: Store, s: Session, project: Project, config: RepoConfig, behaviour: dict[str, str | None] | None) -> dict:
+def missing_of(config: RepoConfig, rows: list[dict], behaviour: dict[str, str | None] | None) -> dict:
     """What nobody wrote yet, in the whole app and not only in the screens of this run. A screen that is left out of a run
-    must not look as if it were fine."""
-    states = {r["screen_id"]: r["state"] for r in pipeline.status(store, s, project, config)}
-    built = {name: cases.behaviour(config, name) for name, state in states.items() if state != "NEW"}
+    must not look as if it were fine. `rows`: pipeline.status. The agent writes `tests` and `cases`; `ui` is for the person, see handoff."""
+    states = {r["screen_id"]: r["state"] for r in rows}
+    known = {name: cases.behaviour(config, name) for name in states}
     return {"ui": [name for name, state in states.items() if state == "NEW"],
-            "tests": [{"screen": name, "id": r["id"], "action": r["action"]} for name, rows in built.items() for r in rows
+            "tests": [{"screen": name, "id": r["id"], "action": r["action"]} for name, own in known.items() for r in own
                       if not r["test"] or robolectric.NO_TEST in ((behaviour or {}).get(r["test"]) or "")],
-            "cases": [name for name, rows in built.items() if not rows]}
+            "cases": [name for name, own in known.items() if not own]}
 
 
 def request(run_id: int, todo: dict) -> str:
     """What the button under the list says to the agent, in the name of the person who pressed it."""
-    lines = [t(f"Làm tiếp phần còn thiếu trong báo cáo lần chạy {run_id}:")]
-    if todo["ui"]:
-        lines.append("- " + t(f"Viết kiểm thử và giao diện Compose cho màn hình: {', '.join(todo['ui'])}."))
+    lines = [t(f"Viết phần kiểm thử còn thiếu trong báo cáo lần chạy {run_id}:")]
     if todo["tests"]:
         names = ", ".join(x["screen"] + "/" + x["id"] for x in todo["tests"])
         lines.append("- " + t(f"Viết kiểm thử cho các ca kiểm thử: {names}."))

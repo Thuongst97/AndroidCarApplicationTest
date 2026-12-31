@@ -501,7 +501,7 @@ class Chats:
         about.append(f"The person chose {tongue}. Write everything that they read in {tongue} only, whatever language they or the design use: answers, plan, questions, options, "
                      "`action` and `expected` of the behaviour cases. Do not mix languages. Names from the design and the code stay as they are.")
         about.append("Mode: END TO END. The person allowed you to approve: ask_review does it at once, and nobody stops you before the report. So look at every picture first and drop_screens what is not exactly one screen. "
-                     "Ask nothing. Repair until PASS, then final_check. The person only reads the report and presses Verify." if chat.auto else "Mode: the person approves the test cases in the chat.")
+                     "Ask nothing. Write the tests and run. All PASS: final_check. Otherwise: hand_over. The person reads the report and presses Verify." if chat.auto else "Mode: the person approves the test cases in the chat.")
         try:
             if project_id := self._project(chat):
                 with self.store.session() as s:

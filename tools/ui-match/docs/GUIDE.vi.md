@@ -5,7 +5,7 @@ Có hai cách dùng, tùy việc ai viết mã giao diện.
 | Bạn muốn | Dùng | Ai sửa mã |
 |---|---|---|
 | Kiểm tra màn hình đã có, rồi nghiệm thu | [Ứng dụng web](#1-kiểm-tra-và-nghiệm-thu-bằng-ứng-dụng-web) | Không ai |
-| Làm màn hình mới từ Figma | [Trợ lý với kỹ năng `figma-to-compose`](#2-dùng-trợ-lý-để-viết-giao-diện-từ-đầu-đến-cuối) | Trợ lý |
+| Làm màn hình mới từ Figma | [Trợ lý với kỹ năng `figma-to-compose`](#2-dùng-trợ-lý-lập-trình-để-viết-giao-diện-từ-đầu-đến-cuối) | Trợ lý |
 
 Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md](GUIDE.md).
 
@@ -19,7 +19,8 @@ Trang đầu tiên là khung trò chuyện. Các trang khác vẫn còn cho ngư
 1. Chọn thư mục ứng dụng ở dưới ô nhắn tin, dán liên kết Figma rồi gửi.
 2. Trợ lý đọc bản thiết kế, nhận ra các màn hình, đưa ra kế hoạch, lấy ảnh mẫu và tạo ca kiểm thử. Chưa có token Figma thì trợ lý sẽ hỏi.
 3. Xem ảnh ngay trong khung trò chuyện. Tất cả đã được chọn sẵn: **Duyệt** để nhận, **Cần sửa** để gửi góp ý cho trợ lý, **Bỏ đã chọn** để xóa. Trang Ca kiểm thử hiện cùng nội dung.
-4. Trợ lý tự làm tiếp: viết kiểm thử, viết mã Compose, chạy, so với Figma, sửa. Bấm vào kết quả trong khung trò chuyện để mở báo cáo.
+4. Trợ lý tự viết kiểm thử, chạy và so với Figma. Trợ lý không viết giao diện của ứng dụng. Chỗ nào chưa có giao diện hoặc khác Figma thì trợ lý liệt kê từng thành phần.
+   Bấm **Sao chép cho trợ lý lập trình**, đưa nội dung đó cho trợ lý viết giao diện, xong thì nhắn “chạy kiểm thử”.
 5. Xem báo cáo rồi bấm **nghiệm thu** ở đó. Chỉ người dùng bấm được.
 
 **Tiến trình của trợ lý** ở cạnh khung trò chuyện cho thấy ngay trợ lý đang chạy bước nào, bước nào xong, bước nào lỗi. Bấm vào một bước để tới đúng chỗ đó trong khung trò chuyện.
@@ -37,14 +38,14 @@ cần thiết bị. Bạn chỉ xem báo cáo rồi bấm **nghiệm thu**. Ch�
 Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh ứng dụng và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Ở dưới là: ảnh mẫu lấy từ đâu, ai duyệt ca kiểm thử, khớp bao nhiêu
 giá trị, kiểm thử hành vi nào đạt, và điều gì **chưa** được kiểm tra.
 
-Mục **Còn thiếu**, ở đầu báo cáo và dưới kết quả trong khung trò chuyện, liệt kê những gì chưa ai viết trong cả ứng dụng: màn hình chưa có giao diện, ca kiểm thử chưa có kiểm thử, màn hình chưa có
-ca kiểm thử hành vi. Bấm **Để trợ lý làm tiếp** thì trợ lý làm luôn danh sách này (cần kết nối LLM).
+**Giao diện cần viết**, ở báo cáo và trong khung trò chuyện, là phần cho trợ lý lập trình: màn hình chưa có, thành phần chưa có hoặc khác Figma, kiểm thử hành vi chưa đạt.
+**Kiểm thử còn thiếu** là phần của trợ lý UI Match. Khi có LLM thì trợ lý tự viết, hoặc bấm **Để trợ lý viết kiểm thử**.
 
 Nhắn “chạy kiểm thử” để so lại. Khi Figma thay đổi thì dán lại liên kết, trợ lý chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các tệp mà trợ lý
 đã đổi sau tin nhắn cuối.
 
-Nói chuyện tự do và viết mã Compose thì cần một LLM: sửa tệp `ui-match/internal_llm.py` hoặc bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết mã, và
-vẫn chạy kiểm thử được cho các màn hình ứng dụng đã có. Trợ lý lập trình của công ty vẫn viết mã được bằng các kỹ năng ở dưới.
+Nói chuyện tự do và viết kiểm thử thì cần một LLM: sửa tệp `ui-match/internal_llm.py` hoặc bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết kiểm thử hành vi, và
+vẫn chạy kiểm thử được cho các màn hình ứng dụng đã có. Trợ lý lập trình của bạn viết giao diện, bằng nội dung sao chép ở trên hoặc bằng các kỹ năng ở dưới.
 
 ## Tạo ca kiểm thử từ Figma trước
 
@@ -61,7 +62,7 @@ Mỗi màn hình có hai loại ca kiểm thử:
 | Loại | Ai viết | Ví dụ |
 |---|---|---|
 | Giao diện | UI Match, tự đo từ Figma | Nút + ở 400, 200, rộng 96 dp |
-| Hành vi | Trợ lý, xem [phần 2](#2-dùng-trợ-lý-để-viết-giao-diện-từ-đầu-đến-cuối) | Bấm + thì nhiệt độ tăng 0,5 độ |
+| Hành vi | Trợ lý, xem [phần 2](#2-dùng-trợ-lý-lập-trình-để-viết-giao-diện-từ-đầu-đến-cuối) | Bấm + thì nhiệt độ tăng 0,5 độ |
 
 Ca kiểm thử nào trợ lý tự đoán thì có nhãn **Trợ lý tự đoán** và nằm trên cùng. Thanh duyệt luôn hiện ở cuối màn hình:
 bấm **Duyệt** hoặc **Không duyệt**. Bấm **Không duyệt** thì chọn tiếp: **Gửi góp ý** để trợ lý sửa, hoặc **Xóa luôn** ca kiểm thử đó. Muốn làm nhiều màn hình một lần thì tick trong danh sách, hoặc tick ô trên cùng để chọn tất cả. Trợ lý sửa xong thì màn hình đó chờ bạn duyệt lại. Trang tự chuyển sang màn hình tiếp theo.
@@ -282,7 +283,7 @@ Trang quay mãi không ra nghĩa là chưa mở cổng. Địa chỉ mà `serve`
 
 Ứng dụng web không có mật khẩu. Ai trong mạng cũng điều khiển được thiết bị, chạy kiểm thử và duyệt kết quả. Muốn chỉ máy đó mở được thì chạy `ui-match serve --local`.
 
-## 2. Dùng trợ lý để viết giao diện từ đầu đến cuối
+## 2. Dùng trợ lý lập trình để viết giao diện từ đầu đến cuối
 
 Kỹ năng `figma-to-compose` để trợ lý làm trọn từ liên kết Figma đến báo cáo: đọc Figma, viết kiểm thử, viết giao diện, chạy kiểm thử ngay trên máy,
 rồi sửa chỗ lệch, tối đa 3 vòng.

@@ -3,7 +3,7 @@
 Compares the UI of an Android app on a device with its Figma design, and says exactly which element differs and by how
 much. It runs on your PC and only calls Figma, and the LLM that you connect. [Tiếng Việt](README.vi.md)
 
-- **The chat**: `ui-match serve` opens it. Paste a Figma link; the agent finds the screens, makes the test cases, waits for your approval, writes the code, runs and repairs. [How it works](docs/GUIDE.md#the-chat-one-link-the-agent-does-the-rest), [connect your LLM](docs/CUSTOM_LLM.md)
+- **The chat**: `ui-match serve` opens it. Paste a Figma link; the agent finds the screens, makes the test cases, waits for your approval, writes the tests, runs them and lists what your coding agent has to build. [How it works](docs/GUIDE.md#the-chat-one-link-the-agent-does-the-rest), [connect your LLM](docs/CUSTOM_LLM.md)
 - **How to use it, and how to verify a screen: [docs/GUIDE.md](docs/GUIDE.md)**
 - The skills for coding agents: [figma-to-compose](ui_match/skills/figma-to-compose/SKILL.md), [figma-test-cases](ui_match/skills/figma-test-cases/SKILL.md), [figma-sync-design](ui_match/skills/figma-sync-design/SKILL.md) and [figma-export-assets](ui_match/skills/figma-export-assets/SKILL.md)
 - The format of `ui-match/screens.yaml`: [screens-yaml.md](ui_match/skills/figma-to-compose/references/screens-yaml.md)

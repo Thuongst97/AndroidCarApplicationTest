@@ -1,6 +1,13 @@
-{# What is not there yet, for the report and the chat. `todo`: evidence.missing_of(...) #}
+{# What is not there yet, for the report and the chat. `todo`: evidence.missing_of(...), `found`: handoff.rows(...) #}
 {% macro rows(todo) %}<ul class="todo-list">
-{% if todo.ui %}<li><b>Chưa viết giao diện:</b> {% for n in todo.ui %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
 {% if todo.tests %}<li><b>Ca kiểm thử chưa viết:</b> {% for x in todo.tests %}<span><code>{{ x.screen }}</code> {{ x.action }}</span>{% if not loop.last %}; {% endif %}{% endfor %}</li>{% endif %}
 {% if todo.cases %}<li><b>Chưa có ca kiểm thử hành vi:</b> {% for n in todo.cases %}<code>{{ n }}</code> {% endfor %}</li>{% endif %}
 </ul>{% endmacro %}
+{# For the agent that writes the UI. The button is only where a page can copy. #}
+{% macro handoff(found, words, buttons=true) %}<ul class="todo-list">{% for r in found %}<li><code>{{ r.screen }}</code> {% if r.new %}<b class="FAIL">Chưa có giao diện</b>{% endif %}
+  {% if r.absent %}<div>{% if not r.new %}Chưa có: {% endif %}{% for x in r.absent[:8] %}<span class="chip">{{ x.text or x.id }}</span> {% endfor %}{% if r.absent|length > 8 %}<span class="muted">và {{ r.absent|length - 8 }} thành phần khác</span>{% endif %}</div>{% endif %}
+  {% if r.wrong %}<div class="muted">{{ r.wrong|length }} chỗ khác Figma</div>{% endif %}
+  {% if r.tests and not r.new %}<div class="muted">{{ r.tests|length }} kiểm thử hành vi chưa đạt</div>{% endif %}
+  {% if r.error %}<div class="muted">{{ r.error|t }}</div>{% endif %}</li>{% endfor %}</ul>
+<details class="handoff"><summary>Xem nội dung</summary><pre data-text>{{ words }}</pre></details>
+{% if buttons %}<p><button type="button" class="primary" data-copy>Sao chép cho trợ lý lập trình</button></p>{% endif %}{% endmacro %}

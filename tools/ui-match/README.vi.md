@@ -1,6 +1,6 @@
 # UI Match
 
-[English](README.md) · **Khung trò chuyện: dán liên kết Figma, trợ lý làm phần còn lại**, [cách dùng](docs/GUIDE.vi.md#khung-trò-chuyện-gửi-một-liên-kết-trợ-lý-làm-phần-còn-lại), [kết nối LLM](docs/CUSTOM_LLM.md) · **Cách dùng và cách nghiệm thu: [docs/GUIDE.vi.md](docs/GUIDE.vi.md)**
+[English](README.md) · **Khung trò chuyện: dán liên kết Figma, trợ lý làm từ ca kiểm thử đến báo cáo**, [cách dùng](docs/GUIDE.vi.md#khung-trò-chuyện-gửi-một-liên-kết-trợ-lý-làm-phần-còn-lại), [kết nối LLM](docs/CUSTOM_LLM.md) · **Cách dùng và cách nghiệm thu: [docs/GUIDE.vi.md](docs/GUIDE.vi.md)**
 
 So giao diện của ứng dụng Android trên thiết bị với thiết kế Figma, rồi chỉ ra chính xác thành phần nào lệch và lệch
 bao nhiêu. Chạy trên máy của bạn, không gửi gì ra ngoài trừ lệnh đọc tệp Figma.

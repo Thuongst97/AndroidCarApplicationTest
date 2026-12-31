@@ -90,21 +90,22 @@ class Guided(LLM):
                 return Reply(done["run_tests"])
             count = {k: sum(x["result"] == k for x in ran["screens"]) for k in ("PASS", "FAIL", "ERROR")}
             parts.append(f"Đã chạy {len(ran['screens'])} màn hình: {count['PASS']} đạt, {count['FAIL']} chưa đạt, {count['ERROR']} lỗi.")
-            if count["FAIL"]:
-                parts.append("Bấm vào từng màn hình ở trên để xem chỗ khác nhau.")
             if self.auto and ran["result"] == "PASS":
                 if "final_check" not in done:
                     return self.step("final_check", 4)
                 if value(done["final_check"]) and value(done["final_check"])["result"] == "PASS":
                     parts.append("Đã kiểm tra lần cuối. Mở báo cáo ở trên để xem bằng chứng rồi bấm nghiệm thu.")
-        if new:
-            parts.append(f"{len(new)} màn hình chưa có giao diện trong ứng dụng: {', '.join(new[:12])}. Để trợ lý tự viết kiểm thử và mã Compose thì cần kết nối LLM.")
+        failed = "run_tests" in done and value(done["run_tests"])["result"] != "PASS"
+        if (new or failed) and "hand_over" not in done:
+            return self.step("hand_over", 4)
+        if new or failed:
+            parts.append("Bấm “Sao chép cho trợ lý lập trình” ở trên rồi đưa cho trợ lý viết giao diện. Viết xong thì nhắn “chạy kiểm thử”.")
         if edit:
             parts.append(f"Có góp ý cho {', '.join(edit[:12])}. Sửa theo góp ý cần LLM đọc hiểu, hoặc chọn lại khung ở trang Thiết kế.")
         return self.finish("\n\n".join(parts) or ("Mọi thứ đã khớp, không có gì phải làm."), whole=not new and not edit and "run_tests" in done)
 
 
-HELP = "Dán liên kết Figma vào đây, hoặc nhắn “chạy kiểm thử”. Muốn trợ lý viết mã thì bấm “Kết nối LLM”."
+HELP = "Dán liên kết Figma vào đây, hoặc nhắn “chạy kiểm thử”. Muốn trợ lý viết kiểm thử thì bấm “Kết nối LLM”."
 
 
 def value(text: str) -> dict | None:

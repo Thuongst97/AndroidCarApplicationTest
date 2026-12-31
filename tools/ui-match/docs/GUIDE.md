@@ -19,7 +19,8 @@ The first page is a chat. The other pages stay for whoever wants to do a step by
 1. Choose the folder of the app below the message, paste the Figma link and send it.
 2. The agent reads the design, finds the screens, shows its plan, takes the pictures and makes the test cases. It asks for the Figma token when there is none.
 3. Look at the pictures in the chat. All are selected: **Approve** takes them, **Needs changes** sends a note to the agent, **Remove selected** drops them. The page Test case shows the same.
-4. The agent goes on by itself: tests, Compose code, run, comparison, repair. The results in the chat open the report.
+4. The agent goes on by itself: it writes the tests, runs them and compares with Figma. It never writes the UI of the app.
+   When something has no UI yet or differs, it lists the elements. Press **Copy for the coding agent**, give the text to the agent that writes your UI, then send “run the tests”.
 5. Look at the report and press **Verify** there. Only a person does that.
 
 **Flow of the agent** beside the chat shows live which step runs, which are done and which failed. A click on a step goes to its place in the chat.
@@ -37,13 +38,13 @@ and ends with a last check. That check runs on this computer and needs no device
 For each screen the report shows the picture from Figma, the picture of the app and both on top of each other with the differences in red. Below them:
 where the picture comes from, who approved the test cases, how many values match, which behaviour cases passed, and what was **not** checked.
 
-**Missing**, at the top of the report and below the results in the chat, lists what nobody wrote yet in the whole app: screens without UI, test cases without a test, screens without
-behaviour cases. **Let the agent do it** gives this list to the agent (needs a language model).
+**UI to write**, in the report and in the chat, is the part for your coding agent: screens and elements that are absent or differ from Figma, and behaviour tests that fail.
+**Missing tests** is the part of the UI Match agent. With an LLM it writes them by itself, or press **Let the agent write the tests**.
 
 Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
 back the files that the agent changed after your last message.
 
-Free sentences and Compose code need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
+Free sentences and behaviour tests need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the behaviour tests, and
 runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
 
 ## Test cases from Figma first

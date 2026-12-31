@@ -13,7 +13,7 @@ from ..chat.tools import app_folder
 from ..i18n import environment, language, t
 from ..llm import settings as llm_settings
 from ..models import Chat, ChatItem, Project, Setting
-from ..services import cases, token, workflow
+from ..services import cases, handoff, token, workflow
 from ..store import Store, UserError, latest_design, screens_of
 from .. import views
 from .common import S, St, find, go, page, wants_json
@@ -184,6 +184,8 @@ def live(s, store: Store, x: ChatItem) -> dict:
     kind = x.view.get("need") or x.view.get("kind")
     if kind == "run":
         return {"rows": [{**r, "images": {side: image_url_of(r, side) for side in ("design", "device")}} for r in x.view["rows"]]}
+    if kind == "handoff":
+        return {"words": handoff.text(x.view["found"])}  # in the language of who looks at it
     if kind not in ("screens", "review"):
         return {}
     project = s.get(Project, x.view.get("project"))

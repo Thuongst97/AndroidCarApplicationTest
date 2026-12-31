@@ -176,7 +176,7 @@ def sample(request: Request, s: S, store: St):
     return go(f"/projects/{project.id}/reports")
 
 
-NEXT_TEXT = {"edit_cases": "Trợ lý sửa ca kiểm thử theo góp ý", "implement": "Trợ lý viết phần còn thiếu", "run": "Chạy kiểm thử", "done": "Xong"}
+NEXT_TEXT = {"edit_cases": "Trợ lý sửa ca kiểm thử theo góp ý", "implement": "Đưa cho trợ lý lập trình viết giao diện", "run": "Chạy kiểm thử", "done": "Xong"}
 
 
 @router.get("/projects/{project_id}/pipeline")

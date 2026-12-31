@@ -586,7 +586,7 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 .three .mat { padding: 8px; } .three img { display: block; width: 100%; height: auto; } .laid { position: relative; } .laid .top, .laid svg { position: absolute; inset: 0; width: 100%; height: 100%; } .laid .top { opacity: .5; } .laid rect { fill: none; stroke: #ff3b30; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .cases b.PASS { color: var(--pass); } .cases b.FAIL { color: var(--fail); }
 @media (max-width: 900px) { .three { grid-template-columns: minmax(0, 1fr); } }
-.missing { display: grid; gap: 10px; } .missing h2 { font-size: 18px; } .todo-list { display: grid; gap: 6px; } .card.results .missing { padding: 12px 0; border-top: 1px solid var(--line); }
+.missing { display: grid; gap: 10px; } .missing h2 { font-size: 18px; } .todo-list { display: grid; gap: 10px; } .todo-list .chip { display: inline-block; padding: 1px 8px; margin: 2px 0; border-radius: 6px; background: var(--sunken); font-size: 13px; } .todo-list b.FAIL { color: var(--fail); font-weight: 500; } .handoff pre { font-family: inherit; max-height: 320px; overflow: auto; margin-top: 8px; padding: 12px; border-radius: 8px; background: var(--sunken); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; } .card.results .missing { padding: 12px 0; border-top: 1px solid var(--line); }
 /* only the newest result offers it, and not while the agent works */
 .chat[data-state=working] .missing [data-say], .chat-items > li:has(~ li .results) .missing [data-say] { display: none; }
 @media (max-width: 760px) { .composer-row { flex-wrap: wrap; } .composer-row > .ghost { max-width: 100%; order: 3; } .composer-row > .round { margin-left: auto; } .menu.up.perm .sheet { left: auto; right: -60px; } }
