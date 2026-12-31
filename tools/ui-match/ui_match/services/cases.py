@@ -62,13 +62,13 @@ def review_of(project: Project, screen_id: str, rows: list[dict]) -> dict:
     return {"state": state, "notes": seen.get("notes", {}), "by": seen.get("by")}
 
 
-def review(project: Project, screen_id: str, rows: list[dict], by: str, notes: dict[str, str]) -> bool:
-    """A note on a case, or on the whole screen (key ""), sends the cases back to the agent."""
+def review(project: Project, screen_id: str, rows: list[dict], by: str, notes: dict[str, str], auto: list[str] | None = None) -> bool:
+    """`auto`: the agent approved it because a person allowed that; what it noticed. A note on a case, or on the whole screen (key ""), sends the cases back to the agent."""
     if not by.strip():
         raise UserError("Nhập tên người duyệt.")
     notes = {k: v.strip()[:1000] for k, v in notes.items() if v.strip() and (not k or any(r["id"] == k for r in rows))}
     project.approved = {**project.approved, f"cases:{screen_id}": {
-        "hash": content_hash(rows), "by": by.strip()[:100], "at": now().strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes}}
+        "hash": content_hash(rows), "by": by.strip()[:100], "at": now().strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes, **({} if auto is None else {"auto": True, "warnings": auto})}}
     return not notes
 
 

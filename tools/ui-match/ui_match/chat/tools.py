@@ -74,8 +74,9 @@ def app_folder(text: str) -> Path | None:
 class Toolbox:
     """`outside`: what a test replaces, as in cli.main: figma, serials, execution. `say`: shows what happens right now."""
 
-    def __init__(self, store: Store, chat: Chat, outside: dict, say=lambda text: None, started=lambda ids: None, undo=None):
+    def __init__(self, store: Store, chat: Chat, outside: dict, say=lambda text: None, started=lambda ids: None, undo=None, sees: bool = True):
         self.store, self.chat, self.say, self.undo = store, chat, say, undo
+        self.sees = sees
         self.outside = {**outside, "started": started}
 
     # ---- Used by the tools -------------------------------------------------------------------------------
@@ -186,6 +187,8 @@ class Toolbox:
     @_tool("Ask the person one question and wait for the answer. Only for a decision that you cannot make yourself.",
            question=("string", "One short question"), options_=("list", "Up to 4 short answers to choose from"))
     def ask_person(self, question: str, options=()) -> Result:
+        if self.chat.auto:
+            return Result("The person wants no questions before the report. Take the most likely answer yourself, go on, and name this assumption in your last message.", {"kind": "text", "text": question[:200]})
         raise Need("answer", question=question[:1000], options=[str(x)[:200] for x in options][:4])
 
     @_tool("Choose the folder of the Android app, when the person names another one than the current.", folder=("string", "Full path of the folder with settings.gradle"))
@@ -241,6 +244,7 @@ class Toolbox:
             raise Need("module", options=modules[:8])
         done, _, _ = self.command("pick", self.link(), size=self.size(), take=[f"{n}={node}" for n, node in pairs], module=self.chat.options.get("module"))
         names = [x["screen_id"] for x in done["cases"]]
+        self.chat.options = {**self.chat.options, "taken": sorted({*self.chat.options.get("taken", []), *names})}
         return Result({"taken": [{k: x[k] for k in ("screen_id", "figma_node", "test", "checked_elements")} for x in done["cases"]], "changed_files": done["changed_files"][:60], "todo": done["todo"],
                        "next": "Do what `todo` says. Look at each picture with look_at when you can see pictures, then export_assets, behaviour cases, ask_review."}, self.gallery(names))
 
@@ -281,7 +285,26 @@ class Toolbox:
                 path = row and self.store.capture_file(row.id)
             if not row or not path.is_file():
                 raise UserError(f"{id} chưa có ảnh này.")
+            if what == "design":
+                self.chat.options = {**self.chat.options, "looked": sorted({*self.chat.options.get("looked", []), f"{id}:{row.id}"})}
             return Result({"screen": id, "picture": what}, {"kind": "text", "text": id}, [self.picture(path)])
+
+    @_tool("End-to-end mode only: throw away screens that you took by mistake, before they are approved. For example a cover, a table, an old version, or two screens in one picture.",
+           screens=("list", "Screen ids"), why=("string", "One short reason"))
+    def drop_screens(self, screens, why: str) -> Result:
+        if not self.chat.auto:
+            raise UserError("Chỉ người dùng được bỏ màn hình. Gọi ask_review để người dùng chọn.")
+        with self.store.session() as s:
+            project = self.project(s)
+            rows = [self.screen(s, project, n) for n in dict.fromkeys(screens)]
+            if wrong := [x.name for x in rows if x.name not in self.chat.options.get("taken", []) or f"cases:{x.name}" in project.approved]:
+                raise UserError(f"Không được bỏ {', '.join(wrong)}: đã duyệt, hoặc không phải do chat này lấy.")
+            if len(rows) >= len(screens_of(s, project.id)):
+                raise UserError(pick.LAST)
+            for x in rows:
+                pick.drop(self.store, s, project, x)
+            s.commit()
+        return Result({"dropped": [x.name for x in rows]}, {"kind": "text", "text": f"{', '.join(x.name for x in rows)}. {why[:200]}"})
 
     def screen(self, s, project: Project, name: str) -> Screen:
         found = next((x for x in screens_of(s, project.id) if x.name == name), None)
@@ -299,12 +322,18 @@ class Toolbox:
             config = workflow.config_of(project)
             names = [n for n in screens] or [x.id for x in config.screens]
             pid = project.id
-        found = review.look(self.store, pid, names)
+            unseen = [x.name for x in screens_of(s, pid) if x.name in names and (d := latest_design(s, x.id)) and f"{x.name}:{d.id}" not in self.chat.options.get("looked", [])]
+        found, agent = review.look(self.store, pid, names, review.APPROVAL), []
+        if self.chat.auto and not found["done"]:
+            if self.sees and (left := [n for n in unseen if n in found["waiting"]]):
+                raise UserError(f"Chưa xem ảnh của {', '.join(left[:20])}. Gọi look_at với `design` cho từng ảnh: phải là đúng một màn hình. Sai thì drop_screens rồi lấy lại đúng node.")
+            agent = review.approve_by_agent(self.store, pid, names, not self.sees)
+            found = review.look(self.store, pid, names, review.APPROVAL)
         if not found["done"]:
             raise Need("review", project=pid, screens=names)
         return Result({**{k: found[k] for k in ("ready", "edit", "removed")},
                        "next": "Approved screens: write the tests and the UI. `edit`: change what the notes say, then ask_review again. `removed`: do not take them again."},
-                      {"kind": "review", "project": pid, "screens": names, "done": True})
+                      {"kind": "review", "project": pid, "screens": names, "done": True, "agent": len(agent)})
 
     @_tool("State and next step of every screen.", screens_=("list", "Screen ids, all when left out"))
     def status(self, screens=()) -> Result:
@@ -322,9 +351,14 @@ class Toolbox:
     def run_tests(self, screens=(), fix_round: int = 0, on_device: bool = False) -> Result:
         return self.run("run", screen=list(screens), fix_round=min(3, max(0, fix_round)), on_device=on_device)
 
-    @_tool("Last check, needs a connected device: a clean build, all tests again, and nothing generated or approved was changed. The person presses Verify afterwards.")
-    def final_check(self) -> Result:
-        return self.run("verify")
+    @_tool("Last check when run_tests says PASS: a clean build, the built screens again, and proof that nothing generated or approved was changed. Makes the report in which the person presses Verify.",
+           on_device_=("boolean", "On the connected device, only when the person asks for it. Otherwise it is drawn on this computer"))
+    def final_check(self, on_device: bool = False) -> Result:
+        rows = self.command("status", screen=[])[0]["screens"]
+        built = [r["screen_id"] for r in rows if r["state"] != "NEW"]
+        if not built:
+            raise UserError("Chưa có màn hình nào được viết trong app.")
+        return self.run("verify", screen=built, robolectric=not on_device)
 
     def run(self, command: str, **options) -> Result:
         ids: list[int] = []
@@ -351,7 +385,7 @@ class Toolbox:
         if data["result"] == "ERROR":
             said["log"] = self.log_of(ids)
             said["next"] = "Repair the build or the settings first. This does not count as a fix round."
-        return Result(said, {"kind": "run", "result": data["result"], "rows": rows, "url": page, "violations": violations}, failed=data["result"] == "ERROR")
+        return Result(said, {"kind": "run", "final": command == "verify", "result": data["result"], "rows": rows, "url": page, "violations": violations}, failed=data["result"] == "ERROR")
 
     def log_of(self, ids: list[int]) -> str:
         from ..models import RunEvent
@@ -404,7 +438,7 @@ class Toolbox:
             project = self.project(s)
             config = workflow.config_of(project)
             steps = {r["screen_id"]: r["next_step"] for r in pipeline.status(self.store, s, project, config)}
-        waits = [x for x in config.screens if steps.get(x.id) in review.WAITS]
+        waits = [x for x in config.screens if steps.get(x.id) in review.APPROVAL]
         found = [x.id for x in waits if len(waits) == len(steps) or re.search(rf"\b{re.escape(x.composable_name)}\b", text)]
         if found:
             raise UserError(f"Chưa được viết code cho {', '.join(found[:12])}: người dùng chưa duyệt test case. Gọi ask_review trước.")

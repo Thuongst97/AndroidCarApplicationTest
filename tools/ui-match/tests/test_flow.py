@@ -315,7 +315,7 @@ def test_html_report_is_one_file(flow):
     html = report.standalone_html(flow.store, flow.s, flow.ready().run())
     assert "data:image/png;base64," in html and "btn_temp_up" in html
     import re
-    assert not re.search(r'(?:src|href)="(?!data:|#)', html)
+    assert not re.search(r'(?:src|href)="(?!data:|#|https://www\.figma\.com/)', html)
 
 
 def test_report_groups_findings_by_severity(flow):

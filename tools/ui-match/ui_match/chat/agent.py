@@ -212,7 +212,7 @@ class Chats:
             thread.join(0.05)
 
     def _work(self, chat_id: int) -> str:
-        llm = self.make_llm() or Guided()
+        llm = self.make_llm() or Guided(self._chat(chat_id).auto)
         if item := self.pending(chat_id):
             if not self._do(chat_id, item.id, llm):
                 return "waiting"
@@ -241,7 +241,7 @@ class Chats:
         elif reply.cut:
             found = ("cut", "Your answer was cut off because it was too long. Say it shorter.")
         else:
-            found = harness.unfinished(turn, chat.plan, self._project(chat) is not None)
+            found = harness.unfinished(turn, chat.plan, self._project(chat) is not None, chat.auto)
         if not found or any(x.role == "note" and x.view.get("reason") == found[0] for x in turn):
             return False
         self._update(items[-1].id, view={"kind": "hidden"})
@@ -340,7 +340,7 @@ class Chats:
                 self._update(item_id, note=str(text)[:300])
 
         self._runs[chat_id] = []
-        box = Toolbox(self.store, chat, self.outside, say, self._runs[chat_id].extend, self._undo(chat_id, items))
+        box = Toolbox(self.store, chat, self.outside, say, self._runs[chat_id].extend, self._undo(chat_id, items), llm.supports_images)
         try:
             asked = {"screens": item.view["screens"]} if item.view.get("need") == "review" else {}  # also the ones that the person removed meanwhile
             result = box.call(item.name, {**item.args, **asked})
@@ -374,6 +374,14 @@ class Chats:
     def _keep(self, chat: Chat) -> None:
         """What a tool changed in the chat itself."""
         self._set(chat.id, repo_dir=chat.repo_dir, link=chat.link, plan=chat.plan, options=chat.options)
+
+    def set_auto(self, chat_id: int, on: bool) -> None:
+        """Only a person does this, with the switch in the chat. A question or a review that waits goes on by itself then."""
+        with self._lock:
+            self._set(chat_id, auto=on)
+            item = self.pending(chat_id)
+            if on and self._chat(chat_id).state == "waiting" and item and item.view.get("need") in ("review", "answer"):
+                self.go_on(chat_id)
 
     # ---- Undo ---------------------------------------------------------------------------------------------------------
 
@@ -424,7 +432,7 @@ class Chats:
                     if seen == before and looked:
                         continue
                     looked = True
-                    done = review.look(self.store, project_id, names)["done"]
+                    done = review.look(self.store, project_id, names, review.APPROVAL)["done"]
                 except (UserError, OSError, ValueError):
                     seen, done = "gone", True  # the tool says what is wrong
                 if seen != before:
@@ -490,6 +498,8 @@ class Chats:
         """What is true right now, so that the model does not have to remember it."""
         about = [f"App folder: {chat.repo_dir or 'not chosen yet'}", f"Figma link: {chat.link or 'none yet'}", f"You can {'see' if llm.supports_images else 'NOT see'} pictures."]
         about.append(f"Write the plan and your answers in the language of the person's last message. Their page is in {'Vietnamese' if current.get() == 'vi' else 'English'}.")
+        about.append("Mode: END TO END. The person allowed you to approve: ask_review does it at once, and nobody stops you before the report. So look at every picture first and drop_screens what is not exactly one screen. "
+                     "Ask nothing. Repair until PASS, then final_check. The person only reads the report and presses Verify." if chat.auto else "Mode: the person approves the test cases in the chat.")
         try:
             if project_id := self._project(chat):
                 with self.store.session() as s:

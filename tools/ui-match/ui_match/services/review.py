@@ -1,6 +1,6 @@
 """The stop for a person: opens the page to review, and waits until the person looked at every screen.
 
-It only reads what the person decided. There is no way to approve from here."""
+It only reads what the person decided, except for `approve_by_agent`: a person switches that on for a chat."""
 from __future__ import annotations
 
 import hashlib
@@ -13,9 +13,10 @@ import httpx
 
 from ..models import Project
 from ..store import Store, UserError, screens_of
-from . import pipeline, workflow
+from . import cases, evidence, pipeline, workflow
 
 PORTS = 10  # how many are tried, starting with the wanted one
+APPROVAL = ("review_cases",)
 WAITS = ("review_cases", "confirm_mapping")  # next steps of a person before anything is built
 
 
@@ -89,15 +90,32 @@ def _steps(store: Store, s, project: Project) -> dict[str, dict]:
     return rows
 
 
-def look(store: Store, project_id: int, names: list[str]) -> dict:
+def approve_by_agent(store: Store, project_id: int, names: list[str], unseen: bool) -> list[str]:
+    """Only for a chat in which a person allowed it. What looks wrong is approved too, but the report says so.
+    `unseen`: the model cannot see pictures."""
+    with store.session() as s:
+        project = s.get(Project, project_id)
+        config = workflow.config_of(project)
+        rows = _steps(store, s, project)
+        waits = [x for x in screens_of(s, project_id) if x.name in names and rows.get(x.name, {}).get("next_step") == "review_cases"]
+        found = evidence.suspicious(store, s, screens_of(s, project_id), config, [x.name for x in waits])
+        for x in waits:
+            notes = found.get(x.name, []) + (["Agent không xem được ảnh, chỉ chọn theo tên và chữ trong design."] if unseen else [])
+            workflow.review_cases(store, s, project, x, evidence.AGENT, {}, cases.content_hash(cases.behaviour(config, x.name)), notes)
+        s.commit()
+        return [x.name for x in waits]
+
+
+def look(store: Store, project_id: int, names: list[str], waits: tuple[str, ...] = WAITS) -> dict:
+    """The chat waits only for test cases: the pairs of a screen that the app has can be confirmed any time."""
     with store.session() as s:
         project = s.get(Project, project_id)
         rows = _steps(store, s, project)
     steps = {n: rows[n]["next_step"] for n in names if n in rows}
-    return {"done": not any(x in WAITS for x in steps.values()),
-            "waiting": [n for n, x in steps.items() if x in WAITS],
+    return {"done": not any(x in waits for x in steps.values()),
+            "waiting": [n for n, x in steps.items() if x in waits],
             "edit": [{"screen_id": n, "notes": rows[n]["cases"]["notes"]} for n, x in steps.items() if x == "edit_cases"],
-            "ready": [{"screen_id": n, "next_step": x} for n, x in steps.items() if x not in (*WAITS, "edit_cases")],
+            "ready": [{"screen_id": n, "next_step": x} for n, x in steps.items() if x not in (*waits, "edit_cases")],
             "removed": [n for n in names if n not in rows]}
 
 

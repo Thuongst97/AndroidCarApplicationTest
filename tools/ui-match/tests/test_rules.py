@@ -79,6 +79,8 @@ def test_a_database_of_an_older_version_gets_the_new_columns(tmp_path):
     with store.engine.begin() as c:
         c.exec_driver_sql("ALTER TABLE project DROP COLUMN device")
         c.exec_driver_sql("ALTER TABLE run DROP COLUMN test_now")
+        c.exec_driver_sql("ALTER TABLE run DROP COLUMN evidence")
+        c.exec_driver_sql("ALTER TABLE chat DROP COLUMN auto")
     store.engine.dispose()
     with Store(tmp_path).session() as s:
         assert create_project(s, "avn").device is None
@@ -151,6 +153,23 @@ def test_an_empty_behaviour_file(flow):
 def test_a_project_belongs_to_one_repository(flow, tmp_path):
     with pytest.raises(UserError, match="đang gắn với repo khác"):
         workflow.open_repo(flow.store, flow.s, make_repo(tmp_path / "copy"))
+
+
+def test_a_folder_that_was_moved_keeps_its_project(flow, tmp_path):
+    flow.root.rename(tmp_path / "moved")
+    assert workflow.open_repo(flow.store, flow.s, tmp_path / "moved").id == flow.project.id
+
+
+def test_two_apps_in_folders_of_the_same_name(tmp_path):
+    from test_exported import new_app
+    from ui_match.services import start
+    for n in ("a", "b", "c"):
+        (tmp_path / n).mkdir()
+    known = {}
+    for n in ("a", "b", "c"):
+        config, _ = start.declare(new_app(tmp_path / n), "FILE", [], None, known)
+        known[config.project] = str(config.root)
+    assert list(known) == ["app", "app_2", "app_3"]
 
 
 def test_what_a_sync_needs(flow, store):

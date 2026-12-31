@@ -63,7 +63,7 @@ Run it in the root of the app's repository:
 | `verify` | Clean build, runs everything again, checks that nothing generated or confirmed was changed, runs the existing tests |
 
 `run` needs no device, no emulator and no APK ([guide](docs/GUIDE.md#without-a-device-robolectric)). `run --on-device` uses a device, `run --open` shows
-the result in the web app. `verify` always needs a device.
+the result in the web app. `verify` uses a device, `verify --robolectric` needs none and the report says so.
 
 `--screen <id>` limits a command to one screen, `--json` prints JSON, `--out <folder>` saves the report as HTML and JSON. `UI_MATCH_LANG=en`
 gives messages in English. Exit codes of `run` and `verify`: 0 PASS, 1 FAIL, 2 ERROR.

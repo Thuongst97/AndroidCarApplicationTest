@@ -21,6 +21,9 @@ NOT_DONE, STOPPED = "Not done.", "Stopped before it was finished."  # results of
 class Guided(LLM):
     supports_images = False
 
+    def __init__(self, auto: bool = False):
+        self.auto = auto
+
     def chat(self, messages: list[Message], tools: list[dict]) -> Reply:
         said = [(i, m.text) for i, m in enumerate(messages) if m.role == "user"]
         begin, kind = next(((i, "design" if LINK.search(x) else "run") for i, x in reversed(said) if LINK.search(x) or RUN.search(x)), (None, None))
@@ -90,6 +93,11 @@ class Guided(LLM):
             parts.append(t(f"Đã chạy {len(ran['screens'])} màn hình: {count['PASS']} PASS, {count['FAIL']} FAIL, {count['ERROR']} lỗi."))
             if count["FAIL"]:
                 parts.append(t("Bấm vào từng màn hình ở trên để xem chỗ khác nhau."))
+            if self.auto and ran["result"] == "PASS":
+                if "final_check" not in done:
+                    return self.step("final_check", 4)
+                if value(done["final_check"]) and value(done["final_check"])["result"] == "PASS":
+                    parts.append(t("Đã kiểm tra lần cuối. Mở báo cáo ở trên để xem bằng chứng rồi bấm Verify."))
         if new:
             parts.append(t(f"{len(new)} màn hình chưa có UI trong app: {', '.join(new[:12])}. Để agent tự viết test và code Compose thì cần kết nối LLM."))
         if edit:

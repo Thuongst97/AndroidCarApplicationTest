@@ -29,6 +29,7 @@
         {% for a in apps %}<button type="button" class="item" data-app="{{ a.folder }}"><b>{{ a.title }}</b><span class="small muted cut">{{ a.folder }}</span></button>{% endfor %}
         <div class="app-other"><input type="text" data-app-path aria-label="Thư mục khác" placeholder="D:\duong-dan\app"><button type="button" data-app-use>Dùng</button></div></div></details>
       <input type="hidden" name="repo_dir" value="{{ folder }}">
+      <label class="auto-run" title="Agent tự duyệt ảnh và test case, không dừng để hỏi. Bạn chỉ xem báo cáo rồi bấm Verify. Agent vẫn không được đổi ngưỡng, chấp nhận lỗi hay bấm Verify."><input type="checkbox" role="switch" data-auto {{ "checked" if auto }}><i></i>Agent tự duyệt</label>
       <button type="button" class="ghost" data-open="llm">{{ m.sign("spark") }}{% if llm.ready %}<span class="cut">{{ llm.name }}</span>{% else %}Kết nối LLM{% endif %}</button>
       <button type="button" class="round" data-chat-stop hidden aria-label="Dừng" title="Dừng">{{ m.sign("stop") }}</button>
       <button class="round primary" data-chat-send aria-label="Gửi" title="Gửi">{{ m.sign("send") }}</button>

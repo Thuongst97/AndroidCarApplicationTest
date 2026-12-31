@@ -1249,6 +1249,11 @@ def test_the_whole_way_in_the_chat(site, tab, talk):
     review = tab.locator("form[data-decide]")
     expect(review.locator("[name=screen]")).to_have_count(4, timeout=20000)  # the agent does five steps before
     expect(tab).to_have_url(re.compile("/chats/"))
+    expect(tab.locator(".flow [aria-current]")).to_have_count(0)
+    expect(tab.locator(".flow .wait b")).to_have_text("Duyệt test case")
+    tab.locator(".flow li button").first.click()
+    expect(tab.locator(".chat-items .found")).to_contain_text("Đọc design")
+    tab.locator(".own-plan summary").click()
     expect(tab.locator(".plan .now")).to_have_text("Bạn duyệt ảnh và test case")
     assert message.input_value() == "" and tab.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
     # A note for one screen, and the text stays while the page follows the agent.
@@ -1275,6 +1280,12 @@ def test_the_whole_way_in_the_chat(site, tab, talk):
     assert "1 cần sửa, 1 đã bỏ" in tab.locator("[data-chat-items]").inner_text()
     tab.reload()
     expect(tab.locator(".answer").last).to_contain_text("Có góp ý cho media")
+    switch = tab.locator(".auto-run")
+    switch.click()
+    expect(tab.locator("[data-auto]")).to_be_checked()
+    tab.reload()
+    expect(tab.locator("[data-auto]")).to_be_checked()
+    tab.locator(".auto-run").click()
     tab.locator("[data-chat-delete]").click()
     tab.locator("[data-chat-delete]").click()
     tab.wait_for_url(site.url + "/")

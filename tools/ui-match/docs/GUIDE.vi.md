@@ -22,6 +22,21 @@ Trang đầu tiên là khung chat. Các trang khác vẫn còn cho người mu�
 4. Agent tự làm tiếp: viết test, viết code Compose, chạy, so với Figma, sửa. Bấm vào kết quả trong khung chat để mở báo cáo.
 5. Xem báo cáo rồi bấm **Verify** ở đó. Chỉ người dùng bấm được.
 
+**Flow của agent** ở cạnh khung chat cho thấy ngay agent đang chạy bước nào, bước nào xong, bước nào lỗi. Bấm vào một bước để tới đúng chỗ đó trong khung chat.
+
+### Cho agent tự duyệt
+
+Bật **Agent tự duyệt** ở dưới ô nhắn tin thì agent làm một mạch từ link đến báo cáo. Agent tự duyệt ảnh và test case, rồi chạy kiểm tra lần cuối ngay trên máy tính, không
+cần device. Bạn chỉ xem báo cáo rồi bấm **Verify**. Chỉ người dùng bật tắt được, lúc nào cũng được.
+
+- Báo cáo ghi rõ màn hình nào do agent duyệt, và cảnh báo những ảnh trông không ổn. Hãy nhìn ảnh Figma trước: có đúng màn hình cần làm không?
+- Agent vẫn không được đổi ngưỡng, vùng che, chấp nhận khác biệt hay bấm **Verify**.
+
+### Báo cáo chứng minh điều gì
+
+Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh app và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Ở dưới là: ảnh mẫu lấy từ đâu, ai duyệt test case, khớp bao nhiêu
+giá trị, test hành vi nào đạt, và điều gì **chưa** được kiểm tra.
+
 Nhắn “chạy test” để so lại. Khi Figma thay đổi thì dán lại link, agent chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các file mà agent
 đã đổi sau tin nhắn cuối.
 
@@ -196,7 +211,7 @@ của app. Không cần device hay emulator, và không đổi gì trong file bu
 - **Xong tự mở ảnh chồng lớp.** Trong terminal thì dùng `ui-match run --open`.
 - Từ lần chạy thứ hai, ba màn hình mất khoảng 15 giây. Lần đầu cần mạng để tải Android dùng cho Robolectric từ Maven.
 - Cỡ màn hình lấy theo device đã dùng gần nhất, chưa có thì theo thiết kế.
-- Nó không phải device thật: không có font, cài đặt và thanh hệ thống của hãng. Vì vậy **Verify** luôn cần device.
+- Nó không phải device thật: không có font, cài đặt và thanh hệ thống của hãng. Vẫn kiểm tra lần cuối được khi không có device, và báo cáo sẽ ghi rõ. Trước khi release nên chạy một lần trên device.
 - Muốn chạy trên device: `ui-match run --on-device`, hoặc `--device <serial>`.
 
 ### Duyệt từng lỗi
@@ -236,7 +251,7 @@ Việc gom chỉ để dễ đọc, không đổi điểm và không đổi PASS
 
 PASS chưa phải là xong. Một screen thành **VERIFIED** qua hai bước:
 
-1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **Verify** rồi chạy. Trong terminal thì dùng `ui-match verify`. Bước này
+1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **Verify** rồi chạy. Trong terminal thì dùng `ui-match verify`, không có device thì `ui-match verify --robolectric`. Bước này
    build sạch, chạy lại các screen, kiểm tra không ai sửa test được sinh, ngưỡng hay vùng che, chạy các test có sẵn
    của app, và kiểm tra mỗi case hành vi đã duyệt đều có test đạt. Nó lâu hơn một lần chạy thường.
 2. **Người duyệt.** Mở report của lần chạy đó, mở screen, so hai ảnh, nhập tên rồi bấm **Verify screen này**.
@@ -280,7 +295,7 @@ Hãy nói rõ bấm nút thì xảy ra gì, vì Figma không cho biết điều 
 Bạn làm hai việc:
 
 1. **Duyệt test case một lần.** Agent xuất ảnh màn hình và icon từ Figma, viết case hành vi, rồi chạy `ui-match review`: lệnh này tự mở web app ở trang **Test case** và chờ. Bạn duyệt, ghi góp ý hoặc bỏ màn hình thừa. Có góp ý thì agent sửa và hỏi lại. Duyệt xong thì agent tự viết test, implement và chạy, bạn không phải nhắn gì. Nếu bạn duyệt trễ quá khoảng 30 phút, agent dừng: nhắn "continue" sau khi duyệt.
-2. **Duyệt ở cuối.** Cắm device, agent chạy `ui-match verify`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
+2. **Duyệt ở cuối.** Có device thì cắm vào. Agent chạy `ui-match verify`, không có device thì `ui-match verify --robolectric`. Bạn mở report và bấm **Verify** như phần trên. Agent không làm thay được bước này.
 
 Muốn agent chỉ kiểm tra màn hình đã có, không sửa code:
 
@@ -323,7 +338,7 @@ UI Match lưu ảnh và số đo riêng của phần đó trong `ui-match/specs/
 
 | Thấy gì | Làm gì |
 |---|---|
-| Không biết đang thiếu gì | `ui-match doctor` liệt kê: token, Java, repo, và device (chỉ Verify cần) |
+| Không biết đang thiếu gì | `ui-match doctor` liệt kê: token, Java, repo, và device (chỉ cần khi kiểm tra trên device) |
 | Màn hình trực tiếp không lên | Đọc lý do trên trang. Nếu device mất kết nối, chạy `adb devices` trên PC đang chạy UI Match |
 | ERROR sai kích thước | Device phải có kích thước dp bằng frame |
 | Verify FAIL vì file bị đổi | Khôi phục file từ Git. Nếu thay đổi là đúng thì xác nhận ở trang **Pipeline** hoặc **Ghép thành phần** |

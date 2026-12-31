@@ -23,7 +23,7 @@ def open_repo(store: Store, s: Session, root: Path) -> Project:
     """Creates or refreshes the project declared in ui-match/screens.yaml."""
     config = load_config(root)
     project = project_by_name(s, config.project)
-    if project and project.repo_dir and Path(project.repo_dir) != config.root:
+    if project and project.repo_dir and Path(project.repo_dir) != config.root and Path(project.repo_dir).is_dir():  # a folder that was moved keeps its project
         raise UserError(f"Project “{config.project}” đang gắn với repo khác: {project.repo_dir}. "
                         "Dùng --data để có database riêng cho repo này.")
     first_time = project is None or project.repo_dir is None
@@ -135,14 +135,14 @@ def gen(s: Session, project: Project) -> list[str]:
     return changed
 
 
-def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str) -> bool:
-    """A person read the test cases of a screen. Approving them also confirms the list of elements of a screen that
+def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str, auto: list[str] | None = None) -> bool:
+    """A person, or with `auto` the agent, read the test cases of a screen. Approving them also confirms the list of elements of a screen that
     was never captured: there is nothing to match it with yet."""
     config = config_of(project)
     rows = cases.behaviour(config, screen.name) if config else []
     if seen != cases.content_hash(rows):
         raise UserError("Test case đã đổi sau khi bạn mở trang. Tải lại trang rồi duyệt lại.")
-    approved = cases.review(project, screen.name, rows, by, notes)
+    approved = cases.review(project, screen.name, rows, by, notes, auto)
     s.add(project)
     if not config or not config.screen(screen.name):
         save_approvals(s, project)

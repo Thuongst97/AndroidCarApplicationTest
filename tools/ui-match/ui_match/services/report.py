@@ -134,6 +134,43 @@ def screen_view(store: Store, s: Session, run: Run, rs: RunScreen, image_url) ->
     }
 
 
+def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None:
+    """What this run proves, and what it does not. Each line: (ok, warn or bad; text)."""
+    e = run.evidence
+    if not e or not e.get("screens"):
+        return None  # a run without a repository, or of an older version
+    for x in screens:
+        if not (own := e["screens"].get(x["screen_id"])) or not x["score"]:
+            continue
+        lines, seen, score = [], own["approved"], x["score"]
+        settled = x["reviewed_score"]["passed"] - score["passed"]
+        lines.append(("ok" if x["result"] == "PASS" else "bad", f"Khớp {score['passed']}/{score['total']} giá trị với Figma: vị trí, cỡ, màu, chữ, ảnh. Điểm {score['percent']}%, cần {x['pass_percent']}%."))
+        if x["high"] + x["medium"] + x["low"]:
+            lines.append(("bad" if x["high"] else "warn", f"Còn {x['high']} khác biệt mức Cao, {x['medium']} mức Vừa, {x['low']} mức Thấp."))
+        if settled:
+            lines.append(("warn", f"{settled} khác biệt đã được người dùng chấp nhận."))
+        ran = [c for c in own["cases"] if c["result"]]
+        good = sum(c["result"] == "PASS" for c in ran)
+        if own["cases"]:
+            lines.append(("ok" if good == len(own["cases"]) else "bad" if good < len(ran) else "warn", f"{good}/{len(own['cases'])} test case hành vi đạt."))
+        guessed = sum(c["source"] == "assumed" for c in own["cases"])
+        if guessed:
+            lines.append(("warn", f"{guessed} test case hành vi do agent tự đoán, Figma không nói rõ."))
+        if score["not_checked"]:
+            lines.append(("warn", f"{score['not_checked']} giá trị không kiểm tra được, xem lý do trong phần chi tiết."))
+        lines += [("warn", w) for w in (seen or {}).get("warnings") or []]
+        lines.append(("ok", f"Test case do {seen['by']} duyệt.") if seen and not seen.get("auto") else ("warn", "Test case do agent tự duyệt, hãy nhìn ảnh Figma xem có đúng màn hình cần làm.") if seen else ("warn", "Chưa ai duyệt test case của màn hình này."))
+        x["proof"] = {"figma": own["figma"], "taken": when(datetime.strptime(own["taken"], "%Y-%m-%dT%H:%M:%SZ")) if own["taken"] else "", "lines": lines, "cases": own["cases"]}
+    good, compared = sum(x["result"] == "PASS" for x in screens), [x for x in screens if x["score"]]
+    lines = [("ok" if e["link"] else "warn", "Ảnh mẫu và số đo lấy thẳng từ Figma, không ai nhập tay." if e["link"] else "Không có link Figma của design này trong repo."),
+             ("ok", "Ảnh app là UI Compose thật của code trong repo, do test chụp trong lần chạy này.")]
+    lines.append(("ok", "Build sạch. File test, số đo, ngưỡng và vùng che đúng như UI Match tạo và người dùng xác nhận.") if e["final"] and not run.violations else
+                 ("bad", "Kiểm tra lần cuối có vấn đề, xem phần màu đỏ ở trên.") if e["final"] else ("warn", "Đây là lần chạy thường. Chưa kiểm tra xem có ai sửa file test hay ngưỡng, nên chưa Verify được."))
+    if e["here"]:
+        lines.append(("warn", "Vẽ trên máy tính bằng Robolectric. Font và cài đặt riêng của device thật chưa được kiểm tra."))
+    return {"good": good, "all": len(screens), "link": e["link"], "lines": lines, "passed": sum(x["score"]["passed"] for x in compared), "total": sum(x["score"]["total"] for x in compared)}
+
+
 def run_screens(s: Session, run_id: int) -> list[RunScreen]:
     return list(s.exec(select(RunScreen).where(RunScreen.run_id == run_id).order_by(RunScreen.id)))
 
@@ -165,7 +202,7 @@ def run_view(store: Store, s: Session, run: Run, image_url) -> dict:
              ("Version thiết kế", ", ".join(map(str, versions))), ("Bắt đầu", when(run.created)),
              ("Thời gian chạy", None if seconds is None else f"{seconds} giây" if seconds < 120 else f"{round(seconds / 60)} phút")]
     return {
-        "run": {"id": run.id, "status": run.status, "kind": run.kind},
+        "run": {"id": run.id, "status": run.status, "kind": run.kind}, "proof": proof(run, screens, capture),
         "screens": sorted(screens, key=lambda x: order.get(x["result"], 2)),
         "counts": {k: sum(rs.status == k for rs in rows) for k in ("PASS", "FAIL", "ERROR")},
         "previous": previous, "integrity": run.violations,

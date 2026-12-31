@@ -18,7 +18,7 @@ SAME = 2  # times that a call may give the same answer
 FAILED = 8  # calls in a row that did not work
 BROKEN = 6  # runs in a row that did not build
 ROUNDS = 5  # runs of a screen that is built and differs: the first one, three repairs, and one that a person sees
-CHANGES = {"write_file", "edit_file", "take_screens", "update_screens", "export_assets", "regenerate", "use_app"}
+CHANGES = {"write_file", "edit_file", "take_screens", "update_screens", "export_assets", "regenerate", "use_app", "drop_screens"}
 ANSWERS = {"plan", "ask_person"}  # never wrong to call again
 CONTEXT = ("context", "maximum", "too long", "too large", "token limit", "exceed", "num_ctx")
 
@@ -82,7 +82,7 @@ def check_stuck(turn: list[ChatItem]) -> None:
 
 # ---- When the model wants to stop ----------------------------------------------------------------------------
 
-def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool) -> tuple[str, str] | None:
+def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool, auto: bool = False) -> tuple[str, str] | None:
     """(reason, what the model is told). Each reason comes once: the model may have a good answer to it."""
     said = {x.view.get("reason") for x in turn if x.role == "note"}
     done = [x for x in turn if x.role == "tool" and x.status in ("done", "failed")]
@@ -92,6 +92,8 @@ def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool) -> tup
         return "run", "You changed code after the last run, so nobody knows whether it works. Run the tests of these screens now. If that is not possible, tell the person that it was not run."
     if "error" not in said and runs and done[runs[-1]].view.get("result") == "ERROR":
         return "error", "The last run ended with ERROR: nothing was compared. Repair it and run again, or tell the person plainly that it does not run and why."
+    if auto and "final" not in said and runs and done[runs[-1]].name == "run_tests" and done[runs[-1]].view.get("result") == "PASS":
+        return "final", "Every screen of the last run passes. Do final_check now: the person waits for that report."
     left = [x["text"] for x in plan if x["state"] != "done"]
     if "plan" not in said and left and any(x.name == "plan" for x in done):
         return "plan", f"These steps of your plan are not done: {'; '.join(left)}. Go on with them. If they are done or cannot be done, correct the plan and tell the person."

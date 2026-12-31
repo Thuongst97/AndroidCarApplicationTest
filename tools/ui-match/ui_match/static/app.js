@@ -1259,9 +1259,13 @@
         if (now.items.length) fold();
         if (now.plan !== null) {
           const plan = $("[data-chat-plan]", chat);
+          const open = $("[data-own-plan]", plan)?.open;
           plan.innerHTML = now.plan;
+          if (open) $("[data-own-plan]", plan)?.setAttribute("open", "");
           const doing = $("[data-now]", plan).textContent.trim();
-          plan.hidden = !$(".plan", plan);
+          plan.hidden = !$(".plan, .flow", plan);
+          const flow = $(".flow", plan), here = $(".now, .wait", plan); // in one row on a small window
+          if (here && flow.scrollWidth > flow.clientWidth) flow.scrollLeft = here.offsetLeft - flow.offsetLeft - 40;
           $("span", nowLine).textContent = doing || "Đang nghĩ";
         }
         rev = now.rev; state = chat.dataset.state = now.state;
@@ -1287,7 +1291,7 @@
       try {
         if (id) await post(`/chats/${id}/messages`, { text });
         else {
-          const made = await post("/chats", { text, repo_dir: composer.elements.repo_dir.value });
+          const made = await post("/chats", { text, repo_dir: composer.elements.repo_dir.value, auto: $("[data-auto]", composer).checked });
           return location.assign(made.url);
         }
         input.value = "";
@@ -1305,6 +1309,11 @@
       await post(`/chats/${id}/stop`).catch((e) => say(problem, e.message));
       stop.disabled = false;
       look();
+    });
+
+    $("[data-auto]", composer).addEventListener("change", async (e) => {
+      if (!id) return;
+      try { await post(`/chats/${id}/auto`, { on: e.target.checked }); say(problem, ""); look(); } catch (x) { e.target.checked = !e.target.checked; say(problem, x.message); }
     });
 
     // The app that the agent works in.
@@ -1369,6 +1378,12 @@
         const mine = dropping = Date.now();
         sure(b);
         setTimeout(() => { if (dropping === mine) { dropping = 0; const x = $("[data-review-drop]", list); if (x) sure(x); } }, 4000);
+      } else if (b.dataset.go) {
+        const li = $(`[data-item="${b.dataset.go}"]`, list);
+        if (!li) return;
+        if (li.hidden) { for (const x of $$(":scope > li[data-light]", list)) x.dataset.open = ""; fold(); }
+        li.scrollIntoView({ block: "center", behavior: "smooth" });
+        li.classList.add("found"); setTimeout(() => li.classList.remove("found"), 1600);
       } else if ("chatUndo" in b.dataset) {
         if (!b.dataset.sure) {
           b.dataset.sure = "1"; b.textContent = "Bấm lần nữa để hoàn tác"; b.classList.add("danger", "solid");

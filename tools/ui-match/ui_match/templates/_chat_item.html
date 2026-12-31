@@ -3,7 +3,7 @@
 {%- macro shots(rows, tick=false) %}<ul class="shots {{ 'small' if not tick }} {{ 'wide' if rows|selectattr('shape')|list else '' }}">{% for r in rows %}<li class="{{ r.state }}">
   {% if r.image_url %}<a class="mat" href="{{ r.url }}" target="_blank" title="Mở trang Test case"><img src="{{ r.image_url }}" alt="Ảnh mẫu {{ r.name }}" loading="lazy"></a>{% endif %}
   <div class="shot-line">{% if tick and r.state == "waiting" %}<label class="check"><input type="checkbox" name="screen" value="{{ r.name }}" checked><b class="mono">{{ r.name }}</b></label><input type="hidden" name="seen_{{ r.name }}" value="{{ r.seen }}">{% else %}<b class="mono">{{ r.name }}</b>{% endif %}
-  {% if r.state == "approved" %}<span class="verdict PASS">{{ m.icon("PASS") }}Đã duyệt</span>{% elif r.state == "noted" %}<span class="verdict ERROR">{{ m.icon("ERROR") }}Cần sửa</span>{% elif r.state == "removed" %}<span class="muted">Đã bỏ</span>{% endif %}</div>
+  {% if r.state == "approved" %}<span class="verdict PASS">{{ m.icon("PASS") }}{{ "Agent duyệt" if r.auto else "Đã duyệt" }}</span>{% elif r.state == "noted" %}<span class="verdict ERROR">{{ m.icon("ERROR") }}Cần sửa</span>{% elif r.state == "removed" %}<span class="muted">Đã bỏ</span>{% endif %}</div>
   {% if r.note %}<p class="small muted">{{ r.note }}</p>{% endif %}
   {% if r.behaviour %}<details><summary>{{ r.behaviour|length }} test case hành vi</summary><ul class="cases">{% for c in r.behaviour %}<li>{{ c.action }}: {{ c.expected }}{% if c.source == "assumed" %} <span class="muted">(agent tự đoán)</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 </li>{% endfor %}</ul>{% endmacro %}
@@ -30,11 +30,11 @@
 {%- elif x.status == "failed" and v.kind != "run" %}{{ act() }}{% if v.kind == "problem" %}<p class="act-why">{{ x.text[:600] }}</p>{% endif %}
 {%- elif v.kind == "design" %}{{ act(": " ~ v.known ~ " màn hình đã có, " ~ v.changed ~ " thay đổi, " ~ v.new ~ " frame mới" if "known" in v else ": " ~ v.screens ~ " màn hình, " ~ (v.beside + v.parts) ~ " phần nhỏ khác") }}
 {%- elif v.kind == "screens" %}{{ act() }}{% if v.rows %}<div class="card">{{ shots(v.rows) }}</div>{% endif %}
-{%- elif v.kind == "review" %}{{ act(": " ~ v.rows|selectattr("state", "equalto", "approved")|list|length ~ " đã duyệt, " ~ v.rows|selectattr("state", "equalto", "noted")|list|length ~ " cần sửa, " ~ v.rows|selectattr("state", "equalto", "removed")|list|length ~ " đã bỏ") }}
+{%- elif v.kind == "review" %}{{ act(": " ~ v.rows|selectattr("state", "equalto", "approved")|list|length ~ " đã duyệt, " ~ v.rows|selectattr("state", "equalto", "noted")|list|length ~ " cần sửa, " ~ v.rows|selectattr("state", "equalto", "removed")|list|length ~ " đã bỏ" ~ (". Agent tự duyệt" if v.agent else "")) }}{% for r in v.rows if v.agent and r.warnings %}<p class="act-why">{{ r.name }}: {% for w in r.warnings %}{{ w|t }} {% endfor %}</p>{% endfor %}
 {%- elif v.kind == "run" %}{{ act() }}<div class="card results"><ul>{% for r in v.rows %}<li><a class="result" href="{{ r.url }}">
   {% if r.images.device and r.status in ("PASS", "FAIL") %}<span class="mat"><img src="{{ r.images.device }}" alt="" loading="lazy"></span>{% endif %}<b class="mono">{{ r.name }}</b>{{ m.verdict(r.status) }}{% if r.percent is not none %}<span class="num">{{ r.percent }}%</span>{% endif %}{% if r.error %}<span class="small muted">{{ r.error|t }}</span>{% endif %}</a></li>{% endfor %}</ul>
   {% if v.violations %}<details open><summary>{{ v.violations|length }} test chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
-  <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}Mở báo cáo</a></p></div>
+  <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và Verify" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
 {%- elif v.kind == "diff" %}<details class="diff"><summary>{{ act(": " ~ v.path ~ " +" ~ v.added ~ " −" ~ v.removed) }}</summary><pre>{% for line in v.diff.splitlines() %}<span class="{{ 'add' if line[0:1] == '+' else 'del' if line[0:1] == '-' else 'at' if line[0:2] == '@@' else '' }}">{{ line }}
 </span>{% endfor %}</pre></details>
 {%- elif v.kind == "count" %}{{ act(": " ~ v.count) }}

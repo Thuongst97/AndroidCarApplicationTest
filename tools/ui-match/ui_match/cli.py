@@ -135,6 +135,8 @@ def parser() -> argparse.ArgumentParser:
         c.add_argument("--device", action="append", help=t("serial của device, cần khi có nhiều device, dùng được nhiều lần"))
         c.add_argument("--all-devices", action="store_true", help=t("chạy cùng lúc trên mọi device đang kết nối"))
         c.add_argument("--out", type=Path, help=t("ghi report HTML và JSON vào thư mục này"))
+        if name == "verify":
+            c.add_argument("--robolectric", action="store_true", help=t("không cần device: vẽ trên máy này, report sẽ ghi là chưa kiểm tra trên device"))
         if name == "run":
             c.add_argument("--build", action="store_true", help=t("build lại APK trước khi chạy"))
             c.add_argument("--robolectric", action="store_true", help=t("vẽ màn hình ngay trên máy này bằng Robolectric, không cần device; đây là mặc định"))
@@ -315,8 +317,8 @@ def do_run(a, store, s, project, tools):
     screens = chosen(s, project, a.screen)
     if source == "compose" and config:
         screens = [x for x in screens if config.screen(x.name)]
-    wants_device = verify or a.on_device or a.device or a.all_devices
-    if not verify and a.robolectric and (source != "compose" or wants_device):
+    wants_device = verify and not getattr(a, "robolectric", False) or getattr(a, "on_device", False) or a.device or a.all_devices
+    if a.robolectric and (source != "compose" or getattr(a, "on_device", False) or a.device or a.all_devices):
         raise UserError("--robolectric không dùng chung với --device, --on-device, --all-devices hoặc ảnh đã chụp.")
     preview = source == "compose" and not wants_device
     if preview:
@@ -499,8 +501,8 @@ def do_pick(a, tools):
             raise UserError(f"“{bad}” phải có dạng tên=node, ví dụ \"Seat / Heating=12:34\".")
         if len({start.screen_id(name, set()) for name, _ in pairs}) < len(pairs):
             raise UserError("Hai màn hình không được cùng tên.")
-        config, _ = start.declare(here(a), key, [], a.module)
         with store.session() as s:
+            config, _ = start.declare(here(a), key, [], a.module, start.repositories(s))
             done = pick.take(store, s, config, client(), key, dict(pairs), size, a.link)
             s.commit()
         for h in done["hints"]:

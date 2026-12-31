@@ -8,8 +8,9 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from ..models import Project
 from ..store import PROJECT_NAME, Store, UserError
 from . import figma, pipeline, region, workflow
 from .repo import QUALIFIED, SETTINGS, RepoConfig, find_repo, load_config, write_if_changed
@@ -222,8 +223,9 @@ def with_screens(text: str, rows: list[dict]) -> str:
     return f"{text[:found.start()]}screens:{comment}\n{items}{kept}".rstrip("\n") + "\n"
 
 
-def declare(start: Path, file_key: str, frames: list[dict], module: str | None = None) -> tuple[RepoConfig, list[str]]:
-    """Adds the frames to screens.yaml, which is created when there is none. Returns the ids of all these frames."""
+def declare(start: Path, file_key: str, frames: list[dict], module: str | None = None, projects: dict[str, str] | None = None) -> tuple[RepoConfig, list[str]]:
+    """Adds the frames to screens.yaml, which is created when there is none. Returns the ids of all these frames.
+    `projects`: name -> repository of the projects there are; two folders can both be called app."""
     root = find_repo(start)
     if root:
         config = load_config(root)
@@ -238,6 +240,10 @@ def declare(start: Path, file_key: str, frames: list[dict], module: str | None =
     else:
         root, text = new_config(start, file_key, module)
         data = yaml.safe_load(text)
+        taken = {name for name, repo in (projects or {}).items() if Path(repo) != root}
+        if data["project"] in taken:
+            free = next(name for n in range(2, len(taken) + 3) if (name := f"{data['project']}_{n}") not in taken)
+            text = text.replace(f"project: {data['project']}\n", f"project: {free}\n", 1)
         known, used = {}, set()
         main = _setting(_read(root.joinpath(*data["android"]["module"].strip(":").split(":")), BUILD), "namespace") or data["android"]["package"]
     rows = []
@@ -299,9 +305,13 @@ def hints(config: RepoConfig, ids: list[str]) -> list[str]:
 
 # ---- All of it -------------------------------------------------------------------------------------------
 
+def repositories(s: Session) -> dict[str, str]:
+    return {p.name: p.repo_dir for p in s.exec(select(Project)).all() if p.repo_dir}
+
+
 def from_frames(store: Store, s: Session, folder: Path, client: figma.FigmaClient, file_key: str, frames: list[dict],
                 module: str | None = None) -> dict:
-    config, ids = declare(folder, file_key, frames, module)
+    config, ids = declare(folder, file_key, frames, module, repositories(s))
     project = workflow.open_repo(store, s, config.root)
     workflow.sync(store, s, project, client, {i: config.screen(i).figma_node for i in ids})
     changed = workflow.gen(s, project)

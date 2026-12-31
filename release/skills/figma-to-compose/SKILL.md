@@ -167,8 +167,8 @@ when another screen gets worse. Then keep the report and list what is left.
 
 ## 7. Verify and hand over
 
-When every screen in scope passes, a device or an emulator is needed: `ui-match doctor --json` shows whether one is connected. Without one, end here
-with the report of step 6 and say that Verify is left. With one: `ui-match verify --json --out ui-match-report`. It builds clean, runs
+When every screen in scope passes, do the last check. `ui-match doctor --json` shows whether a device or an emulator is connected.
+With one: `ui-match verify --json --out ui-match-report`. Without one add `--robolectric`, and say in your last message that the device itself was not checked. It builds clean, runs
 everything again, checks that nothing generated or confirmed was changed, and runs the tests of the
 repository. Every approved case needs a `test` that passes. Do not commit `ui-match-report`.
 

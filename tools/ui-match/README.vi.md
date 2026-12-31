@@ -103,7 +103,7 @@ Skill cho coding agent nằm ở [`ui_match/skills`](ui_match/skills/figma-to-co
 | Không có skill, chỉ đọc file hướng dẫn | `ui-match install-skill --agents-md` |
 
 `ui-match run` vẽ màn hình ngay trên máy và chạy cả test hành vi, không cần device, emulator hay APK; thêm `--on-device` để chạy trên device
-([hướng dẫn](docs/GUIDE.vi.md#không-cần-device-robolectric)). `verify` luôn cần device.
+([hướng dẫn](docs/GUIDE.vi.md#không-cần-device-robolectric)). `verify` chạy trên device; `verify --robolectric` không cần device, và report ghi rõ điều đó.
 
 Mọi lệnh có `--json` và `--screen`. Mã thoát của `run` và `verify`: 0 PASS, 1 FAIL, 2 ERROR. ERROR là không
 so được (build lỗi, mất device, sai kích thước), không phải UI sai. Thêm `--out report/`

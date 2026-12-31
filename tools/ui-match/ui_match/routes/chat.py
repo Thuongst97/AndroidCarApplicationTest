@@ -8,11 +8,11 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import PlainTextResponse
 from sqlmodel import select
 
-from ..chat import text as writing
+from ..chat import flow as flowing, text as writing
 from ..chat.tools import app_folder
 from ..i18n import environment, language
 from ..llm import settings as llm_settings
-from ..models import Chat, ChatItem, Project
+from ..models import Chat, ChatItem, Project, Setting
 from ..services import cases, token, workflow
 from ..store import Store, UserError, latest_design, screens_of
 from .. import views
@@ -33,7 +33,8 @@ def shown(request: Request, s, chat: Chat | None, **more):
     store = request.app.state.store
     chats = s.exec(select(Chat).order_by(Chat.updated.desc()).limit(60)).all()
     known = apps(s)
-    return page(request, "chat.html", page="chat", chat=chat, chats=chats, apps=known, llm=llm_settings.shown(store),
+    last = s.get(Setting, "chat_auto")  # the last choice holds for the next chat
+    return page(request, "chat.html", page="chat", auto=chat.auto if chat else bool(last and last.value), chat=chat, chats=chats, apps=known, llm=llm_settings.shown(store),
                 folder=(chat.repo_dir if chat else more.pop("folder", "") or last_folder(s, known)) or "", has_projects=bool(s.exec(select(Project)).first()), **more)
 
 
@@ -54,10 +55,11 @@ def open_chat(request: Request, chat_id: int, s: S):
 
 
 @router.post("/chats")
-def new_chat(request: Request, s: S, text: Annotated[str, Form()], repo_dir: Annotated[str, Form()] = ""):
+def new_chat(request: Request, s: S, text: Annotated[str, Form()], repo_dir: Annotated[str, Form()] = "", auto: Annotated[bool, Form()] = False):
     if not text.strip():
         raise UserError("Tin nhắn đang trống.")
-    chat = Chat(repo_dir=folder_of(repo_dir) if repo_dir.strip() else None)
+    chat = Chat(repo_dir=folder_of(repo_dir) if repo_dir.strip() else None, auto=auto)
+    s.merge(Setting(key="chat_auto", value="1" if auto else ""))
     s.add(chat)
     s.commit()
     request.app.state.chats.send(chat.id, text)
@@ -83,6 +85,15 @@ def stop(request: Request, chat_id: int, s: S):
     find(s, Chat, chat_id)
     request.app.state.chats.stop(chat_id)
     return {"ok": True}
+
+
+@router.post("/chats/{chat_id}/auto")
+def set_auto(request: Request, chat_id: int, s: S, on: Annotated[bool, Form()] = False):
+    find(s, Chat, chat_id)
+    s.merge(Setting(key="chat_auto", value="1" if on else ""))
+    s.commit()
+    request.app.state.chats.set_auto(chat_id, on)
+    return {"auto": on}
 
 
 @router.post("/chats/{chat_id}/undo")
@@ -160,7 +171,7 @@ def updates(request: Request, chat_id: int, s: S, store: St, rev: int = -1):
         items.append({"id": x.id, "light": light, "html": template.render(x=x, v=view, light=light, chat=chat, body=writing.html(x.text) if x.role == "assistant" else None)})
     now = s.exec(select(ChatItem).where(ChatItem.chat_id == chat_id, ChatItem.status == "running", ChatItem.name != "plan").order_by(ChatItem.id)).first()
     return {"rev": chat.rev, "state": chat.state, "title": chat.title, "changed": 0 if chat.state == "working" else request.app.state.chats.changed(chat_id), "folder": chat.repo_dir or "", "items": items,
-            "plan": env.get_template("_chat_plan.html").render(chat=chat, now=now) if rev < chat.rev else None}
+            "plan": env.get_template("_chat_plan.html").render(chat=chat, now=now, flow=flowing.flow(chat, request.app.state.chats._items(chat_id))) if rev < chat.rev else None}
 
 
 def live(s, store: Store, x: ChatItem) -> dict:
@@ -188,7 +199,7 @@ def live(s, store: Store, x: ChatItem) -> dict:
             fresh = mark.get("hash") == cases.content_hash(behaviour)
             rows.append({"name": name, "image_url": f"/designs/{design.id}/image", "shape": views.shape(*workflow.image_size(store.design_file(design.id))), "behaviour": behaviour,
                          "seen": cases.content_hash(behaviour), "url": f"/projects/{project.id}/cases?screen={name}",
-                         "state": "waiting" if not fresh else "noted" if mark.get("notes") else "approved", "note": " ".join(mark.get("notes", {}).values()) if fresh else "", "by": mark.get("by")})
+                         "state": "waiting" if not fresh else "noted" if mark.get("notes") else "approved", "note": " ".join(mark.get("notes", {}).values()) if fresh else "", "by": mark.get("by"), "auto": bool(mark.get("auto")), "warnings": mark.get("warnings") or []})
         return {"rows": rows, "left": sum(r["state"] == "waiting" for r in rows)}
     except (UserError, OSError, ValueError) as e:
         return {"rows": [], "problem": str(e)}

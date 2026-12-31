@@ -21,7 +21,9 @@ def gradle(calls, layers=LAYERS, report="SUCCESS\t", files=True, code=0, more=""
     """Leaves behind what the tests would write."""
     def run(argv, **kw):
         calls.append(argv)
-        folder = Path(next(x for x in argv if x.startswith("-DuiMatch.folder=")).partition("=")[2])
+        if not (given := next((x for x in argv if x.startswith("-DuiMatch.folder=")), None)):
+            return Done(0, b"")  # clean, or the unit tests of the app
+        folder = Path(given.partition("=")[2])
         assert not list((folder / "captures").iterdir()), "an older picture must never be judged"
         (folder / "results.txt").write_text(f"{CLASS}#climate_default\t{report}\n{more}", encoding="utf-8")
         if files:
@@ -97,10 +99,27 @@ def test_code_of_the_tests_that_a_screen_uses_is_copied(flow):
     assert "Menu.kt" in copied and "NeedsADevice.kt" not in copied
 
 
-def test_it_never_verifies(flow):
-    flow.sync()
-    with pytest.raises(UserError, match="Verify cần device thật"):
-        runner.create_run(flow.s, flow.project, screens_of(flow.s, flow.project.id), source="compose", serial=robolectric.SERIAL, kind="verify")
+def test_a_last_check_without_a_device(flow):
+    """It proves the same as on a device, except for the device itself, and the report says so."""
+    from ui_match.services import report
+    flow.sync(), flow.gen()
+
+    def check():
+        run = runner.create_run(flow.s, flow.project, screens_of(flow.s, flow.project.id), source="compose", serial=robolectric.SERIAL, kind="verify")
+        calls = []
+        runner.Execution(flow.store, run.id, device_factory=None, process=gradle(calls)).execute()
+        flow.s.expire_all()
+        return run, calls, report.run_view(flow.store, flow.s, run, lambda rs, what: what)
+    run, calls, view = check()
+    assert run.status == "PASS", run.violations
+    assert ":app:clean" in calls[0] and ":app:testDebugUnitTest" in calls[1]
+    assert run.evidence["final"] and run.evidence["here"] and view["proof"]["good"] == 1 and view["screens"][0]["can_verify"]
+    lines = dict((text, kind) for kind, text in view["proof"]["lines"])
+    assert any("Build sạch" in x and kind == "ok" for x, kind in lines.items()) and any("Robolectric" in x and kind == "warn" for x, kind in lines.items())
+    generated = next((flow.root / "app/src/androidTest").rglob("UiMatchCapture.kt"))
+    generated.write_text(generated.read_text(encoding="utf-8") + "// easier", encoding="utf-8")
+    run, calls, view = check()
+    assert run.status == "FAIL" and not calls and "File được sinh đã bị sửa" in run.violations[0]
 
 
 def test_on_the_command_line(ui, monkeypatch):  # noqa: F811

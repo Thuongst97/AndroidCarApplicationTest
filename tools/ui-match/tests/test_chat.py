@@ -47,8 +47,8 @@ class Web(TestClient):
         super().__init__(self.app_, base_url="http://127.0.0.1:8000", headers={"accept": "application/json"})
         self.chats = self.app_.state.chats
 
-    def say(self, words, repo_dir="", chat=None):
-        r = self.post(f"/chats/{chat}/messages", data={"text": words}) if chat else self.post("/chats", data={"text": words, "repo_dir": str(repo_dir)})
+    def say(self, words, repo_dir="", chat=None, **more):
+        r = self.post(f"/chats/{chat}/messages", data={"text": words}) if chat else self.post("/chats", data={"text": words, "repo_dir": str(repo_dir), **more})
         assert r.status_code == 200, r.text
         chat = chat or r.json()["id"]
         self.chats.wait(chat)
@@ -123,7 +123,7 @@ def test_screens_that_the_app_has_are_run(store, tmp_path):
     page = web.html(chat)
     assert "Đã chạy 1 màn hình: 1 PASS" in web.items(chat)[-1].text, web.items(chat)[-1].text
     assert "Mở báo cáo" in page and '/run-screens/1/device.png' in page and "Climate" not in web.look(chat)["plan"]
-    assert web.look(chat)["plan"].count('class="done"') == 5
+    assert web.look(chat)["plan"].count('<li class="done') == 10
     for url in ("/", f"/chats/{chat}", "/projects", "/runs/1/report", "/?repo=" + str(app)):
         assert web.get(url).status_code == 200, url
     drawn["layers"] = without("btn_temp_up")
@@ -372,6 +372,102 @@ def test_broken_answers_of_a_model(store, tmp_path):
     chat = web.say("go", app)
     assert not (app / "a.txt").exists() and "cut off" in results(web, chat, "write_file")[0].text
     assert "screens.yaml" in results(web, chat, "list_files")[0].text and web.items(chat)[-1].text == "ok"
+
+
+# ---- From the link to the report without a stop -------------------------------------------------------------------
+
+def test_end_to_end_without_a_model(store, tmp_path):
+    token.save(store, "figd_x")
+    web, app = Web(store, process=lambda argv, **kw: gradle([])(argv, **kw)), make_repo(tmp_path / "repo")
+    chat = web.say("https://www.figma.com/design/FILE/x", app, auto="true")
+    seen = web.look(chat)
+    assert seen["state"] == "idle" and [x.name for x in web.items(chat) if x.name in ("ask_review", "run_tests", "final_check")] == ["ask_review", "run_tests", "final_check"]
+    assert "Agent tự duyệt" in web.html(chat) and "Xem báo cáo và Verify" in web.html(chat) and seen["plan"].count('<li class="done') == 5 + 5
+    page = web.get("/runs/2/report", headers={"accept": "text/html"}).text
+    assert "UI giống Figma ở 1/1 màn hình" in page and "Test case do agent tự duyệt" in page and "Agent không xem được ảnh" in page and "Verify tất cả" in page
+    assert "node-id=" in page and "Chồng lên nhau" in web.get("/runs/2/export?format=html").text
+    assert "Đây là lần chạy thường" in web.get("/runs/1/report", headers={"accept": "text/html"}).text
+    assert web.post("/runs/2/verify", data={"by": "An"}).status_code == 200
+    assert "Đã Verify bởi An" in web.get("/runs/2/report", headers={"accept": "text/html"}).text
+    assert "data-auto checked" in web.get("/", headers={"accept": "text/html"}).text, "the choice holds for the next chat"
+
+
+def test_an_agent_that_approves_looks_first(store, tmp_path):
+    token.save(store, "figd_x")
+    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}, {"name": "Wrong", "node": "6:2"}]}), ("ask_review", {}), ("ask_review", {}),
+                  [("look_at", {"what": "design", "id": "seat"}), ("look_at", {"what": "design", "id": "wrong"})], ("drop_screens", {"screens": ["wrong"], "why": "old"}), ("ask_person", {"question": "Màu nào?"}),
+                  ("ask_review", {}), ("drop_screens", {"screens": ["seat"], "why": "x"}), ("final_check", {}), "ok")
+    web, app = Web(store, FakeFigma({"5:0": sheet()}), model), new_app(tmp_path)
+    chat = web.say(LINK, app, auto="true")
+    asked = results(web, chat, "ask_review")
+    assert "no behaviour cases yet" in asked[0].text and "Chưa xem ảnh của seat, wrong" in asked[1].text and asked[2].status == "done" and asked[2].view["agent"] == 1
+    assert [x.id for x in repo.load_config(app).screens] == ["seat"] and results(web, chat, "drop_screens")[1].status == "failed"
+    assert "most likely answer" in results(web, chat, "ask_person")[0].text and "Chưa có màn hình nào được viết" in results(web, chat, "final_check")[0].text
+    assert "END TO END" in model.seen[0][-1].text
+    mark = json.loads((app / "ui-match/approvals.json").read_text(encoding="utf-8"))["approved"]["cases:seat"]
+    assert mark["auto"] and mark["by"] == "UI Match agent"
+
+
+def test_the_switch_belongs_to_the_person(store, tmp_path):
+    token.save(store, "figd_x")
+    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": [{"name": "Seat", "node": "6:1"}, {"name": "Media", "node": "6:3"}]}), ("drop_screens", {"screens": ["media"], "why": "x"}),
+                  [("look_at", {"what": "design", "id": "seat"}), ("look_at", {"what": "design", "id": "media"})], ("ask_review", {}), ("ask_review", {}), "done")
+    web = Web(store, FakeFigma({"5:0": sheet()}), model)
+    chat = web.say(LINK, new_app(tmp_path))
+    assert "Chỉ người dùng" in results(web, chat, "drop_screens")[0].text and web.look(chat)["state"] == "waiting"
+    assert 'class="wait"' in web.look(chat)["plan"]
+    assert web.post(f"/chats/{chat}/auto", data={"on": "true"}).json() == {"auto": True}
+    web.chats.wait(chat)
+    assert web.look(chat)["state"] == "idle" and results(web, chat, "ask_review")[-1].view["agent"] == 2
+    assert web.post(f"/chats/{chat}/auto", data={"on": "false"}).json() == {"auto": False} and not web.chats._chat(chat).auto
+    assert not any("auto" in s["name"] for s in Toolbox.specs())
+
+
+def test_what_looks_wrong_is_said(flow):
+    from ui_match.models import Design
+    from ui_match.services import evidence
+    from ui_match.store import latest_design, screens_of
+    flow.ready()
+    screen = screens_of(flow.s, flow.project.id)[0]
+    file = flow.store.design_file(latest_design(flow.s, screen.id).id)
+    config = repo.load_config(flow.root)
+    assert evidence.suspicious(flow.store, flow.s, [screen], config, [screen.name]) == {}
+    from PIL import Image
+    Image.new("RGB", Image.open(file).size, "#101010").save(file)
+    assert "một màu" in evidence.suspicious(flow.store, flow.s, [screen], config, [screen.name])[screen.name][0]
+
+
+def test_the_flow_shows_what_really_ran():
+    from ui_match.chat.flow import flow as chart
+    from ui_match.models import Chat, ChatItem
+    n = iter(range(1, 99))
+
+    def tool(name, status="done", **view):
+        return ChatItem(id=next(n), chat_id=1, role="tool", name=name, status=status, view=view, meta={"seconds": 2})
+
+    def run(name, *states):
+        return tool(name, kind="run", result="PASS" if set(states) == {"PASS"} else "FAIL", rows=[{"status": x} for x in states])
+
+    def states(items, state="working"):
+        return " ".join(r["state"] for r in chart(Chat(state=state), items))
+    code = lambda: tool("write_file", path="app/src/main/java/A.kt")  # noqa: E731
+    items = [ChatItem(id=next(n), chat_id=1, role="user", text="https://www.figma.com/design/F/x")]
+    assert states(items) == "now todo todo todo todo todo todo"
+    items += [tool("read_design", kind="design", screens=2), tool("take_screens"), tool("write_file", path="ui-match/behaviour/a.yaml")]
+    assert states(items) == "done now todo todo todo todo todo"
+    assert states([*items, tool("ask_review", "waiting", need="review")], "waiting") == "done done wait todo todo todo todo"
+    items += [tool("ask_review"), code(), tool("read_file")]
+    assert states(items) == "done done done now todo todo todo"
+    assert states([*items, tool("run_tests", "running")]) == "done done done done now todo todo"
+    items += [run("run_tests", "PASS", "FAIL")]
+    assert states(items) == "done done done now fail todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 PASS"
+    items += [code()]
+    assert states(items) == "done done done now old todo todo", "a run before a change says nothing any more"
+    items += [run("run_tests", "PASS", "PASS")]
+    assert states(items) == "done done done done done now todo" and chart(Chat(state="idle"), items)[4]["rounds"] == 2
+    items += [run("final_check", "PASS", "PASS")]
+    assert states(items, "idle") == "done done done done done done wait"
+    assert states([*items, code()], "idle") == "done done done done old old todo"
 
 
 # ---- Files -----------------------------------------------------------------------------------------------------

@@ -98,6 +98,7 @@ class Run(SQLModel, table=True):
     tests_total: int | None = None
     test_now: str | None = None
     violations: list = json_field(list)  # verify: what must not have changed, but did
+    evidence: dict = json_field()  # see services/evidence.py
     created: datetime = Field(default_factory=now)
     finished: datetime | None = None
 
@@ -152,6 +153,7 @@ class Chat(SQLModel, table=True):
     title: str = ""
     repo_dir: str | None = None
     link: str | None = None  # of the design, as the person gave it last
+    auto: bool = False  # a person lets the agent approve its own test cases, so it does not stop before the report
     state: str = "idle"  # idle | working | waiting (for the person, see the last item) | stopped
     plan: list = json_field(list)  # [{text, state: todo | now | done}]
     options: dict = json_field()  # what the person chose on the way: module, size

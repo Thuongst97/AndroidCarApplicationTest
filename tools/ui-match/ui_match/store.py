@@ -55,6 +55,10 @@ class Store:
                     c.exec_driver_sql(f"ALTER TABLE run ADD COLUMN {name} {kind}")
             if "device" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(project)")}:
                 c.exec_driver_sql("ALTER TABLE project ADD COLUMN device VARCHAR")
+            if "evidence" not in known:
+                c.exec_driver_sql("ALTER TABLE run ADD COLUMN evidence JSON DEFAULT '{}'")
+            if "auto" not in {row[1] for row in c.exec_driver_sql("PRAGMA table_info(chat)")}:
+                c.exec_driver_sql("ALTER TABLE chat ADD COLUMN auto BOOLEAN DEFAULT 0")
 
     @property
     def encoders_file(self) -> Path:

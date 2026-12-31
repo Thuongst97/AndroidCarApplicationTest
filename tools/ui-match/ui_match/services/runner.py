@@ -16,7 +16,7 @@ from sqlmodel import Session, select
 
 from ..models import Capture, Design, Finding, Project, Run, RunEvent, RunScreen, Screen, now
 from ..store import Store, UserError, add_capture, latest_capture, latest_design, parse_capture, read_json, screens_of
-from . import cases, compare_image, compare_spec, matching, normalize, pipeline, robolectric
+from . import cases, compare_image, compare_spec, evidence, matching, normalize, pipeline, robolectric
 from .device import Device, DeviceError, TestRun
 from .figma import FigmaError
 from .process import Cancelled, run as run_process
@@ -35,8 +35,6 @@ def create_run(s: Session, project: Project, screens: list[Screen], *, kind="com
         raise UserError("Chưa chọn screen nào.")
     if source == "compose" and not serial:
         raise UserError("Chưa chọn device để chạy Compose test.")
-    if serial == robolectric.SERIAL and kind == "verify":
-        raise UserError("Verify cần device thật hoặc emulator. Robolectric dùng cho các lần chạy trước đó.")
     if source == "compose":
         config = config_of(project)
         unknown = [x.name for x in screens if not config or not config.screen(x.name)]
@@ -98,6 +96,7 @@ class Execution:
         self._device_factory, self._process, self._echo = device_factory, process, echo
         self._tests: tuple[int, int, str] | None = None  # finished, all, the one that runs
         self._beat = 0.0
+        self._behaviour: dict[str, str | None] | None = None  # test: why it did not pass
 
     # Bookkeeping ------------------------------------------------------------------------------------
 
@@ -192,6 +191,8 @@ class Execution:
 
         device = user = None
         if run.serial == robolectric.SERIAL:
+            if run.kind == "verify":
+                self._gradle(config, f"{config.module}:clean")
             with self.store.session() as s:
                 tests = [f"{config.test_class(config.screen(s.get(RunScreen, i).name))}#{s.get(RunScreen, i).name}" for i in ids]
                 does = {t: f"{sid}/{r['id']}" for i in ids for sid in [s.get(RunScreen, i).name] for r in cases.behaviour(config, sid) if (t := r["test"])}
@@ -231,7 +232,7 @@ class Execution:
             self._screen(rs_id, project, config, code, device, user)
 
         if run.serial == robolectric.SERIAL and does and not device.failed:
-            results = device.behaviour_results()
+            results = self._behaviour = device.behaviour_results()
             self.say(f"Test hành vi: {sum(not why for why in results.values())}/{len(results)} đạt")
             with self.store.session() as s:
                 if found := [f"Test hành vi chưa đạt: {does[test]}, {test}: {why}" for test, why in results.items() if why]:
@@ -242,11 +243,20 @@ class Execution:
                 broken = s.exec(select(RunScreen).where(RunScreen.run_id == self.run_id, RunScreen.status == "ERROR")).first()
             if broken:  # the result is certain, and these tests can take many minutes
                 self.say("Bỏ qua các test có sẵn, vì có screen bị lỗi khi chạy. Sửa lỗi đó rồi Verify lại.")
+            elif run.serial == robolectric.SERIAL:
+                for task in config.unit_tests:
+                    self._gradle(config, task)
             else:
                 self._existing_tests(project, config, device, user, names)
             with self.store.session() as s:  # again: a verify takes minutes, and files can change meanwhile
                 if violations := pipeline.integrity(self.store, s, s.get(Project, project.id), config):
                     self._violation(s, s.get(Run, self.run_id), violations)
+        if config:
+            with self.store.session() as s:
+                row = s.get(Run, self.run_id)
+                row.evidence = evidence.collect(self.store, s, row, s.get(Project, project.id), config, self._behaviour)
+                s.add(row)
+                s.commit()
 
     def _violation(self, s: Session, run: Run, found: list[str]) -> None:
         run.violations = [*run.violations, *found]
@@ -376,6 +386,7 @@ class Execution:
         self.tick()
         with self.store.session() as s:
             row = s.get(Project, project.id)
+            self._behaviour = {t: None if status == "PASS" else why or "test bị lỗi" for t, (status, why) in result.results.items()}
             passed = sorted(t for t, (status, _) in result.results.items() if status == "PASS")
             gone = [t for t in row.known_tests if t not in passed and result.results.get(t, ("",))[0] != "FAIL"]
             found = [f"Test có sẵn bị lỗi: {p}" for p in result.problems]
