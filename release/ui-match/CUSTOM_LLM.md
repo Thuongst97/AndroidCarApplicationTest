@@ -1,9 +1,9 @@
-# Connect the LLM of your company
+# Connect your internal LLM
 
 The chat needs a model to understand free sentences and to write code. Without one it follows fixed steps: read the design, take the
 pictures, make the test cases, wait for the approval, run. Only `ui_match/llm` knows about a model.
 
-There is one file to change: **`company_llm.py`**, next to `setup.bat` in the folder `ui-match`.
+There is one file to change: **`internal_llm.py`**, next to `setup.bat` in the folder `ui-match`.
 
 1. Fill in `URL` and `MODEL` at the top, and `API_KEY` when there is one. As long as `URL` is empty, the file is off.
 2. When the API is not like OpenAI (`…/v1/chat/completions`), change `request_body` (what is sent) and `read_answer` (what comes back).
@@ -14,14 +14,14 @@ There is one file to change: **`company_llm.py`**, next to `setup.bat` in the fo
 | `TOOLS = "text"` | the API does not know `tools`. The tools are then described in the prompt and the call is read from the answer |
 | `IMAGES = False` | the model cannot see pictures |
 | `EXTRA` | the API needs more fields, for example `temperature` |
-| `CA_FILE` | the company has its own certificate |
+| `CA_FILE` | the internal network has its own certificate |
 | `headers` | there is another header, or a token that expires |
-| `send` | the company has an SDK, or the answer comes as a stream |
+| `send` | there is an SDK, or the answer comes as a stream |
 
-The file is read again for every message, so no restart is needed. A newer kit brings an empty `company_llm.py`: keep yours, or put it into
+The file is read again for every message, so no restart is needed. A newer kit brings an empty `internal_llm.py`: keep yours, or put it into
 the data folder of UI Match (`.ui-match` in your user folder, or `UI_MATCH_DATA`), where it wins over the one in the kit.
 
-An address in the style of OpenAI also works without the file: **Connect LLM** in the chat. `company_llm.py` wins over it.
+An address in the style of OpenAI also works without the file: **Connect LLM** in the chat. `internal_llm.py` wins over it.
 
 The model should have a context of 32,000 tokens or more. With Ollama, raise `num_ctx`: it cuts longer texts without a message.
 

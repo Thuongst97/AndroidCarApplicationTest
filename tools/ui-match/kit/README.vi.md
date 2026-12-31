@@ -11,7 +11,7 @@ UI Match so giao diện trên thiết bị với thiết kế Figma. Thư mục 
 
 Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra `adb` và Java, thêm kỹ năng cho GitHub Copilot
 (`.github/skills/`) và các trợ lý khác của kho mã, rồi mở ứng dụng web.
-Trang đầu tiên là khung trò chuyện: dán liên kết Figma, trợ lý làm phần còn lại. Để trợ lý viết được mã thì điền tệp `company_llm.py`, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Máy cần có Python 3.11 trở lên, JDK và Android SDK.
+Trang đầu tiên là khung trò chuyện: dán liên kết Figma, trợ lý làm phần còn lại. Để trợ lý viết được mã thì điền tệp `internal_llm.py`, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Máy cần có Python 3.11 trở lên, JDK và Android SDK.
 
 Commit thư mục này và thư mục kỹ năng. Đồng nghiệp chỉ cần chạy setup một lần trên mỗi máy.
 

@@ -47,8 +47,8 @@
 <dialog class="working ask" id="llm" aria-labelledby="llm-title"><form data-llm>
   <h2 id="llm-title">Kết nối LLM</h2>
   {% if llm.own %}<p>Đang dùng tệp <code>{{ llm.file }}</code>.</p><div class="row"><button type="button" data-close>Đóng</button></div>
-  {% else %}<p class="hint">Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới địa chỉ này. API khác thì sửa tệp <code>company_llm.py</code>.</p>
-  <div class="stack llm-fields"><label class="field">Địa chỉ<input type="url" name="base_url" required value="{{ llm.base_url }}" placeholder="https://llm.company.example/v1"></label>
+  {% else %}<p class="hint">Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới địa chỉ này. API khác thì sửa tệp <code>internal_llm.py</code>.</p>
+  <div class="stack llm-fields"><label class="field">Địa chỉ<input type="url" name="base_url" required value="{{ llm.base_url }}" placeholder="https://llm.internal.example/v1"></label>
   <label class="field">Mô hình<input name="model" required value="{{ llm.model }}" autocomplete="off"></label>
   <label class="field">Khóa<input type="password" name="api_key" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if llm.has_key else 'Để trống nếu không cần' }}"></label></div>
   <p class="chat-error" data-llm-error role="alert" hidden></p>

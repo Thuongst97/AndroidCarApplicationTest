@@ -11,7 +11,7 @@ UI Match compares the UI on a device with its Figma design. This folder installs
 
 It installs UI Match in its own environment, asks for the Figma token, checks `adb` and Java, adds the skill for GitHub Copilot
 (`.github/skills/`) and other coding agents of the repository,
-and opens the web app. Its first page is a chat: paste a Figma link and the agent does the rest. To let it write code, fill in `company_llm.py`, see [CUSTOM_LLM.md](CUSTOM_LLM.md). You need Python 3.11 or later, a JDK and the Android SDK.
+and opens the web app. Its first page is a chat: paste a Figma link and the agent does the rest. To let it write code, fill in `internal_llm.py`, see [CUSTOM_LLM.md](CUSTOM_LLM.md). You need Python 3.11 or later, a JDK and the Android SDK.
 
 Commit this folder and the skill folder. Your colleagues then only run the setup, once on each PC.
 

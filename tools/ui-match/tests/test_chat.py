@@ -581,11 +581,11 @@ def web_llm(store, monkeypatch):
 
 
 def test_an_own_model_file_wins(store):
-    (store.dir / llm_settings.FILE).write_text("from ui_match.llm import PromptLLM\nclass CompanyLLM(PromptLLM):\n    supports_images = False\n    def __init__(self, model=''):\n        self.model = model\n"
+    (store.dir / llm_settings.FILE).write_text("from ui_match.llm import PromptLLM\nclass InternalLLM(PromptLLM):\n    supports_images = False\n    def __init__(self, model=''):\n        self.model = model\n"
                                                "    def ask(self, messages):\n        return 'Hello from ' + (self.model or 'here')\n")
     web = Web(store)
     chat = web.say("hi")
-    assert web.items(chat)[-1].text == "Hello from here" and "company_llm.py" in web.get("/").text
+    assert web.items(chat)[-1].text == "Hello from here" and "internal_llm.py" in web.get("/").text
     (store.dir / llm_settings.FILE).write_text("oops(")
     web.say("hi", chat=chat)
     assert "SyntaxError" in web.items(chat)[-1].text
@@ -594,7 +594,7 @@ def test_an_own_model_file_wins(store):
 KIT_FILE = Path(__file__).resolve().parents[1] / "kit" / llm_settings.FILE
 
 
-def company_file(tmp_path, monkeypatch, answers, **changes):
+def internal_file(tmp_path, monkeypatch, answers, **changes):
     """The file of the kit after a person filled it in. `answers`: what the service says, `sent`: what it got."""
     text, sent, file = KIT_FILE.read_text(encoding="utf-8"), [], tmp_path / "kit" / llm_settings.FILE
     for name, value in {"URL": "https://llm.example/chat", "MODEL": "big", **changes}.items():
@@ -618,27 +618,27 @@ def says(text=None, **call):
 
 
 def test_the_file_of_the_kit_is_off_until_it_has_an_address(store, tmp_path, monkeypatch):
-    company_file(tmp_path, monkeypatch, [says("x")], URL="")
+    internal_file(tmp_path, monkeypatch, [says("x")], URL="")
     assert llm_settings.create(store) is None and not llm_settings.shown(store)["ready"]
     assert llm_settings.check(store)[0][0] is False
 
 
 def test_the_file_of_the_kit_with_tools(store, tmp_path, monkeypatch):
-    sent = company_file(tmp_path, monkeypatch, [says("Hello"), says(name="ready", arguments='{"color": "red"}')])
+    sent = internal_file(tmp_path, monkeypatch, [says("Hello"), says(name="ready", arguments='{"color": "red"}')])
     assert all(ok for ok, _ in llm_settings.check(store)) and llm_settings.shown(store)["file"].endswith(llm_settings.FILE)
     assert sent[1]["model"] == "big" and sent[1]["tools"][0]["function"]["name"] == "ready"
     assert any(part["type"] == "image_url" for m in sent[1]["messages"] if isinstance(m["content"], list) for part in m["content"])
 
 
 def test_the_file_of_the_kit_with_tools_as_text(store, tmp_path, monkeypatch):
-    sent = company_file(tmp_path, monkeypatch, [says("Hello"), says('Sure: {"tool": "ready", "args": {"color": "red"}}')], TOOLS="text", IMAGES=False)
+    sent = internal_file(tmp_path, monkeypatch, [says("Hello"), says('Sure: {"tool": "ready", "args": {"color": "red"}}')], TOOLS="text", IMAGES=False)
     assert all(ok for ok, _ in llm_settings.check(store)) and "tools" not in sent[1] and "ready" in json.dumps(sent[1])
 
 
 def test_the_file_of_the_kit_says_what_is_wrong(store, tmp_path, monkeypatch):
-    company_file(tmp_path, monkeypatch, [{"output": "Hello"}])
+    internal_file(tmp_path, monkeypatch, [{"output": "Hello"}])
     assert "read_answer" in llm_settings.check(store)[-1][1] and '"output": "Hello"' in llm_settings.check(store)[-1][1]
-    company_file(tmp_path, monkeypatch, [urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b"bad key"))])
+    internal_file(tmp_path, monkeypatch, [urllib.error.HTTPError("u", 401, "no", {}, io.BytesIO(b"bad key"))])
     assert "answered 401: bad key" in llm_settings.check(store)[-1][1]
     assert cli.main(["llm", "--data", str(store.dir)]) == 2
 

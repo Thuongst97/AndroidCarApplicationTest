@@ -1,4 +1,4 @@
-"""Connects UI Match to the language model of your company. This is the only file to change.
+"""Connects UI Match to your internal language model (LLM). This is the only file to change.
 
 1. Fill in URL and MODEL. As long as URL is empty, this file is off and the web app uses "Connect LLM".
 2. When your API is not like OpenAI, change `request_body` (what is sent) and `read_answer` (what comes back).
@@ -19,15 +19,15 @@ from ui_match.llm import LLM, LLMError, Reply, ToolCall, parse_json_call, to_pla
 
 # ---- 1. Settings ---------------------------------------------------------------------------------------------------
 
-URL = ""  # the full address, for example "https://llm.company.example/v1/chat/completions"
-MODEL = ""  # for example "company-large"
-API_KEY = os.environ.get("COMPANY_LLM_KEY", "")  # better in the environment than in this file, which goes into Git
+URL = ""  # the full address, for example "https://llm.internal.example/v1/chat/completions"
+MODEL = ""  # for example "internal-large"
+API_KEY = os.environ.get("INTERNAL_LLM_KEY", "")  # better in the environment than in this file, which goes into Git
 
 TOOLS = "native"  # "native": the API knows `tools`. "text": it does not, then the tools are described in the prompt
 IMAGES = True  # False: the model cannot see pictures
 EXTRA = {}  # more fields for every request, for example {"temperature": 0, "max_tokens": 8000}
 TIMEOUT = 300  # seconds for one answer
-CA_FILE = ""  # certificate of the company, for example "C:/certs/company.pem"
+CA_FILE = ""  # certificate of the internal network, for example "C:/certs/internal.pem"
 
 
 # ---- 2. What is sent, and what comes back ----------------------------------------------------------------------------
@@ -105,7 +105,7 @@ def send(body):
     raise problem
 
 
-class CompanyLLM(LLM):
+class InternalLLM(LLM):
     """What UI Match calls."""
     supports_images = IMAGES
 
@@ -115,7 +115,7 @@ class CompanyLLM(LLM):
         try:
             reply = read_answer(data)
         except (KeyError, IndexError, TypeError, AttributeError, ValueError) as e:
-            raise LLMError(f"read_answer in company_llm.py does not fit this answer ({type(e).__name__}: {e}): {json.dumps(data, ensure_ascii=False)[:800]}") from None
+            raise LLMError(f"read_answer in internal_llm.py does not fit this answer ({type(e).__name__}: {e}): {json.dumps(data, ensure_ascii=False)[:800]}") from None
         if not native:
             call, words = parse_json_call(reply.text)
             if call:

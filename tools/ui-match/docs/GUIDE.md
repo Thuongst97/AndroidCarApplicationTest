@@ -43,7 +43,7 @@ behaviour cases. **Let the agent do it** gives this list to the agent (needs a l
 Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
 back the files that the agent changed after your last message.
 
-Free sentences and Compose code need a language model: fill in `ui-match/company_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
+Free sentences and Compose code need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the code, and
 runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
 
 ## Test cases from Figma first

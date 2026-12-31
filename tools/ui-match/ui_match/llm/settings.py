@@ -1,6 +1,6 @@
 """Which model the chat uses. Everyone who opens the same web app shares it, like the Figma token.
 
-`company_llm.py` wins: a class `CompanyLLM` there replaces what the web app saved. It comes with the kit and is off until its URL is filled in."""
+`internal_llm.py` wins: a class `InternalLLM` there replaces what the web app saved. It comes with the kit and is off until its URL is filled in."""
 from __future__ import annotations
 
 import importlib.util
@@ -18,7 +18,7 @@ from .base import LLM, LLMError, Message
 from .openai_compatible import OpenAICompatibleLLM
 
 KEY = "llm"
-FILE = "company_llm.py"
+FILE = "internal_llm.py"
 READY = {"name": "ready", "description": "Say that you are ready. Call it now.",
          "parameters": {"type": "object", "properties": {"color": {"type": "string", "description": "The color of the picture, one word"}}, "required": ["color"]}}
 
@@ -43,7 +43,7 @@ def forget(store: Store) -> None:
 
 
 def own_file(store: Store) -> Path | None:
-    """The file with the model of the company, when it is switched on."""
+    """The file with the internal model, when it is switched on."""
     source = Path(__file__).resolve().parents[2] / "kit" / FILE  # when UI Match runs from its source
     for path in (store.dir / FILE, Path(os.environ.get("UI_MATCH_LLM") or source)):
         if path.is_file():
@@ -72,7 +72,7 @@ def create(store: Store) -> LLM | None:
 
 
 def _load(path: Path):
-    spec = importlib.util.spec_from_file_location("ui_match_company_llm", path)
+    spec = importlib.util.spec_from_file_location("ui_match_internal_llm", path)
     module = importlib.util.module_from_spec(spec)
     module.__cached__ = None
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), module.__dict__)  # not from __pycache__: a quick change must count
@@ -81,7 +81,7 @@ def _load(path: Path):
 
 def _own(path: Path, options: dict) -> LLM:
     try:
-        cls = _load(path).CompanyLLM
+        cls = _load(path).InternalLLM
         wanted = inspect.signature(cls).parameters
         return cls(**{k: v for k, v in options.items() if k in wanted})
     except Exception as e:  # any mistake in that file
@@ -117,7 +117,7 @@ def check(store: Store) -> list[tuple[bool, str]]:
     except LLMError as e:
         return [(False, str(e))]
     if not llm:
-        return [(False, "Chưa kết nối LLM. Điền URL và MODEL trong company_llm.py, hoặc bấm “Kết nối LLM” trong ứng dụng web.")]
+        return [(False, "Chưa kết nối LLM. Điền URL và MODEL trong internal_llm.py, hoặc bấm “Kết nối LLM” trong ứng dụng web.")]
     found = [(True, f"Đang dùng: {path or saved(store)['model']}")]
     try:
         words = llm.chat([Message("system", "Answer in one short sentence."), Message("user", "Say hello.")], []).text.strip()

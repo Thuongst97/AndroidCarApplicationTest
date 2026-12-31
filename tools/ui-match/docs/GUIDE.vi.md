@@ -43,7 +43,7 @@ ca kiểm thử hành vi. Bấm **Để trợ lý làm tiếp** thì trợ lý l
 Nhắn “chạy kiểm thử” để so lại. Khi Figma thay đổi thì dán lại liên kết, trợ lý chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các tệp mà trợ lý
 đã đổi sau tin nhắn cuối.
 
-Nói chuyện tự do và viết mã Compose thì cần một LLM: sửa tệp `ui-match/company_llm.py` hoặc bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết mã, và
+Nói chuyện tự do và viết mã Compose thì cần một LLM: sửa tệp `ui-match/internal_llm.py` hoặc bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết mã, và
 vẫn chạy kiểm thử được cho các màn hình ứng dụng đã có. Trợ lý lập trình của công ty vẫn viết mã được bằng các kỹ năng ở dưới.
 
 ## Tạo ca kiểm thử từ Figma trước

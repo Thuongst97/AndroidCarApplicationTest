@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE.parent
-PARTS = ("setup.bat", "setup.sh", "ui-match.bat", "ui-match.sh", "README.md", "README.vi.md", "company_llm.py")
+PARTS = ("setup.bat", "setup.sh", "ui-match.bat", "ui-match.sh", "README.md", "README.vi.md", "internal_llm.py")
 
 
 def main() -> None:
