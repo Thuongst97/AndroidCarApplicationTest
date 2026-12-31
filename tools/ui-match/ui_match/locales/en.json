@@ -728,7 +728,8 @@
   "Không sao chép được, mở nội dung để chọn": "Cannot copy, select the text below",
   "Liệt kê phần giao diện cần viết": "List the UI to write",
   "\">và {{": "\">and {{",
-  "Chưa có: {% endif": "Absent: {% endif"
+  "Chưa có: {% endif": "Absent: {% endif",
+  "Trợ lý đã duyệt": "Approved by the agent"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi thông số vào kho mã": "download the designs from Figma and write the specs to the repository",
@@ -1179,7 +1180,7 @@
   "Đã gửi góp ý cho {}. Trợ lý tự sửa rồi hỏi lại.": "Sent the notes for {}. The agent makes the changes and asks again.",
   "vẽ màn hình ngay trên máy này bằng Robolectric, không cần thiết bị; đây là mặc định": "draw the screens on this computer with Robolectric, without a device; this is the default",
   "--robolectric không dùng chung với --device, --on-device, --all-devices hoặc ảnh đã chụp.": "--robolectric does not go together with --device, --on-device, --all-devices or captured images.",
-  "Chưa có thiết bị. Chỉ nghiệm thu mới cần: cắm cáp hoặc mở máy ảo, rồi kiểm tra bằng adb devices.": "No device. Only Verify needs one: plug in a cable or start an emulator, then check with adb devices.",
+  "Chưa có thiết bị. Chỉ cần khi muốn chạy trên thiết bị: cắm cáp hoặc mở máy ảo, rồi kiểm tra bằng adb devices.": "No device. Needed only to run on a device: plug in a cable or start an emulator, then check with adb devices.",
   "Chạy trên máy này bằng Robolectric. Muốn chạy trên thiết bị thì thêm --on-device.": "Running on this computer with Robolectric. Add --on-device to run on a device.",
   "chạy trên thiết bị đang kết nối, thay cho Robolectric": "run on the connected device instead of Robolectric",
   "mở kết quả trong ứng dụng web khi chạy xong": "open the result in the web app afterwards",

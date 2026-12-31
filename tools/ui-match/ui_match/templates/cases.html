@@ -28,7 +28,7 @@
 </div>
 </div>
 <form method="post" action="/projects/{{ project.id }}/cases/{{ current }}" class="stack case-detail" style="gap:12px" id="cases" data-cases data-fold-scope>
-  <div class="row" style="gap:16px"><h2>Chi tiết <span class="mono">{{ current }}</span></h2>{{ m.fold_buttons("group") }}{% if case.mark == "done" %}<span class="verdict PASS">{{ m.icon("PASS") }}Đã duyệt bởi {{ case.review.by }}</span>{% endif %}</div>
+  <div class="row" style="gap:16px"><h2>Chi tiết <span class="mono">{{ current }}</span></h2>{{ m.fold_buttons("group") }}{% if case.mark == "done" %}<span class="verdict PASS">{{ m.icon("PASS") }}{% if case.review.by == "UI Match agent" %}Trợ lý đã duyệt{% else %}Đã duyệt bởi {{ case.review.by }}{% endif %}</span>{% endif %}</div>
   <input type="hidden" name="seen" value="{{ case.seen }}">
   <details class="panel flush fold" data-fold="group" data-key="case-behaviour" open><summary><b>Hành vi</b> <span class="count">{{ case.behaviour|length }}</span></summary>
   {% if case.behaviour %}<div class="scroll"><table>

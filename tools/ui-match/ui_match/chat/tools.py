@@ -452,7 +452,7 @@ class Toolbox:
             config = workflow.config_of(project)
             steps = {r["screen_id"]: r["next_step"] for r in pipeline.status(self.store, s, project, config)}
         waits = [x for x in config.screens if steps.get(x.id) in review.APPROVAL]
-        found = [x.id for x in waits if len(waits) == len(steps) or re.search(rf"\b{re.escape(x.composable_name)}\b", text)]
+        found = [x.id for x in waits if len(waits) == len(steps) or re.search(rf"\b{re.escape(x.name)}\b", text)]
         if found:
             raise UserError(f"Chưa được viết mã cho {', '.join(found[:12])}: người dùng chưa duyệt ca kiểm thử. Gọi ask_review trước.")
 

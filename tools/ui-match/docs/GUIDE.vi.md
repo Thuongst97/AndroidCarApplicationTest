@@ -255,7 +255,7 @@ Việc gom chỉ để dễ đọc, không đổi điểm và không đổi đ�
 
 Đạt chưa phải là xong. Một màn hình thành **đã nghiệm thu** qua hai bước:
 
-1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **nghiệm thu** rồi chạy. Trong terminal thì dùng `ui-match verify`, không có thiết bị thì `ui-match verify --robolectric`. Bước này
+1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **nghiệm thu** rồi chạy, trên máy này hoặc trên thiết bị. Trong terminal thì dùng `ui-match verify`, không có thiết bị thì `ui-match verify --robolectric`. Bước này
    biên dịch sạch, chạy lại các màn hình, kiểm tra không ai sửa kiểm thử được sinh, ngưỡng hay vùng che, chạy các kiểm thử có sẵn
    của ứng dụng, và kiểm tra mỗi ca kiểm thử hành vi đã duyệt đều có kiểm thử đạt. Nó lâu hơn một lần chạy thường.
 2. **Người duyệt.** Mở báo cáo của lần chạy đó, mở màn hình, so hai ảnh, nhập tên rồi bấm **nghiệm thu màn hình này**.

@@ -28,7 +28,7 @@ def doctor(start: Path, serials, store: Store | None) -> list[dict]:
 
     try:
         found = serials()
-        add("device", bool(found), ", ".join(found) or "Chưa có thiết bị. Chỉ nghiệm thu mới cần: cắm cáp hoặc mở máy ảo, rồi kiểm tra bằng adb devices.")
+        add("device", bool(found), ", ".join(found) or "Chưa có thiết bị. Chỉ cần khi muốn chạy trên thiết bị: cắm cáp hoặc mở máy ảo, rồi kiểm tra bằng adb devices.")
     except device.DeviceError as e:
         add("device", False, str(e))
     add("figma_token", bool(value := token.get(store)), token.where() if value else "Chưa có token. Chạy ui-match token.")

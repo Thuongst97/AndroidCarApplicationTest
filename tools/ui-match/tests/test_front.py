@@ -771,9 +771,8 @@ def test_where_a_run_works_is_chosen(site, tab):
     tab.goto(f"/projects/{site.repo}/run")
     devices = tab.locator(".on-device")
     expect(devices).to_be_hidden()
-    tab.locator("[name=kind]").check()  # a verify needs a device
-    expect(devices).to_be_visible()
-    tab.locator("[name=kind]").uncheck()
+    tab.locator("[name=kind]").check()  # a last check works here too
+    expect(devices).to_be_hidden()
     tab.locator("[name=where][value=device]").check()
     expect(devices).to_be_visible()
 

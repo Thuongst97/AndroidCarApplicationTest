@@ -10,7 +10,7 @@ from sqlmodel import Session
 from ..models import Design, Project, Screen
 from ..store import Store, UserError, add_design, create_project, latest_capture, latest_design, parse_spec, project_by_name, read_json, \
     screen_named, screens_of, spec_hash, text_of
-from . import approvals, cases, codegen, figma, progress
+from . import approvals, cases, codegen, figma, pipeline, progress
 from .elements import COMPONENT
 from .repo import RepoConfig, load_config, write_if_changed
 
@@ -137,7 +137,7 @@ def gen(s: Session, project: Project) -> list[str]:
 
 def review_cases(store: Store, s: Session, project: Project, screen: Screen, by: str, notes: dict[str, str], seen: str, auto: list[str] | None = None) -> bool:
     """A person, or with `auto` the agent, read the test cases of a screen. Approving them also confirms the list of elements of a screen that
-    was never captured: there is nothing to match it with yet."""
+    is not built yet: there is nothing to match it with."""
     config = config_of(project)
     rows = cases.behaviour(config, screen.name) if config else []
     if seen != cases.content_hash(rows):
@@ -149,7 +149,9 @@ def review_cases(store: Store, s: Session, project: Project, screen: Screen, by:
         return approved
     spec, lock = codegen.read_spec(config, screen.name), config.read_lock()
     entry = lock["screens"].get(screen.name)
-    if approved and spec and entry and not latest_capture(s, screen.id) and not codegen.removed_nodes(lock, screen.name, spec):
+    # An empty screen may have been captured before the approval: that picture has nothing to match either.
+    new = not latest_capture(s, screen.id) or not pipeline.has_composable(pipeline.sources(config), config.screen(screen.name))
+    if approved and spec and entry and new and not codegen.removed_nodes(lock, screen.name, spec):
         flags = flags_of(screen, codegen.with_tags(spec, lock), entry["elements"])
         confirm_mapping(s, project, screen, by, [{"design_id": k, "capture_id": k, **v} for k, v in flags.items()], screen.masks)
     save_approvals(s, project)

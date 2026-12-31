@@ -55,7 +55,7 @@ def start(request: Request, project_id: int, s: S, store: St, form: Sent):
     elif missing := [x.name for x in screens if not latest_capture(s, x.id)]:
         raise UserError(f"Chưa có ảnh từ thiết bị cho: {', '.join(missing)}. Vào trang Thiết bị, chụp các màn hình này rồi chạy lại.")
     serials = [str(x) for x in form.getlist("serial")] if source == "compose" else [None]
-    if form.get("where") == "here" and source == "compose" and kind != "verify":
+    if form.get("where") == "here" and source == "compose":
         serials = [robolectric.SERIAL]
     if not serials:
         raise UserError("Chưa chọn thiết bị để chạy kiểm thử Compose.")

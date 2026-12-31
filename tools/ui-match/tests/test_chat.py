@@ -4,14 +4,15 @@ import json
 import re
 import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from helpers import FakeDevice, FakeFigma, fake_process, make_repo, without
+from helpers import FakeDevice, FakeFigma, capture, fake_process, make_repo, png, without
 from test_exported import new_app
 from test_pick import LINK, sheet
-from test_robolectric import gradle
+from test_robolectric import Done, gradle
 
 from ui_match import cli
 from ui_match.chat import files, harness, text
@@ -293,6 +294,39 @@ def test_no_code_before_the_approval_and_nothing_of_a_person_is_lost(store, tmp_
     assert [x.status for x in rows] == ["failed", "done", "failed", "done", "done"] and "Đọc tệp trước" in rows[2].text
     assert "ngoặc kép" in rows[4].text and (app / kt).read_text() == "fun mine() {}\nfun b() {}\n"
     assert web.look(chat)["changed"] == 2
+
+
+def test_only_the_screens_that_wait_are_locked(store, tmp_path):
+    """One screen is approved and another waits: code that names the one that waits is refused, the rest is written."""
+    kt = "app/src/androidTest/java/com/example/x/{}.kt".format
+    web, app, model = built(store, tmp_path, ("write_file", {"path": kt("A"), "text": "fun a() = SeatScreen()\n"}), ("write_file", {"path": kt("B"), "text": "fun b() = ClimateScreen()\n"}), "x", "x")
+    screens = app / "ui-match/screens.yaml"
+    screens.write_text(screens.read_text().rstrip("\n") + '\n  - id: seat\n    figma_node: "1:2"\n    composable: com.example.climate.ui.SeatScreen\n')
+    steps = {"climate_default": "run", "seat": "review_cases"}
+    with patch("ui_match.chat.tools.pipeline.status", lambda *a: [{"screen_id": k, "state": "NEW", "missing_tags": [], "next_step": v} for k, v in steps.items()]):
+        chat = web.say("go", app)
+    rows = results(web, chat, "write_file")
+    assert [x.status for x in rows] == ["failed", "done"] and "chưa duyệt" in rows[0].text and "seat" in rows[0].text
+    assert not (app / kt("A")).exists() and (app / kt("B")).exists()
+
+
+def test_a_run_before_the_approval_does_not_block_it(store, tmp_path):
+    """The empty screen was captured first. The approval must hold all the same, or the chat waits for ever."""
+    token.save(store, "figd_x")
+    model = Model(("read_design", {"link": LINK.replace("5-0", "1-1")}), ("take_screens", {"screens": [{"name": "Climate", "node": "1:1"}]}), ("run_tests", {}), ("ask_review", {}), ("ask_review", {}), "x", "x", "x")
+
+    def draws_nothing(argv, **kw):
+        folder = Path(next(x for x in argv if x.startswith("-DuiMatch.folder=")).partition("=")[2])
+        name = next(x for x in argv if x.endswith(".climate")).removesuffix(".climate")
+        (folder / "results.txt").write_text(f"{name}#climate\tSUCCESS\t\n", encoding="utf-8")
+        (folder / "captures/climate.png").write_bytes(png([]))
+        (folder / "captures/climate.json").write_text(json.dumps(capture([], screen="climate")), encoding="utf-8")
+        return Done(0, b"")
+    web = Web(store, FakeFigma(), model, process=draws_nothing)
+    chat = web.say(LINK.replace("5-0", "1-1"), new_app(tmp_path))
+    assert results(web, chat, "run_tests")[0].view["result"] == "FAIL" and web.look(chat)["state"] == "waiting"
+    web.decide(chat, "approved")
+    assert web.look(chat)["state"] == "idle" and json.loads(results(web, chat, "ask_review")[-1].text)["ready"] == [{"screen_id": "climate", "next_step": "implement"}]
 
 
 def test_undo_puts_the_files_back(store, tmp_path):

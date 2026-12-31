@@ -143,6 +143,9 @@ def test_in_the_web_app(web, tmp_path):  # noqa: F811
     r = web.post(f"/projects/{p}/runs", data={"source": "compose", "where": "here", "serial": "fake"})
     web.jobs.wait()
     assert "data-live" not in web.get(f"/runs/{r.json()['run_ids'][0]}").text
+    r = web.post(f"/projects/{p}/runs", data={"source": "compose", "where": "here", "kind": "verify"})
+    assert r.status_code == 200, "a last check without a device, as in the chat"
+    web.jobs.wait()
 
 
 DOES = """- id: temp_up

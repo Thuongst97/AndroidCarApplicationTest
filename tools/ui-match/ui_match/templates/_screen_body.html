@@ -10,7 +10,7 @@
     {% endif %}
   </div>
   {% if not standalone %}<div style="text-align:right">
-    {% if s.verified %}<p class="notice good small">Đã nghiệm thu bởi {{ s.verified.by }}, {{ s.verified.at }}</p>
+    {% if s.verified %}<p class="notice good small">Đã nghiệm thu bởi {{ s.verified.by }}, {{ s.verified_at }}</p>
     {% elif s.can_verify %}<form class="row" method="post" action="/screen-runs/{{ s.id }}/verify"><input type="text" name="by" required placeholder="Tên người duyệt" aria-label="Tên người duyệt" data-remember="reviewer"><button class="primary">Nghiệm thu màn hình này</button></form>
     {% elif s.verify_hint %}<p class="small muted" style="max-width:34ch">{{ s.verify_hint|t }}</p>{% endif %}
   </div>{% endif %}
