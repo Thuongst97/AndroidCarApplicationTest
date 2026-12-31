@@ -98,7 +98,7 @@ class AdbDevice:
 
     def type_text(self, text: str) -> None:
         if not text.isascii():
-            raise DeviceError("adb can only type English letters. Install agent-robot[uiautomator2] for other text.")
+            raise DeviceError("adb can only type English letters. Run `pip install uiautomator2` for other text.")
         for index, line in enumerate(text.split("\n")):
             if index:
                 self.key("enter")

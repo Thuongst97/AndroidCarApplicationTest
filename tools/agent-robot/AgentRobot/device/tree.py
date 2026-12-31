@@ -46,7 +46,7 @@ class UiAutomator2Tree:
         try:
             import uiautomator2
         except ImportError:
-            raise DeviceError('tree: uiautomator2 needs `pip install "agent-robot[uiautomator2]"`') from None
+            raise DeviceError('tree: uiautomator2 needs `pip install uiautomator2`') from None
         self.device = device
         self.u2 = uiautomator2.connect(device.serial)
 

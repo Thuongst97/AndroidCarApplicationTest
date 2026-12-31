@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-robot"
-version = "0.1.0"
+dynamic = ["version"]  # from AgentRobot/__init__.py
 description = "Robot Framework library: an AI agent that tests an Android app from a prompt"
 requires-python = ">=3.11"
 dependencies = [
@@ -20,6 +20,9 @@ test = ["pytest>=8"]
 
 [project.scripts]
 agent-robot = "AgentRobot.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "AgentRobot.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["AgentRobot*"]

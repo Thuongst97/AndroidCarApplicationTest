@@ -19,11 +19,10 @@ Tăng nhiệt độ
 
 ## Bắt đầu
 
-Cần Python 3.11 trở lên và `adb`. Ở thư mục gốc của repo:
+Cần Python 3.11 trở lên và `adb`. Cài vào đúng Python đang chạy test Robot của bạn:
 
-```
-pip install ./tools/agent-robot
-```
+- Từ bản release (thư mục `release/agent-robot`, hoặc `agent-robot-….zip`): bấm đúp `setup.bat` trên Windows, hoặc `sh setup.sh` trên macOS và Linux. Nếu test chạy trong virtual environment, chỉ ra Python của nó: `setup.bat C:\path\to\venv\Scripts\python.exe`.
+- Từ source, ở thư mục gốc của repo: `pip install ./tools/agent-robot`
 
 Sau đó, trong thư mục chứa test của bạn:
 
@@ -48,6 +47,12 @@ Sau đó, trong thư mục chứa test của bạn:
 Test fail với `FAILED:` khi app sai, và với `BLOCKED:` khi agent không test được, ví dụ không tìm thấy item.
 
 Nên dùng cái nào: với giá trị chính xác, để agent đọc và để Robot Framework so sánh (`Agent Get` và `Should Be Equal`). Một `Agent Click` gọi LLM ít hơn `Agent Do` và dễ lặp lại hơn.
+
+### Trong hệ thống test Robot của bạn
+
+1. Giải nén bản release và chạy setup với Python của hệ thống đó, hoặc thêm gói vào bước cài đặt của hệ thống: `pip install agent-robot/agent_robot-<version>-py3-none-any.whl`.
+2. Đặt `agent-robot.yaml` (và `company_llm.py` nếu dùng) cạnh các suite, hoặc để ở bất kỳ đâu và cho biến môi trường `AGENT_ROBOT_CONFIG` trỏ tới file đó. Key lấy từ biến môi trường.
+3. Thêm `Library    AgentRobot` vào suite hoặc file resource dùng chung. Runner và lệnh `robot` giữ nguyên. Ảnh chụp nằm trong thư mục output, cạnh `log.html`.
 
 ### Nhiều item giống nhau
 
@@ -84,7 +89,7 @@ Các tool: `tap`, `tap_xy`, `long_press`, `swipe`, `scroll`, `type_text`, `press
 | `AgentRobot/tools.py` | Các tool mà LLM gọi được |
 | `AgentRobot/device` | adb, device tree, chụp màn hình |
 | `AgentRobot/agent.py`, `library.py`, `cli.py` | Vòng lặp, keyword Robot, dòng lệnh |
-| `demo-app` | App climate nhỏ có ba bản build để thử agent: hai layout khác nhau và một bản có bug |
+| `demo-app` (chỉ có trong repo) | App climate nhỏ có ba bản build để thử agent: hai layout khác nhau và một bản có bug |
 
 ## Cài đặt
 
@@ -100,7 +105,7 @@ Các tool: `tap`, `tap_xy`, `long_press`, `swipe`, `scroll`, `type_text`, `press
 | `agent.max_side`, `agent.coordinates` | Kích thước ảnh, và cách LLM tính toạ độ (`image` hoặc `"1000"`) |
 | `agent.instructions` | Những điều một tester mới cần biết về app. Được thêm vào mọi prompt |
 
-`pip install "./tools/agent-robot[uiautomator2]"` cho device tree nhanh hơn, chạy được cả khi màn hình đang có animation, và gõ được tiếng Việt. Gói này cài một chương trình phụ lên thiết bị. `AGENT_ROBOT_ADB` dành cho máy mà adb có tên khác.
+`pip install uiautomator2` cho device tree nhanh hơn, chạy được cả khi màn hình đang có animation, và gõ được tiếng Việt. Gói này cài một chương trình phụ lên thiết bị. `AGENT_ROBOT_ADB` dành cho máy mà adb có tên khác.
 
 Thử một prompt không cần Robot Framework:
 
@@ -122,3 +127,15 @@ agent-robot find "nút cộng của ghế lái"
 pip install -e "./tools/agent-robot[test]"
 cd tools/agent-robot && pytest
 ```
+
+## Tạo bản release
+
+```
+python tools/agent-robot/release/make_release.py
+```
+
+Lệnh này chạy test, đóng gói, cài gói vào một môi trường trống và chạy thử ở đó, rồi mới ghi `release/agent-robot` và `release-zip/agent-robot-<version>.zip`. Commit thư mục `release/agent-robot`.
+
+Trước mỗi bản mới, tăng `__version__` trong `AgentRobot/__init__.py` và ghi thay đổi vào `CHANGELOG.md`. Tool sẽ dừng nếu bạn quên, vì pip không cài lại gói đã đổi mà vẫn giữ số version cũ.
+
+Với máy không vào được PyPI, thêm mọi thư viện vào file zip: `--offline --platform win_amd64 --python 3.13`. Platform và version Python phải đúng với máy sẽ cài. Nếu bỏ hai tham số này, gói dành cho máy giống máy của bạn.

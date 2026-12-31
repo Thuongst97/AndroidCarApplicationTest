@@ -1,4 +1,9 @@
-# UI Match release
+# Releases
+
+- [`agent-robot/`](agent-robot/README.md): Robot Framework library, an AI agent that clicks and verifies Android UI from a prompt. Run its `setup.bat` or `setup.sh`. Made with `python tools/agent-robot/release/make_release.py`.
+- UI Match: everything below.
+
+## UI Match
 
 Everything an app team needs. Nothing here has to be built first.
 
