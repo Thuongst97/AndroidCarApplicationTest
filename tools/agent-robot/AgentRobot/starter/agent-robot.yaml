@@ -1,0 +1,33 @@
+# Settings of the AI agent. ${NAME} is an environment variable, so keys stay out of Git.
+
+llm:
+  # Way 1: a service with an OpenAI style address (company gateway, vLLM, Ollama, LiteLLM, ...).
+  base_url: ${LLM_BASE_URL:-http://localhost:11434/v1}
+  model: ${LLM_MODEL:-qwen3-vl:8b}
+  api_key: ${LLM_API_KEY:-none}
+  tools: native        # "prompt" when the model or gateway has no tool calling
+  images: true         # false when the model cannot see pictures
+  # headers: {X-Team: my-team}
+  # extra_body: {temperature: 0}
+  # ca_file: C:/certs/company.pem
+  # timeout: 120
+
+  # Way 2: your own code. Remove the lines above and edit company_llm.py.
+  # class: company_llm.py:CompanyLLM
+  # url: https://llm.company.example/ask
+  # token: ${COMPANY_LLM_TOKEN}
+
+device:
+  # serial: emulator-5554   # only when several devices are connected
+  tree: auto                # auto, adb, uiautomator2 or appium
+  display: 0                # another number for a second screen of the car
+
+agent:
+  max_steps: 25
+  timeout: 300              # seconds for one keyword
+  settle: 1.0               # seconds to wait after an action
+  max_side: 1280            # size of the picture for the model
+  coordinates: image        # "1000" for models that count from 0 to 1000 (Qwen3-VL, Gemini)
+  # What a new tester would need to know. It is added to every prompt.
+  instructions: |
+    This is the infotainment screen of a car.

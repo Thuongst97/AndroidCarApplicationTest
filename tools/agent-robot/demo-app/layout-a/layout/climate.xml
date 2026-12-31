@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#101418" android:gravity="center">
+    <TextView android:text="Driver temperature" android:textColor="#ffffff" android:textSize="20sp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    <LinearLayout android:gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <Button android:id="@+id/temp_down" android:text="-" android:contentDescription="Decrease temperature" android:layout_width="100dp" android:layout_height="100dp" />
+        <TextView android:id="@+id/temp" android:textColor="#ffffff" android:textSize="48sp" android:padding="24dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <Button android:id="@+id/temp_up" android:text="+" android:contentDescription="Increase temperature" android:layout_width="100dp" android:layout_height="100dp" />
+    </LinearLayout>
+</LinearLayout>

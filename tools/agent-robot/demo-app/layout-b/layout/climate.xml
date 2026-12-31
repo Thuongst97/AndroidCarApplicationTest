@@ -1,0 +1,8 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#20242c">
+    <LinearLayout android:orientation="vertical" android:gravity="center" android:layout_gravity="end" android:layout_width="300dp" android:layout_height="match_parent">
+        <TextView android:text="Driver" android:textColor="#ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <Button android:id="@+id/temp_up" android:text="▲" android:layout_width="120dp" android:layout_height="80dp" />
+        <TextView android:id="@+id/temp" android:textColor="#ffffff" android:textSize="40sp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <Button android:id="@+id/temp_down" android:text="▼" android:layout_width="120dp" android:layout_height="80dp" />
+    </LinearLayout>
+</FrameLayout>

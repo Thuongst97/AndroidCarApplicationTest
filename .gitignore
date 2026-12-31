@@ -21,3 +21,4 @@ test-run-report-bugs/
 atr-results-manual/
 ui-diff/
 __pycache__/
+release-zip/
