@@ -44,7 +44,7 @@ giá trị, kiểm thử hành vi nào đạt, và điều gì **chưa** đượ
 Nhắn “chạy kiểm thử” để so lại. Khi Figma thay đổi thì dán lại liên kết, trợ lý chỉ làm phần đã đổi. **Dừng** để ngừng bất cứ lúc nào, **Hoàn tác** để trả lại các tệp mà trợ lý
 đã đổi sau tin nhắn cuối.
 
-Nói chuyện tự do và viết kiểm thử thì cần một LLM: sửa tệp `ui-match/internal_llm.py` hoặc bấm **Kết nối LLM**, xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết kiểm thử hành vi, và
+Nói chuyện tự do và viết kiểm thử thì cần một LLM: sửa tệp `ui-match/internal_llm.py` hoặc bấm **Kết nối LLM** (GitHub Copilot, hoặc địa chỉ kiểu OpenAI), xem [CUSTOM_LLM.md](CUSTOM_LLM.md). Chưa có LLM thì trợ lý vẫn làm mọi bước trừ viết kiểm thử hành vi, và
 vẫn chạy kiểm thử được cho các màn hình ứng dụng đã có. Trợ lý lập trình của bạn viết giao diện, bằng nội dung sao chép ở trên hoặc bằng các kỹ năng ở dưới.
 
 ## Tạo ca kiểm thử từ Figma trước

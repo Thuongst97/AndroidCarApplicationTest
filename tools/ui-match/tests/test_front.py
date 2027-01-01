@@ -1296,6 +1296,36 @@ def test_the_whole_way_in_the_chat(site, tab, talk):
     tab.wait_for_url(site.url + "/")
 
 
+def test_copilot_is_connected(site, tab, monkeypatch):
+    from ui_match.store import UserError
+    from ui_match.llm import settings as llm_settings
+    given = []
+
+    def connect(store, model, token):
+        given.append((model, token))
+        if len(given) == 1:
+            raise UserError("Chưa đăng nhập")
+        llm_settings.save(store, {"provider": "copilot", "model": model or "auto", "api_key": token})
+    monkeypatch.setattr(llm_settings, "connect_copilot", connect)
+    tab.goto("/")
+    tab.locator("[data-open=llm]").click()
+    form = tab.locator("[data-llm]")
+    expect(form.locator("[name=token]")).to_be_hidden()
+    form.get_by_text("GitHub Copilot").click()
+    expect(form.locator("[name=base_url]")).to_be_hidden()
+    form.locator("[data-llm-save]").click()  # the empty address does not stop it
+    expect(form.locator("[data-llm-error]")).to_contain_text("Chưa đăng nhập")
+    tab.problems.clear()
+    form.locator("[name=token]").fill("github_pat_x")
+    form.locator("[data-llm-save]").click()
+    expect(tab.locator("[data-open=llm]")).to_have_text("GitHub Copilot, auto")
+    assert given == [("", ""), ("", "github_pat_x")]
+    tab.locator("[data-open=llm]").click()
+    expect(form.locator("[value=copilot]")).to_be_checked()
+    expect(form.locator("[name=copilot_model]")).to_have_value("auto")
+    assert "github_pat_x" not in tab.content()
+
+
 def test_a_model_is_connected_and_can_be_stopped(site, tab, talk, monkeypatch):
     from ui_match.llm import LLM, LLMError, OpenAICompatibleLLM, Reply, ToolCall
     from ui_match.llm import settings as llm_settings

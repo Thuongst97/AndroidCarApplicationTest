@@ -15,6 +15,7 @@ from PIL import Image
 from ..models import Setting
 from ..store import Store, UserError
 from .base import LLM, LLMError, Message
+from . import copilot
 from .openai_compatible import OpenAICompatibleLLM
 
 KEY = "llm"
@@ -59,16 +60,24 @@ def shown(store: Store) -> dict:
     """For the page. The key itself never leaves the server."""
     options = saved(store)
     own = own_file(store)
-    return {"ready": bool(own or options), "own": bool(own), "file": str(own or ""), "name": FILE if own else options.get("model", ""), "base_url": options.get("base_url", ""),
-            "model": options.get("model", ""), "has_key": bool(options.get("api_key"))}
+    return {"ready": bool(own or options), "own": bool(own), "file": str(own or ""), "name": FILE if own else name_of(options), "base_url": options.get("base_url", ""),
+            "model": options.get("model", ""), "copilot": options.get("provider") == "copilot", "has_key": bool(options.get("api_key"))}
 
 
 def create(store: Store) -> LLM | None:
     """None: no model is connected."""
     options, path = saved(store), own_file(store)
     if not path:
-        return OpenAICompatibleLLM(**options) if options else None
-    return _own(path, options)
+        return make_saved(options) if options else None
+    return _own(path, {} if options.get("provider") else options)
+
+
+def make_saved(options: dict) -> LLM:
+    return copilot.CopilotLLM(**{k: v for k, v in options.items() if k != "provider"}) if options.get("provider") == "copilot" else OpenAICompatibleLLM(**options)
+
+
+def name_of(options: dict) -> str:
+    return f"GitHub Copilot, {options['model']}" if options.get("provider") == "copilot" else options.get("model", "")
 
 
 def _load(path: Path):
@@ -109,6 +118,36 @@ def connect(store: Store, base_url: str, model: str, api_key: str = "", make=Ope
     raise UserError(f"Không dùng được LLM này. {problem}" if problem else "LLM có trả lời nhưng không gọi được công cụ. Thử một mô hình khác, lớn hơn.")
 
 
+def connect_copilot(store: Store, model: str = "", token: str = "", make=copilot.CopilotLLM) -> dict:
+    """Without a token: the account that is signed in on this computer."""
+    model, token, before = model.strip() or "auto", token.strip(), saved(store)
+    if not token and before.get("provider") == "copilot":
+        token = before.get("api_key", "")
+    if token.startswith("ghp_"):
+        raise UserError("Copilot không nhận token loại cũ (ghp_). Tạo fine-grained token (github_pat_) của tài khoản cá nhân, có quyền Copilot Requests.")
+    options, problem = {"provider": "copilot", "model": model, "api_key": token}, None
+    for more in ({}, {"images": False}):
+        llm = make(model, token, **more)
+        try:
+            if works(llm):
+                save(store, options | more)
+                return options | more
+        except LLMError as e:
+            problem = problem or e
+            if e.status in (401, 403):
+                break
+        finally:
+            llm.close()
+    if problem and "model" in str(problem).lower():
+        try:
+            names = ", ".join(copilot.models(token))
+        except Exception:  # noqa: BLE001  the first problem says more
+            names = ""
+        if names:
+            raise UserError(f"Không dùng được GitHub Copilot. {problem}\n\nMô hình dùng được: {names}")
+    raise UserError(f"Không dùng được GitHub Copilot. {problem}" if problem else "LLM có trả lời nhưng không gọi được công cụ. Thử một mô hình khác, lớn hơn.")
+
+
 def check(store: Store) -> list[tuple[bool, str]]:
     """For `ui-match llm`: what works with the model that is connected, one line each."""
     path = own_file(store)
@@ -118,15 +157,17 @@ def check(store: Store) -> list[tuple[bool, str]]:
         return [(False, str(e))]
     if not llm:
         return [(False, "Chưa kết nối LLM. Điền URL và MODEL trong internal_llm.py, hoặc bấm “Kết nối LLM” trong ứng dụng web.")]
-    found = [(True, f"Đang dùng: {path or saved(store)['model']}")]
+    found = [(True, f"Đang dùng: {path or name_of(saved(store))}")]
     try:
         words = llm.chat([Message("system", "Answer in one short sentence."), Message("user", "Say hello.")], []).text.strip()
         found.append((bool(words), f"Trả lời: {words[:200]}" if words else "LLM trả lời rỗng. Xem lại read_answer."))
         found.append((works(llm), "Gọi công cụ và xem ảnh" if llm.supports_images else "Gọi công cụ"))
-        if not found[-1][0]:
+        if not found[-1][0] and not isinstance(llm, copilot.CopilotLLM):
             found.append((False, "Thử TOOLS = \"text\", hoặc IMAGES = False nếu LLM không xem được ảnh."))
     except LLMError as e:
         found.append((False, str(e)))
+    finally:
+        getattr(llm, "close", lambda: None)()
     return found
 
 

@@ -139,8 +139,12 @@ def save_token(request: Request, chat_id: int, s: S, store: St, value: Annotated
 
 
 @router.post("/llm")
-def connect_llm(store: St, base_url: Annotated[str, Form()] = "", model: Annotated[str, Form()] = "", api_key: Annotated[str, Form()] = ""):
-    llm_settings.connect(store, base_url, model, api_key)
+def connect_llm(store: St, base_url: Annotated[str, Form()] = "", model: Annotated[str, Form()] = "", api_key: Annotated[str, Form()] = "",
+                provider: Annotated[str, Form()] = "", copilot_model: Annotated[str, Form()] = "", token: Annotated[str, Form()] = ""):
+    if provider == "copilot":
+        llm_settings.connect_copilot(store, copilot_model, token)
+    else:
+        llm_settings.connect(store, base_url, model, api_key)
     return llm_settings.shown(store)
 
 
