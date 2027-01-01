@@ -37,13 +37,14 @@
 {% if project.compose and screens %}{% include "_updates.html" %}{% endif %}
 {% if screens %}<section>
   <h2 class="group">Màn hình <span class="count">{{ screens|length }}</span></h2>
+  {% set warned = screens|selectattr("warning")|list %}{% if warned %}<details class="notice warn" style="margin-bottom:16px"><summary><b>{{ warned|length }} ảnh cần chú ý</b></summary>{% for s in warned %}<p class="small"><span class="mono">{{ s.screen_id }}</span>: {{ s.warning|t }}</p>{% endfor %}</details>{% endif %}
   <div class="cards">
   {% for s in screens %}
     <article class="card {{ s.shape }}"><div class="mat"><img src="{{ s.image_url }}" alt="Thiết kế {{ s.screen_id }}" loading="lazy"></div>
       <div class="body"><div class="row" style="justify-content:space-between"><b class="mono">{{ s.screen_id }}</b><span class="small muted">Phiên bản {{ s.version }}</span></div>
-      <p class="small muted">{{ "Figma, có thông số" if s.has_spec else "Chỉ có ảnh" }}, {{ s.size }}. {{ s.when }}</p>
+      <p class="small muted">{% if not s.has_spec %}Chỉ có ảnh, {% endif %}{{ s.size }}</p>
       <p class="small"><a class="cover" href="/projects/{{ project.id }}/cases?screen={{ s.screen_id }}">Xem ca kiểm thử</a></p>
-      {% if s.warning %}<p class="notice warn small">{{ s.warning|t }}</p>{% endif %}</div></article>
+      </div></article>
   {% endfor %}
   </div>
 </section>{% endif %}

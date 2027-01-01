@@ -27,12 +27,15 @@
     <div class="sheet">{% for code, name in languages.items() %}<a href="/language/{{ code }}" lang="{{ code }}" {% if code == lang %}aria-current="true"{% endif %}>{{ name }}{% if code == lang %}{{ m.sign("check") }}{% endif %}</a>{% endfor %}</div></details>
 </div>
 {% if project %}
-<nav class="pages" aria-label="Các trang của dự án">
-  {% for key, label in [("pipeline", "Quy trình"), ("designs", "Thiết kế"), ("cases", "Ca kiểm thử"), ("run", "Chạy so sánh"), ("reports", "Báo cáo"), ("device", "Thiết bị"), ("mapping", "Ghép thành phần"), ("settings", "Cài đặt")] %}
-  <a href="/projects/{{ project.id }}/{{ key }}" class="{{ 'aside' if key == 'device' }}" {% if page == key %}aria-current="page"{% endif %}>{{ m.sign(key) }}{{ label }}
+<div class="pages-bar"><nav class="pages" aria-label="Các trang của dự án">
+  {% for key, label in [("pipeline", "Quy trình"), ("designs", "Thiết kế"), ("cases", "Ca kiểm thử"), ("run", "Chạy so sánh"), ("reports", "Báo cáo")] %}
+  <a href="/projects/{{ project.id }}/{{ key }}" {% if page == key %}aria-current="page"{% endif %}>{{ m.sign(key) }}{{ label }}
     {%- if key == "pipeline" and waiting %}<span class="count" aria-label="{{ waiting }} màn hình chờ người xử lý">{{ waiting }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
+{% set more = [("mapping", "Ghép thành phần"), ("device", "Thiết bị"), ("settings", "Cài đặt")] %}{% set here = more|selectattr(0, "equalto", page)|list %}
+<details class="menu more-menu" data-menu><summary {% if here %}aria-current="page"{% endif %}>{{ m.sign(here[0][0] if here else "settings") }}{{ here[0][1] if here else "Khác" }}{{ m.sign("down") }}</summary>
+  <div class="sheet">{% for key, label in more %}<a href="/projects/{{ project.id }}/{{ key }}" {% if page == key %}aria-current="page"{% endif %}>{{ m.sign(key) }}{{ label }}</a>{% endfor %}</div></details></div>
 {% endif %}
 </header>
 <main class="main {% block width %}{% endblock %}">{% if flash %}<div class="notice {{ flash.kind }}" role="status" style="margin-bottom:20px">{{ flash.text|t }}</div>{% endif %}{% block main %}{% endblock %}</main>

@@ -41,7 +41,7 @@
   <div class="inside case-more"><label class="field">Thiếu ca kiểm thử nào, hoặc góp ý khác<textarea name="note_" rows="2" maxlength="1000" placeholder="Để trống nếu đã đủ. Không duyệt thì ghi chỗ sai ở đây.">{{ case.review.notes.get("", "") if case.review.state == "notes" }}</textarea>{% if case.review.state == "waiting" and case.review.notes.get("") %}<span class="hint">Lần trước: {{ case.review.notes[""] }}</span>{% endif %}</label></div>
   </details>
   {% if case.rows %}
-  <details class="panel flush fold" data-fold="group" data-key="case-appearance" open><summary><b>Giao diện</b> <span class="count">{{ case.rows|length }}</span> </summary>
+  <details class="panel flush fold" data-fold="group" data-key="case-appearance" {{ "open" if case.rows|length <= 12 }}><summary><b>Giao diện</b> <span class="count">{{ case.rows|length }}</span> </summary>
   <div class="scroll"><table>
     <thead><tr><th>Số</th><th>Thành phần</th><th>Vị trí x, y</th><th>Rộng × cao</th><th>Cỡ chữ</th><th>Độ đậm</th><th>Màu chữ</th></tr></thead>
     <tbody>{% for r in case.rows %}<tr data-spot="{{ r.n }}" tabindex="0">

@@ -173,13 +173,8 @@ def test_false_alarms_are_counted(web):
     with web.store.session() as s:
         f = s.exec(select(Finding)).first()
         project, id = f.project_id, f.id
-    r = web.post(f"/findings/{id}", data={"status": "false_positive", "by": "An", "reason": "antialiasing"})
-    if r.status_code == 404:
-        with web.store.session() as s:
-            row = s.get(Finding, id)
-            row.status = "false_positive"
-            s.add(row)
-            s.commit()
+    assert "Báo nhầm" not in web.get(f"/projects/{project}/settings").text
+    web.patch(f"/findings/{id}", json={"status": "false_positive", "by": "An", "reason": "antialiasing"}).raise_for_status()
     assert "Báo nhầm" in web.get(f"/projects/{project}/settings").text
 
 
@@ -286,3 +281,11 @@ def test_a_new_key_frame_is_not_asked_for_all_the_time():
     viewer.still, viewer.last_reset = True, 0.0
     Viewer.new_key_frame(viewer)
     assert asked == ["reset"], "the last picture again is enough"
+
+
+def test_a_bar_shows_the_share_that_passes(web):
+    from ui_match.i18n import environment
+    meter = environment("vi").get_template("_macros.html").module.meter
+    bar = meter({"passed": 3, "total": 4}, "92,5")
+    assert "width:75.0%" in bar and "left:92.5%" in bar
+    assert not str(meter({"passed": 0, "total": 0})).strip()

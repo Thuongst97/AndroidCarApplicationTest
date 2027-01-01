@@ -34,7 +34,8 @@
 </div>
 {% if removed %}<div class="notice warn"><p><b>Lớp đã bị xóa trong Figma: {{ removed|join(", ") }}.</b></p><p>Xác nhận thì hằng số tương ứng sẽ bị xóa khỏi tệp thẻ.</p></div>{% endif %}
 {% if not pairs %}<p class="notice">Thiết kế này chỉ có ảnh, không có thành phần để ghép.</p>{% else %}
-<div class="panel flush scroll">
+{% set sure = pairs|selectattr("confidence", "equalto", "sure")|list|length %}{% if sure > 12 %}<div class="row"><button type="button" data-show-sure aria-pressed="false"><span>Hiện {{ sure }} cặp chắc chắn</span><span>Ẩn các cặp chắc chắn</span></button>{% if sure == pairs|length %}<span class="muted">Mọi cặp đều chắc chắn, chỉ cần xác nhận.</span>{% endif %}</div>{% endif %}
+<div class="panel flush scroll{{ ' only-open' if sure > 12 }}{{ ' none-open' if sure > 12 and sure == pairs|length }}">
 <table>
   <thead><tr><th>Số</th><th>Lớp Figma</th><th>Thành phần trên thiết bị</th><th>Độ tin cậy</th><th>Tùy chọn, tất cả các dòng<div class="flags">{% for name, label in [("required", "Bắt buộc"), ("dynamic", "Chữ động"), ("ignored", "Bỏ qua")] %}<label class="check"><input type="checkbox" data-column="{{ name }}" aria-label="Chọn tất cả: {{ label }}">{{ label }}</label>{% endfor %}</div></th></tr></thead>
   <tbody>
@@ -43,7 +44,7 @@
     <td><span class="badge {{ p.result or '' }}">{{ loop.index }}</span>{% if p.result %}<div class="small muted">{{ "Đạt" if p.result == "PASS" else "Chưa đạt" if p.result == "FAIL" else "Bị lỗi" }}</div>{% endif %}</td>
     <td><b class="mono">{{ p.design_id }}</b>{% if p.text %}<div class="small muted">“{{ p.text|truncate(50) }}”</div>{% endif %}{% if p.note %}<div class="small" style="color:var(--error)">{{ p.note|t }}</div>{% endif %}</td>
     <td>{% if not capture %}<span class="muted">Chưa có ảnh từ thiết bị</span>{% endif %}<select name="capture" {{ "hidden" if not capture }} aria-label="Thành phần ghép với {{ p.design_id }}" style="width:280px"><option value="">Không có trên thiết bị</option>{% for c in capture_ids %}<option {{ "selected" if c == p.capture_id }}>{{ c }}</option>{% endfor %}</select></td>
-    <td><span class="conf {{ p.confidence }}">{{ {"sure": "Chắc chắn", "likely": "Cần xem lại", "none": "Chưa ghép"}[p.confidence] }}</span><div class="small muted">{{ p.method|t }}</div>{% if p.hint %}<div class="small" style="color:var(--error)">{{ p.hint|t }}</div>{% endif %}</td>
+    <td><span class="conf {{ p.confidence }}" title="{{ p.method|t }}">{{ {"sure": "Chắc chắn", "likely": "Cần xem lại", "none": "Chưa ghép"}[p.confidence] }}</span>{% if p.confidence != "sure" %}<div class="small muted">{{ p.method|t }}</div>{% endif %}{% if p.hint %}<div class="small" style="color:var(--error)">{{ p.hint|t }}</div>{% endif %}</td>
     <td><div class="flags">
       <label class="check"><input type="checkbox" name="required" {{ "checked" if p.required }}>Bắt buộc</label>
       <label class="check"><input type="checkbox" name="dynamic" {{ "checked" if p.dynamic }}>Chữ động</label>

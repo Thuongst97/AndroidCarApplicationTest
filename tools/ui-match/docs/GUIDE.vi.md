@@ -12,6 +12,8 @@ Cài đặt: [README](../README.vi.md#cài-đặt). Bản tiếng Anh: [GUIDE.md
 Nếu cài bằng setup trong kho mã của ứng dụng, đứng ở gốc kho mã và gõ `ui-match\ui-match.bat` (Windows) hoặc `sh ui-match/ui-match.sh`
 (macOS, Linux) ở mọi chỗ hướng dẫn này viết `ui-match`.
 
+**Ghép thành phần**, **Thiết bị** và **Cài đặt** nằm trong menu **Khác**, ở bên phải các trang của dự án.
+
 ## Khung trò chuyện: gửi một liên kết, trợ lý làm phần còn lại
 
 Trang đầu tiên là khung trò chuyện. Các trang khác vẫn còn cho người muốn làm từng bước bằng tay: bấm **Dự án và báo cáo** ở trên cùng.
@@ -35,7 +37,7 @@ cần thiết bị. Bạn chỉ xem báo cáo rồi bấm **nghiệm thu**. Ch�
 
 ### Báo cáo chứng minh điều gì
 
-Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh ứng dụng và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Ở dưới là: ảnh mẫu lấy từ đâu, ai duyệt ca kiểm thử, khớp bao nhiêu
+Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh ứng dụng và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Bấm **Bằng chứng** để xem: ảnh mẫu lấy từ đâu, ai duyệt ca kiểm thử, khớp bao nhiêu
 giá trị, kiểm thử hành vi nào đạt, và điều gì **chưa** được kiểm tra.
 
 **Giao diện cần viết**, ở báo cáo và trong khung trò chuyện, là phần cho trợ lý lập trình: màn hình chưa có, thành phần chưa có hoặc khác Figma, kiểm thử hành vi chưa đạt.
@@ -255,7 +257,7 @@ Việc gom chỉ để dễ đọc, không đổi điểm và không đổi đ�
 
 Đạt chưa phải là xong. Một màn hình thành **đã nghiệm thu** qua hai bước:
 
-1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **nghiệm thu** rồi chạy, trên máy này hoặc trên thiết bị. Trong terminal thì dùng `ui-match verify`, không có thiết bị thì `ui-match verify --robolectric`. Bước này
+1. **Công cụ kiểm tra lần cuối.** Vào **Chạy so sánh**, đánh dấu **Kiểm tra lần cuối để nghiệm thu** rồi chạy, trên máy này hoặc trên thiết bị. Trong terminal thì dùng `ui-match verify`, không có thiết bị thì `ui-match verify --robolectric`. Bước này
    biên dịch sạch, chạy lại các màn hình, kiểm tra không ai sửa kiểm thử được sinh, ngưỡng hay vùng che, chạy các kiểm thử có sẵn
    của ứng dụng, và kiểm tra mỗi ca kiểm thử hành vi đã duyệt đều có kiểm thử đạt. Nó lâu hơn một lần chạy thường.
 2. **Người duyệt.** Mở báo cáo của lần chạy đó, mở màn hình, so hai ảnh, nhập tên rồi bấm **nghiệm thu màn hình này**.

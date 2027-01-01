@@ -314,6 +314,8 @@
       const num = (p) => parseFloat(box.style[p]);
       picture.dataset.focus = n;
       for (const el of same(n)) el.classList.add("focus");
+      const fold = $(`[data-spot="${CSS.escape(n)}"]`, form)?.closest("details");
+      if (fold) fold.open = true;
       lookers.get(picture).show({ x: num("left"), y: num("top"), w: num("width"), h: num("height") });
     };
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -1070,11 +1072,20 @@
 
   // ---- Mapping --------------------------------------------------------------------------------------
   const mapping = $("[data-mapping]");
+  // On a phone the tabs are wider than the screen: show the one that is open.
+  const tabs = $(".pages"), open = tabs && $("[aria-current]", tabs);
+  if (open) tabs.scrollLeft = open.offsetLeft - tabs.offsetLeft - 16;
   if (mapping) {
+    // The pairs that need no look are folded; a click on one in the picture opens them.
+    const sure = $("[data-show-sure]", mapping);
+    const showSure = (on) => { if (!sure) return; sure.setAttribute("aria-pressed", on); $("[data-row]", mapping).closest(".panel").classList.toggle("only-open", !on); };
+    sure?.addEventListener("click", () => showSure(sure.getAttribute("aria-pressed") !== "true"));
     const select = (i, scroll) => {
       for (const el of $$(".on", mapping)) el.classList.remove("on");
       for (const el of $$(`[data-pair="${i}"], [data-row="${i}"]`, mapping)) el.classList.add("on");
-      if (scroll) $(`[data-row="${i}"]`, mapping).scrollIntoView({ block: "center", behavior: "smooth" });
+      const row = $(`[data-row="${i}"]`, mapping);
+      if (scroll && row.dataset.match === "sure") showSure(true);
+      if (scroll) row.scrollIntoView({ block: "center", behavior: "smooth" });
     };
     mapping.addEventListener("click", (e) => {
       const box = e.target.closest("[data-pair]");
