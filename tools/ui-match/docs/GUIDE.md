@@ -35,7 +35,7 @@ and ends with a last check. That check runs on this computer and needs no device
 
 ### What the report proves
 
-For each screen the report shows the picture from Figma, the picture of the app and both on top of each other with the differences in red. Below them:
+For each screen the report shows the picture from Figma, the picture of the app and both on top of each other with the differences in red. **Proof** below them opens:
 where the picture comes from, who approved the test cases, how many values match, which behaviour cases passed, and what was **not** checked.
 
 **UI to write**, in the report and in the chat, is the part for your coding agent: screens and elements that are absent or differ from Figma, and behaviour tests that fail.

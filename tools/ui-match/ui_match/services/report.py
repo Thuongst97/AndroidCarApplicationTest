@@ -166,17 +166,16 @@ def proof(run: Run, screens: list[dict], capture: Capture | None) -> dict | None
             lines.append(("warn", f"{guessed} ca kiểm thử hành vi do trợ lý tự đoán, Figma không nói rõ."))
         if score["not_checked"]:
             lines.append(("warn", f"{score['not_checked']} giá trị không kiểm tra được, xem lý do trong phần chi tiết."))
-        lines += [("warn", w) for w in (seen or {}).get("warnings") or []]
         lines.append(("ok", f"Ca kiểm thử do {seen['by']} duyệt.") if seen and not seen.get("auto") else ("warn", "Ca kiểm thử do trợ lý tự duyệt, hãy nhìn ảnh Figma xem có đúng màn hình cần làm.") if seen else ("warn", "Chưa ai duyệt ca kiểm thử của màn hình này."))
-        x["proof"] = {"figma": own["figma"], "taken": when(datetime.strptime(own["taken"], "%Y-%m-%dT%H:%M:%SZ")) if own["taken"] else "", "lines": lines, "cases": own["cases"]}
+        x["proof"] = {"new": x["screen_id"] in e.get("missing", {}).get("ui", []), "alerts": (seen or {}).get("warnings") or [], "passed": good, "auto": bool(seen and seen.get("auto")), "figma": own["figma"], "taken": when(datetime.strptime(own["taken"], "%Y-%m-%dT%H:%M:%SZ")) if own["taken"] else "", "lines": lines, "cases": own["cases"]}
     good, compared = sum(x["result"] == "PASS" for x in screens), [x for x in screens if x["score"]]
     lines = [("ok" if e["link"] else "warn", "Ảnh mẫu và số đo lấy thẳng từ Figma, không ai nhập tay." if e["link"] else "Không có liên kết Figma của bản thiết kế này trong kho mã."),
              ("ok", "Ảnh ứng dụng là giao diện Compose thật của mã trong kho mã, do kiểm thử chụp trong lần chạy này.")]
     lines.append(("ok", "Biên dịch sạch. Tệp kiểm thử, số đo, ngưỡng và vùng che đúng như UI Match tạo và người dùng xác nhận.") if e["final"] and not run.violations else
-                 ("bad", "Kiểm tra lần cuối có vấn đề, xem phần màu đỏ ở trên.") if e["final"] else ("warn", "Đây là lần chạy thường. Chưa kiểm tra xem có ai sửa tệp kiểm thử hay ngưỡng, nên chưa nghiệm thu được."))
+                 ("bad", "Kiểm tra lần cuối có vấn đề, xem mục Việc cần làm.") if e["final"] else ("warn", "Đây là lần chạy thường. Chưa kiểm tra xem có ai sửa tệp kiểm thử hay ngưỡng, nên chưa nghiệm thu được."))
     if e["here"]:
         lines.append(("warn", "Vẽ trên máy tính bằng Robolectric. Phông chữ và cài đặt riêng của thiết bị thật chưa được kiểm tra."))
-    return {"good": good, "all": len(screens), "link": e["link"], "lines": lines, "passed": sum(x["score"]["passed"] for x in compared), "total": sum(x["score"]["total"] for x in compared)}
+    return {"good": good, "all": len(screens), "auto": any(x.get("proof") and x["proof"]["auto"] for x in screens), "link": e["link"], "lines": lines, "passed": sum(x["score"]["passed"] for x in compared), "total": sum(x["score"]["total"] for x in compared)}
 
 
 def run_screens(s: Session, run_id: int) -> list[RunScreen]:

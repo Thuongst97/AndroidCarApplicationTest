@@ -140,17 +140,6 @@ tbody tr:last-child td { border-bottom: 0; }
 form:not(:has([name=where][value=device]:checked)) .on-device { display: none; }
 .starts:has([value=repo]:checked) .for-figma, .starts:has([value=figma]:checked) .for-repo { display: none; }
 /* Results of a run as cards. A zero stays grey, so that the eye goes to what happened. */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.tile { display: flex; align-items: center; gap: 16px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.tile > i { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; color: var(--ink-3); background: var(--sunken); }
-.tile svg { width: 22px; height: 22px; }
-.tile strong { display: block; font-size: 32px; line-height: 1.1; font-weight: 600; color: var(--ink-3); }
-.tile span { color: var(--ink-2); }
-.tile.PASS > i { color: var(--pass); background: var(--pass-soft); } .tile.PASS strong { color: var(--pass); }
-.tile.FAIL > i { color: var(--fail); background: var(--fail-soft); } .tile.FAIL strong { color: var(--fail); }
-.tile.ERROR > i { color: var(--error); background: var(--error-soft); } .tile.ERROR strong { color: var(--error); }
-.small-tiles .tile { padding: 12px 20px; } .small-tiles .tile > i { width: 36px; height: 36px; border-radius: 10px; } .small-tiles .tile strong { font-size: 22px; } .small-tiles svg { width: 16px; height: 16px; }
-@media (max-width: 700px) { .tile { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; } }
 .state { font: 500 12px/18px var(--mono); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px; white-space: nowrap; }
 .state.VERIFIED { color: var(--pass); border-color: var(--pass); }
 .state.CHANGED { color: var(--error); border-color: var(--error); }
@@ -581,15 +570,30 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 @media (prefers-reduced-motion: reduce) { .act.running > i, .chat-now > i, .plan .now i, .flow .now .node > i { animation: none; } }
 
 /* The proof in a report: Figma, the app, and both on top of each other. */
-.proof h2 { font-size: 22px; } .proof > .muted { margin: 4px 0 14px; }
 .proofs { display: grid; gap: 8px; } .proofs li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; } .proofs i { display: grid; place-items: center; height: 22px; } .proofs i svg { width: 16px; height: 16px; }
 .proofs .ok i { color: var(--pass); } .proofs .bad i { color: var(--fail); } .proofs .warn i { color: var(--error, #8a5a00); }
 .shown { display: grid; gap: 16px; } .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .three.strip { grid-template-columns: minmax(0, 1fr); }
 .three figure { margin: 0; min-width: 0; } .three figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; font-size: 13px; } .three figcaption span { margin-left: auto; color: var(--ink-2); font-size: 12.5px; text-align: right; }
-.three .mat { padding: 8px; } .three img { display: block; width: 100%; height: auto; } .laid { position: relative; } .laid .top, .laid svg { position: absolute; inset: 0; width: 100%; height: 100%; } .laid .top { opacity: .5; } .laid rect { fill: none; stroke: #ff3b30; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.three img { display: block; width: 100%; height: auto; border-radius: 6px; outline: 1px solid var(--line); } .laid { position: relative; } .laid .top, .laid svg { position: absolute; inset: 0; width: 100%; height: 100%; } .laid .top { opacity: .5; } .laid rect { fill: none; stroke: #ff3b30; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .cases b.PASS { color: var(--pass); } .cases b.FAIL { color: var(--fail); }
-@media (max-width: 900px) { .three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .three { grid-template-columns: 1fr 1fr; } .three figure:last-child { grid-column: 1 / -1; } .three.strip { grid-template-columns: minmax(0, 1fr); } }
 .missing { display: grid; gap: 10px; } .missing h2 { font-size: 18px; } .todo-list { display: grid; gap: 10px; } .todo-list .chip { display: inline-block; padding: 1px 8px; margin: 2px 0; border-radius: 6px; background: var(--sunken); font-size: 13px; } .todo-list b.FAIL { color: var(--fail); font-weight: 500; } .handoff pre { font-family: inherit; max-height: 320px; overflow: auto; margin-top: 8px; padding: 12px; border-radius: 8px; background: var(--sunken); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; } .card.results .missing { padding: 12px 0; border-top: 1px solid var(--line); }
 /* only the newest result offers it, and not while the agent works */
 .chat[data-state=working] .missing [data-say], .chat-items > li:has(~ li .results) .missing [data-say] { display: none; }
 @media (max-width: 760px) { .composer-row { flex-wrap: wrap; } .composer-row > .ghost { max-width: 100%; order: 3; } .composer-row > .round { margin-left: auto; } .menu.up.perm .sheet { left: auto; right: -60px; } }
+
+/* ---- Report: one sentence, what to do, the pictures ---- */
+.report { overflow-wrap: anywhere; }
+.headline { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 18px; align-items: center; }
+.headline .seal { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--error); background: var(--error-soft); } .headline .seal svg { width: 26px; height: 26px; }
+.headline.PASS .seal { color: var(--pass); background: var(--pass-soft); } .headline.FAIL .seal { color: var(--fail); background: var(--fail-soft); }
+.headline h2 { font-size: 24px; margin: 0; } .headline .outcome { display: grid; gap: 4px; }
+.changes { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink-2); } .changes .FAIL { color: var(--fail); } .changes .PASS { color: var(--pass); }
+.job { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .jobs h2 + .job { border: 0; padding-top: 0; } .job:last-child { padding-bottom: 0; }
+.job > i { display: grid; align-self: start; padding-top: 3px; } .job > i svg { width: 18px; height: 18px; } .job.bad > i { color: var(--fail); } .job.warn > i { color: var(--error); }
+.job > details { grid-column: 2 / -1; } .job > details > :not(summary) { margin-top: 10px; } .job > details > summary { width: fit-content; color: var(--ink-2); font-size: 13.5px; }
+.job pre { max-height: 320px; overflow: auto; padding: 12px; border-radius: 8px; background: var(--sunken); font-size: 12.5px; white-space: pre-wrap; }
+.why > summary span { margin-left: 14px; } .why > summary span:first-child { margin-left: 4px; } .why > :not(summary), .about > :not(summary) { margin-top: 14px; }
+.about .facts { padding: 14px 0 0; border-top: 1px solid var(--line); }
+@media (max-width: 700px) { .headline { grid-template-columns: auto 1fr; } .headline form { grid-column: 1 / -1; } .headline h2 { font-size: 20px; } .job { grid-template-columns: 20px 1fr; } .job > :is(button, form, a) { grid-column: 2; justify-self: start; } .job > details { grid-column: 2; } }
+@media (max-width: 480px) { .brand span, .modes .sign { display: none; } .modes a { padding-inline: 8px; } .bar1 { gap: 8px; } }

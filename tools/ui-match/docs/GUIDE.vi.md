@@ -35,7 +35,7 @@ cần thiết bị. Bạn chỉ xem báo cáo rồi bấm **nghiệm thu**. Ch�
 
 ### Báo cáo chứng minh điều gì
 
-Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh ứng dụng và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Ở dưới là: ảnh mẫu lấy từ đâu, ai duyệt ca kiểm thử, khớp bao nhiêu
+Với mỗi màn hình, báo cáo hiện ảnh Figma, ảnh ứng dụng và hai ảnh chồng lên nhau, chỗ khác nhau khoanh đỏ. Bấm **Bằng chứng** để xem: ảnh mẫu lấy từ đâu, ai duyệt ca kiểm thử, khớp bao nhiêu
 giá trị, kiểm thử hành vi nào đạt, và điều gì **chưa** được kiểm tra.
 
 **Giao diện cần viết**, ở báo cáo và trong khung trò chuyện, là phần cho trợ lý lập trình: màn hình chưa có, thành phần chưa có hoặc khác Figma, kiểm thử hành vi chưa đạt.
