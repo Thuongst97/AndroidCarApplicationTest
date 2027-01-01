@@ -44,7 +44,7 @@ where the picture comes from, who approved the test cases, how many values match
 Write "run the tests" to compare again, or paste the link again after a change in Figma: only what changed is done. **Stop** ends the work at any time, **Undo** puts
 back the files that the agent changed after your last message.
 
-Free sentences and behaviour tests need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM**, see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the behaviour tests, and
+Free sentences and behaviour tests need a language model: fill in `ui-match/internal_llm.py` or press **Connect LLM** (GitHub Copilot, or an address in the style of OpenAI), see [CUSTOM_LLM.md](CUSTOM_LLM.md). Without one, the agent does everything except the behaviour tests, and
 runs the screens that the app already has. Your own coding agent can still write the code with the skills below.
 
 ## Test cases from Figma first

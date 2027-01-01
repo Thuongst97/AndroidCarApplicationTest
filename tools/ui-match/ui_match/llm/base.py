@@ -63,6 +63,9 @@ class LLM(ABC):
         Raise LLMError when there is no usable answer from the service.
         """
 
+    def close(self) -> None:
+        """The turn of the agent is over. For a model that keeps something open between two calls."""
+
 
 class PromptLLM(LLM):
     """For models without tool calling: the answer is plain text that holds one JSON object."""

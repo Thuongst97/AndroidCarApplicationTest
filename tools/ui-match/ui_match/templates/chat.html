@@ -47,10 +47,16 @@
 <dialog class="working ask" id="llm" aria-labelledby="llm-title"><form data-llm>
   <h2 id="llm-title">Kết nối LLM</h2>
   {% if llm.own %}<p>Đang dùng tệp <code>{{ llm.file }}</code>.</p><div class="row"><button type="button" data-close>Đóng</button></div>
-  {% else %}<p class="hint">Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới địa chỉ này. API khác thì sửa tệp <code>internal_llm.py</code>.</p>
-  <div class="stack llm-fields"><label class="field">Địa chỉ<input type="url" name="base_url" required value="{{ llm.base_url }}" placeholder="https://llm.internal.example/v1"></label>
-  <label class="field">Mô hình<input name="model" required value="{{ llm.model }}" autocomplete="off"></label>
-  <label class="field">Khóa<input type="password" name="api_key" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if llm.has_key else 'Để trống nếu không cần' }}"></label></div>
+  {% else %}<div class="choices">
+    <label class="choice small"><input type="radio" name="provider" value="" {{ "" if llm.copilot else "checked" }}><b>Địa chỉ riêng</b></label>
+    <label class="choice small"><input type="radio" name="provider" value="copilot" {{ "checked" if llm.copilot }}><b>GitHub Copilot</b></label></div>
+  <fieldset class="stack llm-fields" data-llm-kind="copilot" {{ "" if llm.copilot else "hidden disabled" }}><p class="hint">Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới GitHub.</p>
+  <label class="field">Mô hình<input name="copilot_model" value="{{ llm.model if llm.copilot }}" autocomplete="off" placeholder="auto"></label>
+  <label class="field">Token GitHub<input type="password" name="token" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if llm.copilot and llm.has_key else 'Để trống nếu máy chủ đã đăng nhập Copilot' }}"></label></fieldset>
+  <fieldset class="stack llm-fields" data-llm-kind="" {{ "hidden disabled" if llm.copilot }}><p class="hint">Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới địa chỉ này. API khác thì sửa tệp <code>internal_llm.py</code>.</p>
+  <label class="field">Địa chỉ<input type="url" name="base_url" required value="{{ llm.base_url }}" placeholder="https://llm.internal.example/v1"></label>
+  <label class="field">Mô hình<input name="model" required value="{{ llm.model if not llm.copilot }}" autocomplete="off"></label>
+  <label class="field">Khóa<input type="password" name="api_key" autocomplete="off" placeholder="{{ 'Đã lưu, để trống nếu không đổi' if llm.has_key and not llm.copilot else 'Để trống nếu không cần' }}"></label></fieldset>
   <p class="chat-error" data-llm-error role="alert" hidden></p>
   <div class="row">{% if llm.ready %}<button type="button" class="danger" data-llm-forget>Ngắt kết nối</button>{% endif %}<button type="button" data-close>Hủy</button><button class="primary" data-llm-save>Thử và lưu</button></div>{% endif %}
 </form></dialog>

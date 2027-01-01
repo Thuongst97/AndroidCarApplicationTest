@@ -572,7 +572,10 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 .flow .old .node { border-style: dashed; } .flow .old .node > i { border-style: dashed; }
 .flow .loop { display: block; margin: 6px 0 0 21px; padding-left: 12px; border-left: 2px dashed var(--fail); font-style: normal; font-size: 12.5px; color: var(--ink-2); }
 .own-plan { margin-top: 20px; } .own-plan summary { font-size: 13px; color: var(--ink-2); cursor: pointer; } .chat-items .found { border-radius: 8px; background: var(--sunken); box-shadow: 0 0 0 6px var(--sunken); }
-.llm-fields { gap: 14px; }
+.llm-fields { gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.llm-fields .hint { margin: 0; }
+#llm .choices { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+#llm .chat-error { margin-top: 12px; }
 @media (max-width: 1100px) { .own-plan, .chat-plan h2 { display: none; } .flow { display: flex; margin: 0; overflow-x: auto; gap: 18px; } .flow li { flex: none; padding: 0; } .flow li:not(:first-child)::before { left: -15px; top: 50%; width: 12px; height: 2px; } .flow li:not(:first-child)::after { left: -8px; top: calc(50% - 3px); transform: rotate(-45deg); } .flow .node { padding: 6px 10px; } .flow .loop { display: none; } .chat { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .chat-list { grid-row: 1 / 3; } .chat-main { grid-column: 2; grid-row: 2; } .chat-plan { grid-column: 2; grid-row: 1; width: auto; max-height: 26vh; padding: 12px 24px; border-left: 0; border-bottom: 1px solid var(--line); } .plan { gap: 4px; margin-top: 6px; } }
 @media (max-width: 760px) { .chat { grid-template-columns: minmax(0, 1fr); } .chat-list { display: none; } .chat-main, .chat-plan { grid-column: 1; } .modes a { padding: 0 8px; } .modes a .sign { display: none; } .chat-scroll { padding: 16px; } .composer { width: calc(100% - 24px); } .bar1 { padding: 0 12px; } }
 @media (prefers-reduced-motion: reduce) { .act.running > i, .chat-now > i, .plan .now i, .flow .now .node > i { animation: none; } }

@@ -213,6 +213,12 @@ class Chats:
 
     def _work(self, chat_id: int) -> str:
         llm = self.make_llm() or Guided(self._chat(chat_id).auto)
+        try:
+            return self._steps(chat_id, llm)
+        finally:
+            getattr(llm, "close", lambda: None)()
+
+    def _steps(self, chat_id: int, llm) -> str:
         if item := self.pending(chat_id):
             if not self._do(chat_id, item.id, llm):
                 return "waiting"

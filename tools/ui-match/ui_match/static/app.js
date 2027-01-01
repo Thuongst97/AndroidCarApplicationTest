@@ -1426,6 +1426,11 @@
     });
 
     const llm = $("[data-llm]");
+    llm.addEventListener("change", (e) => {
+      if (e.target.name !== "provider") return;
+      llm.querySelectorAll("[data-llm-kind]").forEach((x) => { x.hidden = x.disabled = x.dataset.llmKind !== e.target.value; });
+      say($("[data-llm-error]", llm), "");
+    });
     llm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const save = $("[data-llm-save]", llm), text = save.textContent, error = $("[data-llm-error]", llm);

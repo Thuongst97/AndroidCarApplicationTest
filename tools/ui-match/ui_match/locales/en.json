@@ -729,7 +729,11 @@
   "Liệt kê phần giao diện cần viết": "List the UI to write",
   "\">và {{": "\">and {{",
   "Chưa có: {% endif": "Absent: {% endif",
-  "Trợ lý đã duyệt": "Approved by the agent"
+  "Trợ lý đã duyệt": "Approved by the agent",
+  "Địa chỉ riêng": "Own address",
+  "Mã của ứng dụng và ảnh bản thiết kế sẽ được gửi tới GitHub.": "The code of the app and the pictures of the design will be sent to GitHub.",
+  "Token GitHub": "GitHub token",
+  "Để trống nếu máy chủ đã đăng nhập Copilot": "Leave empty when the server is signed in to Copilot"
  },
  "messages": {
   "tải thiết kế từ Figma và ghi thông số vào kho mã": "download the designs from Figma and write the specs to the repository",
@@ -1329,6 +1333,12 @@
   "“{}” là mã của ứng dụng. Trợ lý chỉ viết kiểm thử; phần giao diện thì gọi hand_over để người dùng đưa cho trợ lý lập trình.": "“{}” is code of the app. The agent writes only tests; for the UI call hand_over, so that the person gives it to the coding agent.",
   "Bấm “Sao chép cho trợ lý lập trình” ở trên rồi đưa cho trợ lý viết giao diện. Viết xong thì nhắn “chạy kiểm thử”.": "Press “Copy for the coding agent” above and give it to the agent that writes the UI. When it is done, send “run the tests”.",
   "Dán liên kết Figma vào đây, hoặc nhắn “chạy kiểm thử”. Muốn trợ lý viết kiểm thử thì bấm “Kết nối LLM”.": "Paste a Figma link here, or send “run the tests”. To let the agent write tests, press “Connect LLM”.",
-  "Phải gọi được như kiểm thử: {}": "Must work the way the tests call it: {}"
+  "Phải gọi được như kiểm thử: {}": "Must work the way the tests call it: {}",
+  "Chưa đăng nhập GitHub Copilot trên máy chạy UI Match. Chạy “copilot login” hoặc “gh auth login” trên máy đó, hoặc dán token GitHub có quyền Copilot Requests.": "The computer that runs UI Match is not signed in to GitHub Copilot. Run “copilot login” or “gh auth login” there, or paste a GitHub token with the permission Copilot Requests.",
+  "GitHub không nhận token này. Cần token dạng github_pat_ của tài khoản cá nhân, có quyền Copilot Requests.": "GitHub refused this token. It must be a github_pat_ token of a personal account with the permission Copilot Requests.",
+  "Copilot không nhận token loại cũ (ghp_). Tạo fine-grained token (github_pat_) của tài khoản cá nhân, có quyền Copilot Requests.": "Copilot refuses old tokens (ghp_). Make a fine-grained token (github_pat_) of your personal account with the permission Copilot Requests.",
+  "GitHub Copilot không trả lời trong {} giây.": "GitHub Copilot did not answer within {} seconds.",
+  "Không dùng được GitHub Copilot. {}": "GitHub Copilot cannot be used. {}",
+  "Không dùng được GitHub Copilot. {}\n\nMô hình dùng được: {}": "GitHub Copilot cannot be used. {}\n\nModels you can use: {}"
  }
 }
