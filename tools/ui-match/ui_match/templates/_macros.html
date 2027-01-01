@@ -78,7 +78,7 @@
     <figure class="only-diff"><figcaption><b>Vùng khác nhau</b><span>{% if s.run %}Ảnh của lần chạy {{ s.run }}. {% endif %}Ô tô đỏ là chỗ hai ảnh khác nhau{{ "" if s.score and s.score.kind == "image" else ", chỉ để tham khảo, không tính điểm" }}</span></figcaption><div class="stage"><div class="zoom"><img src="{{ s.diff_url }}" alt="Các vùng khác nhau"></div></div></figure>{% endmacro %}
 
 {# A button, and the question that it asks first. `p`: id, name, title, and repo_dir or compose; `holds`: screens, runs. #}
-{% macro delete_project(p, holds) %}<button type="button" class="danger" data-open="delete-{{ p.id }}">Xóa dự án</button>
+{% macro delete_project(p, holds, small=false) %}{% if small %}<button type="button" class="ghost square" data-open="delete-{{ p.id }}" aria-label="Xóa dự án" title="Xóa dự án">{{ sign("trash") }}</button>{% else %}<button type="button" class="danger" data-open="delete-{{ p.id }}">Xóa dự án</button>{% endif %}
 <dialog class="working ask" id="delete-{{ p.id }}" aria-labelledby="delete-title-{{ p.id }}"><form method="post" action="/projects/{{ p.id }}/delete">
 <h2 id="delete-title-{{ p.id }}">Xóa dự án “{{ p.title }}”?</h2>
 <p>Mất luôn <b class="num">{{ holds.screens }}</b> màn hình, <b class="num">{{ holds.runs }}</b> lần chạy, cùng ảnh, báo cáo và các quyết định duyệt trong UI Match. Không lấy lại được.</p>

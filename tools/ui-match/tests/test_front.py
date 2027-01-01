@@ -210,12 +210,12 @@ def test_a_project_is_made_with_its_progress_and_deleted_after_a_question(site, 
     tab.wait_for_url("**/projects/*/**")
     tab.goto("/projects")
     card = tab.locator("article.project", has_text="Made in the browser")
-    card.locator("button.danger").first.click()
+    card.locator("h2 + button[data-open]").click()
     question = card.locator("dialog")
     expect(question).to_contain_text("Made in the browser")
     question.locator("[data-close]").click()
     expect(question).to_be_hidden()
-    card.locator("button.danger").first.click()
+    card.locator("h2 + button[data-open]").click()
     question.locator("button.danger.solid").click()
     expect(tab.locator("article.project", has_text="Made in the browser")).to_have_count(0)
 
@@ -464,6 +464,10 @@ def test_an_element_of_a_test_case(site, tab):
     tab.goto("/projects/1/cases?screen=home_default")
     row, picture = tab.locator("[data-spot]").nth(3), tab.locator("[data-look]")
     n = row.get_attribute("data-spot")
+    expect(row).to_be_hidden()  # a long table starts folded
+    tab.locator(f"[data-box='{n}']").first.dispatch_event("click")
+    expect(row).to_be_visible()
+    tab.locator(f"[data-box='{n}']").first.dispatch_event("click")
     row.hover()
     expect(tab.locator(f"[data-box='{n}']")).to_have_class(re.compile(r"\bon\b"))
     row.click()
@@ -475,6 +479,28 @@ def test_an_element_of_a_test_case(site, tab):
     numbers = tab.locator("[data-numbers]")
     numbers.click()
     assert not pressed(numbers) and tab.locator(".box.ref").first.evaluate("e => getComputedStyle(e).opacity") == "0"
+
+
+def test_certain_pairs_are_folded_and_still_confirmed(site, tab):
+    tab.goto("/projects/1/mapping")
+    row, more = tab.locator("[data-row][data-match=sure]").first, tab.locator("[data-show-sure]")
+    expect(row).to_be_hidden()
+    more.click()
+    expect(row).to_be_visible()
+    more.click()
+    expect(row).to_be_hidden()
+
+
+def test_pages_used_less_are_in_the_menu(site, tab):
+    tab.goto("/projects/1/pipeline")
+    menu = tab.locator(".more-menu")
+    menu.locator("summary").click()
+    menu.locator("a[href$=settings]").click()
+    tab.wait_for_url("**/settings")
+    expect(menu.locator("summary")).to_have_attribute("aria-current", "page")
+    field = tab.locator("details.advanced input").first
+    expect(field).to_be_hidden()
+    expect(tab.locator("[name=pass_percent]")).to_be_visible()
 
 
 def test_notes_and_approval_of_a_test_case(site, tab):

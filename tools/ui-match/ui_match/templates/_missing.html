@@ -10,5 +10,5 @@
   {% if r.tests and not r.new %}<div class="muted">{{ r.tests|length }} kiểm thử hành vi chưa đạt</div>{% endif %}
   {% if r.error %}<div class="muted">{{ r.error|t }}</div>{% endif %}</li>{% endfor %}</ul>{% endmacro %}
 {% macro handoff(rows, words, buttons=true) %}{{ found(rows) }}
-<details class="handoff"><summary>Xem nội dung</summary><pre data-text>{{ words }}</pre></details>
-{% if buttons %}<p><button type="button" class="primary" data-copy>Sao chép cho trợ lý lập trình</button></p>{% endif %}{% endmacro %}
+{% if buttons %}<p><button type="button" class="primary" data-copy>Sao chép cho trợ lý lập trình</button></p>{% endif %}
+<details class="handoff"><summary>Xem nội dung</summary><pre data-text>{{ words }}</pre></details>{% endmacro %}

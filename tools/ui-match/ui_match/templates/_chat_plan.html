@@ -1,7 +1,7 @@
 {% import "_macros.html" as m %}{% import "_chat_labels.html" as l %}{% if flow|selectattr("state", "ne", "todo")|list %}
 {% set words = {"todo": "Chưa tới", "now": "Đang chạy", "wait": "Chờ bạn", "done": "Xong", "fail": "Chưa đạt", "old": "Phải chạy lại", "skip": "Không cần"} %}
 <h2>Tiến trình của trợ lý</h2>
-<ol class="flow">{% for f in flow %}<li class="{{ f.state }}{{ ' looped' if f.key == 'run' and f.rounds > 1 }}" {% if f.state == "now" %}aria-current="step"{% endif %}>
+<ol class="flow">{% for f in flow if f.state != "skip" %}<li class="{{ f.state }}{{ ' looped' if f.key == 'run' and f.rounds > 1 }}" {% if f.state == "now" %}aria-current="step"{% endif %}>
   {% if f.item %}<button type="button" class="node" data-go="{{ f.item }}">{% else %}<div class="node">{% endif %}<i></i><span><b>{{ f.name|t }}</b><small>{{ words[f.state] }}{% if f.note %} · {{ f.note|t }}{% endif %}{% if f.seconds > 1 %} · {% if f.seconds < 120 %}{{ f.seconds }} giây{% else %}{{ (f.seconds / 60)|round|int }} phút{% endif %}{% endif %}</small></span>{% if f.item %}</button>{% else %}</div>{% endif %}
   {% if f.key == "run" and f.rounds > 1 %}<em class="loop">Sửa rồi chạy lại, lần {{ f.rounds }}</em>{% endif %}</li>{% endfor %}</ol>{% endif %}
 {% if chat.plan %}<details class="own-plan" data-own-plan><summary>Kế hoạch chi tiết của trợ lý</summary><ol class="plan">{% for x in chat.plan %}<li class="{{ x.state }}"><i></i>{{ x.text|t }}</li>{% endfor %}</ol></details>{% endif %}<span data-now hidden>{% if now %}{{ l.label(now.name) }}{% if now.note %}: {{ now.note|t }}{% endif %}{% endif %}</span>

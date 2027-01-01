@@ -8,12 +8,10 @@
   <ul>{% for c in chats %}<li><a href="/chats/{{ c.id }}" {% if chat and c.id == chat.id %}aria-current="page"{% endif %}><span class="cut">{{ c.title or "Trò chuyện" }}</span>{% if c.state == "working" %}<i class="dot busy" title="Đang làm"></i>{% elif c.state == "waiting" %}<i class="dot wait" title="Chờ bạn"></i>{% endif %}</a>
     {% if chat and c.id == chat.id %}<button type="button" class="ghost square" data-chat-delete aria-label="Xóa cuộc trò chuyện này" title="Xóa cuộc trò chuyện này">{{ m.sign("trash") }}</button>{% endif %}</li>{% endfor %}</ul>
 </aside>
-<section class="chat-main">
+<section class="chat-main{{ '' if chat else ' fresh' }}">
   <div class="chat-scroll" data-chat-scroll>
     {% if not chat %}<div class="chat-start">
       <h1>Dán liên kết Figma, UI Match lo phần còn lại</h1>
-      
-      <div class="row chat-tips">{% if has_projects %}<button type="button" data-say="Chạy kiểm thử tất cả màn hình">Chạy kiểm thử tất cả màn hình</button>{% endif %}<a class="button" href="/projects">Làm từng bước bằng tay</a></div>
     </div>{% endif %}
     <h1 class="visually-hidden">{{ chat.title if chat else "" }}</h1>
     <ol class="chat-items" data-chat-items aria-live="polite"></ol>
@@ -39,6 +37,7 @@
       <button class="round primary" data-chat-send aria-label="Gửi" title="Gửi">{{ m.sign("send") }}</button>
     </div>
   </form>
+  {% if not chat %}<div class="row chat-tips">{% if has_projects %}<button type="button" data-say="Chạy kiểm thử tất cả màn hình">Chạy kiểm thử tất cả màn hình</button>{% endif %}<a class="button" href="/projects">Làm từng bước bằng tay</a></div>{% endif %}
   {% if chat and llm.ready %}<p class="hint chat-foot"><a href="/chats/{{ chat.id }}/log" download>Tải nhật ký của trợ lý</a></p>{% endif %}
   {% if not llm.ready %}<p class="hint chat-foot">Chưa có LLM nên trợ lý chưa viết kiểm thử được.</p>{% endif %}
 </section>

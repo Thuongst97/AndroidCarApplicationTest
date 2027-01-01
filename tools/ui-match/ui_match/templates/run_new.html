@@ -12,14 +12,14 @@
 {% if project.compose %}<section class="panel" id="devices"><h2>Chạy ở đâu</h2><div class="choices">
   <label class="choice"><input type="radio" name="where" value="here" {{ "checked" if not on_device }}><span><b>Trên máy này</b> <span class="small muted">Robolectric, không cần thiết bị</span></span></label>
   <label class="choice"><input type="radio" name="where" value="device" {{ "checked" if on_device }}><span><b>Trên thiết bị</b></span></label></div>
-  <label class="check" style="margin-top:16px"><input type="checkbox" name="kind" value="verify"><span>Nghiệm thu</span></label>
+  <label class="check" style="margin-top:16px"><input type="checkbox" name="kind" value="verify"><span>Kiểm tra lần cuối để nghiệm thu</span></label>
   <div class="stack on-device" style="gap:12px;margin-top:16px">{% if devices %}<h3>Thiết bị</h3><div class="choices">{% for d in devices %}<label class="choice"><input type="checkbox" name="serial" value="{{ d.serial }}" {{ "checked" if d.serial == chosen }}><span><b>{{ d.model }}</b><br><span class="hint num"><code>{{ d.serial }}</code> {{ d.width_px }} × {{ d.height_px }} px, {{ d.density_dpi }} dpi</span></span></label>{% endfor %}</div>
   <label class="check"><input type="checkbox" name="build" value="1"><span>Biên dịch lại APK trước khi chạy</span></label>{% else %}{% include "_devices.html" %}{% endif %}</div></section>
-<details class="panel"><summary>Dùng ảnh đã chụp thay vì chạy kiểm thử</summary><div class="choices" style="margin-top:12px">
-  <label class="choice"><input type="radio" name="source" value="compose" checked><span><b>Kiểm thử Compose trong kho mã</b></span></label>
-  <label class="choice"><input type="radio" name="source" value="existing"><span><b>Ảnh đã chụp</b></span></label></div></details>
 {% else %}<input type="hidden" name="source" value="existing">{% endif %}
 <section class="panel"><h2>Màn hình</h2><div class="row" style="gap:8px">{% for s, has in screens %}<label class="choice small"><input type="checkbox" name="screen" value="{{ s }}" {{ "checked" if has or project.compose }} {{ "disabled" if not has and not project.compose }}><span><span class="mono">{{ s }}</span>{% if not has and not project.compose %}<br><span class="hint">Chưa có ảnh</span>{% endif %}</span></label>{% endfor %}</div></section>
+{% if project.compose %}<details class="panel"><summary>Dùng ảnh đã chụp thay vì chạy kiểm thử</summary><div class="choices" style="margin-top:12px">
+  <label class="choice"><input type="radio" name="source" value="compose" checked><span><b>Kiểm thử Compose trong kho mã</b></span></label>
+  <label class="choice"><input type="radio" name="source" value="existing"><span><b>Ảnh đã chụp</b></span></label></div></details>{% endif %}
 <div><button class="primary large" {{ "disabled" if blocked }}>{{ m.sign("run") }}Chạy so sánh</button></div>
 </form>
 {% endblock %}

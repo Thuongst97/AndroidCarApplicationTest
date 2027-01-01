@@ -10,6 +10,6 @@
 {% if run.active and run.serial %}{{ m.live(run.serial) }}{% endif %}
 <div class="panel flush scroll"><table><thead><tr><th>Màn hình</th><th>Kết quả</th><th>Điểm</th><th>Ghi chú</th></tr></thead>
 <tbody data-screens>{% include "_run_rows.html" %}</tbody></table></div>
-<section><h2 style="margin-bottom:8px">Nhật ký</h2><div class="log" data-log tabindex="0">{% for l in log %}<div class="{{ l.level }}"><time>{{ l.time }}</time> {{ l.message }}</div>{% endfor %}</div></section>
+<details class="run-log" {{ "open" if run.active or run.status == "ERROR" }}><summary><b>Nhật ký</b></summary><div class="log" data-log tabindex="0">{% for l in log %}<div class="{{ l.level }}"><time>{{ l.time }}</time> {{ l.message }}</div>{% endfor %}</div></details>
 </div>
 {% endblock %}

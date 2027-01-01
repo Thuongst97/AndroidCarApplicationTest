@@ -12,6 +12,8 @@ Installation: [README](../README.md#install). This guide in Vietnamese: [GUIDE.v
 When UI Match was installed with the setup in your app's repository, type `ui-match\ui-match.bat` (Windows) or `sh ui-match/ui-match.sh`
 (macOS, Linux) in the root of that repository wherever this guide says `ui-match`.
 
+**Match elements**, **Device** and **Settings** are in the menu **More**, at the right of the project's pages.
+
 ## The chat: one link, the agent does the rest
 
 The first page is a chat. The other pages stay for whoever wants to do a step by hand: **Projects and reports** at the top.
@@ -259,7 +261,7 @@ This is only for reading. It does not change the score, or PASS and FAIL.
 
 A PASS is not the end. A screen becomes **VERIFIED** in two steps:
 
-1. **Final check by the tool.** **Run comparison**, tick **Verify** and run, on this computer or on a device. In a terminal: `ui-match verify`, or `ui-match verify --robolectric` without a device. It builds clean, runs
+1. **Final check by the tool.** **Run comparison**, tick **Last check, for Verify** and run, on this computer or on a device. In a terminal: `ui-match verify`, or `ui-match verify --robolectric` without a device. It builds clean, runs
    the screens again, checks that nobody edited the generated tests, the thresholds or the masks, and runs the
    existing tests of the app, and checks that every approved behaviour case has a test that passes. This takes longer than a normal run.
 2. **Approval by a person.** Open the report of that run, open the screen, compare both images, enter your name and press **Verify this screen**. **Verify all** in the report does it for every screen that passed.

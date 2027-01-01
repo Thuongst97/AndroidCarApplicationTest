@@ -173,13 +173,8 @@ def test_false_alarms_are_counted(web):
     with web.store.session() as s:
         f = s.exec(select(Finding)).first()
         project, id = f.project_id, f.id
-    r = web.post(f"/findings/{id}", data={"status": "false_positive", "by": "An", "reason": "antialiasing"})
-    if r.status_code == 404:
-        with web.store.session() as s:
-            row = s.get(Finding, id)
-            row.status = "false_positive"
-            s.add(row)
-            s.commit()
+    assert "Báo nhầm" not in web.get(f"/projects/{project}/settings").text
+    web.patch(f"/findings/{id}", json={"status": "false_positive", "by": "An", "reason": "antialiasing"}).raise_for_status()
     assert "Báo nhầm" in web.get(f"/projects/{project}/settings").text
 
 
