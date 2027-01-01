@@ -20,7 +20,7 @@ into the root of the app's repository, and run the setup. Colleagues pull the re
 | double-click `ui-match\setup.bat` | `sh ui-match/setup.sh` |
 
 It installs UI Match in its own environment, asks for the Figma token, checks the PC, adds the skill for the coding agent and opens the
-web app. After that: `ui-match\ui-match.bat serve`, or `sh ui-match/ui-match.sh serve`. For PCs without access to PyPI, make the kit with
+web app. After that: double-click `ui-match\ui-match.bat`, or `sh ui-match/ui-match.sh`. For PCs without access to PyPI, make the kit with
 `--offline`, on the same operating system and version of Python. Details: [kit/README.md](kit/README.md).
 
 **By hand**, in a [new environment](../../README.md#run-ui-match):

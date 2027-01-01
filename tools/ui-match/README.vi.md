@@ -24,7 +24,7 @@ kho mã của ứng dụng rồi chạy setup. Đồng nghiệp pull kho mã v�
 | bấm đúp `ui-match\setup.bat` | `sh ui-match/setup.sh` |
 
 Setup cài UI Match vào một môi trường riêng, hỏi token Figma, kiểm tra máy, thêm kỹ năng cho trợ lý lập trình rồi mở ứng dụng web. Những lần sau
-chỉ cần `ui-match\ui-match.bat serve` hoặc `sh ui-match/ui-match.sh serve`. Máy không vào được PyPI thì tạo bộ cài với `--offline`, trên máy
+chỉ cần bấm đúp `ui-match\ui-match.bat` hoặc gõ `sh ui-match/ui-match.sh`. Máy không vào được PyPI thì tạo bộ cài với `--offline`, trên máy
 cùng hệ điều hành và cùng phiên bản Python. Chi tiết: [kit/README.vi.md](kit/README.vi.md).
 
 **Cài bằng tay** từ source:

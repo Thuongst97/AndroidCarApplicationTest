@@ -19,8 +19,8 @@ Commit thư mục này và thư mục kỹ năng. Đồng nghiệp chỉ cần c
 
 | | Windows | macOS, Linux |
 |---|---|---|
-| Mở ứng dụng web | `ui-match\ui-match.bat serve` | `sh ui-match/ui-match.sh serve` |
-| Chỉ cho máy này mở | thêm `--local` | thêm `--local` |
+| Mở ứng dụng web | bấm đúp `ui-match\ui-match.bat` | `sh ui-match/ui-match.sh` |
+| Chỉ cho máy này mở | `ui-match\ui-match.bat serve --local` | `sh ui-match/ui-match.sh serve --local` |
 | Các lệnh khác | `ui-match\ui-match.bat --help` | `sh ui-match/ui-match.sh --help` |
 
 **Cập nhật:** thay tệp `.whl` trong thư mục này, xóa tệp cũ, rồi chạy lại setup.

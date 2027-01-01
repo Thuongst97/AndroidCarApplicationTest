@@ -401,6 +401,9 @@ def do_setup(a, tools) -> str:
 
 
 def serve(a, first_page: str | None = None) -> int:
+    if first_page and review.ask(store_of(a), a.port, 0):  # a second double click
+        webbrowser.open(f"http://127.0.0.1:{a.port}{first_page}")
+        return 0
     import uvicorn
 
     from .main import create_app
@@ -556,10 +559,11 @@ def main(argv: list[str] | None = None, *, figma_client=figma.FigmaClient, seria
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")  # Vietnamese on a Windows console
-    a = parser().parse_args(argv)
+    given = sys.argv[1:] if argv is None else argv
+    a = parser().parse_args(given or ["serve"])
     tools = {"figma": figma_client, "serials": serials, "execution": execution or {}}
     if a.command == "serve":
-        return serve(a)
+        return serve(a, None if given else "/")  # without a command, as on a double click: open the browser too
     try:
         if a.command == "setup":
             first_page = do_setup(a, tools)

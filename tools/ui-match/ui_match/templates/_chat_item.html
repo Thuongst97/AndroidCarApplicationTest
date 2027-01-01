@@ -20,7 +20,7 @@
   <div class="review-note" hidden><textarea name="note" rows="2" maxlength="1000" placeholder="Sai chỗ nào, ví dụ: lấy nhầm màn hình cũ" aria-label="Góp ý"></textarea><button type="button" data-review-send>Gửi góp ý</button></div>
   <p class="chat-error" role="alert" hidden></p>{% endif %}</form>
 {%- elif x.status == "waiting" and v.need == "token" %}<form class="card" data-chat-form="token"><h2>Cần token Figma</h2>{% if v.problem %}<p class="notice bad">{{ v.problem|t }}</p>{% endif %}
-  <p class="muted">Trong Figma: Settings, Security, Personal access tokens. Quyền file_content:read và file_metadata:read.</p>
+  <p class="muted"><a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">Tạo token trong Figma</a>, mục Security, với quyền file_content:read và file_metadata:read.</p>
   <div class="row"><input type="password" name="token" required autocomplete="off" placeholder="figd_…" aria-label="Figma token"><button class="primary">Lưu và làm tiếp</button></div><p class="chat-error" role="alert" hidden></p></form>
 {%- elif x.status == "waiting" and v.need == "app" %}<form class="card" data-chat-form="app"><h2>Ứng dụng nằm ở thư mục nào?</h2>
   <div class="row"><input type="text" name="repo_dir" required placeholder="D:\duong-dan\app" aria-label="Thư mục ứng dụng"><button class="primary">Dùng ứng dụng này</button></div><p class="chat-error" role="alert" hidden></p></form>
