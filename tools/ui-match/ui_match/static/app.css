@@ -610,9 +610,8 @@ td .flags { flex-wrap: nowrap; white-space: nowrap; }
 @media (max-width: 700px) { .chat-main :is(button, .button), .job .button { white-space: normal; text-align: left; max-width: 100%; } }
 .card .missing, .card.results { grid-template-columns: minmax(0, 1fr); }
 
-/* ---- Share that passes, beside its number ---- */
-.meter { position: relative; display: inline-block; vertical-align: middle; width: 120px; height: 8px; border-radius: 4px; background: var(--line); flex: none; }
-.meter i { display: block; height: 100%; border-radius: 4px; background: var(--fail); } .meter.ok i { background: var(--pass); }
-.meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); } .headline .meter { width: min(100%, 320px); margin: 4px 0; } .score .meter { width: 100%; margin: 4px 0; }
+/* ---- Share that passes in green, the rest in red ---- */
+.meter { position: relative; display: inline-block; vertical-align: middle; width: 120px; height: 8px; border-radius: 4px; background: var(--fail); flex: none; }
+.meter i { display: block; height: 100%; border-radius: 4px 0 0 4px; background: var(--pass); } .meter i[style="width:100.0%"] { border-radius: 4px; }
+.meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 0 1px var(--surface); } .headline .meter { width: min(100%, 320px); margin: 4px 0; } .score .meter { width: 100%; margin: 4px 0; }
 @media print { .meter, .meter i, .meter u { print-color-adjust: exact; } }
-.headline .meter { background: var(--fail); overflow: hidden; } .headline .meter i { background: var(--pass); border-radius: 0; }

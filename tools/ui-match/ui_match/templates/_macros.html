@@ -53,8 +53,8 @@
 {# The two kinds of % are not comparable, so the kind is always spelled out. #}
 {% macro score_kind(kind) %}{{ "Độ giống ảnh" if kind == "image" else "Tiêu chí đạt" }}{% endmacro %}
 
-{# How much of the picture passes, with a mark where a screen passes. Green only for a screen that passed: a High finding fails at any score. #}
-{% macro meter(s, ok, need=None) %}{% if s and s.total %}<span class="meter {{ "ok" if ok else "no" }}" aria-hidden="true"><i style="width:{{ (100 * s.passed / s.total)|round(1) }}%"></i>{% if need %}<u style="left:{{ need|string|replace(",", ".") }}%"></u>{% endif %}</span>{% endif %}{% endmacro %}
+{# The share that passes in green, the rest in red, with a mark at the score a screen needs. #}
+{% macro meter(s, need=None) %}{% if s and s.total %}<span class="meter" aria-hidden="true"><i style="width:{{ (100 * s.passed / s.total)|round(1) }}%"></i>{% if need %}<u style="left:{{ need|string|replace(",", ".") }}%"></u>{% endif %}</span>{% endif %}{% endmacro %}
 {% macro score_line(s) -%}
 {% if s.total %}<span class="num"><b>{{ s.percent }}%</b> ({{ s.passed }}/{{ s.total }})</span>
 <span class="small muted">{{ score_kind(s.kind) }}{% if s.not_checked %}, {{ s.not_checked }} không kiểm tra được{% endif %}</span>

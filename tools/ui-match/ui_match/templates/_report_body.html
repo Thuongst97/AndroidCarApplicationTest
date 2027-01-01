@@ -7,7 +7,7 @@
   <i class="seal">{{ m.icon(run.status) }}</i>
   <div class="outcome">
     <h2>{% if good == all %}{% if run.status == "PASS" %}Giao diện giống Figma ở {{ good }}/{{ all }} màn hình{% else %}Giao diện giống Figma, nhưng kiểm thử chưa đạt{% endif %}{% else %}{{ good }}/{{ all }} màn hình giống Figma{% endif %}</h2>
-    {{ m.meter({"passed": good, "total": all}, good == all) }}
+    {{ m.meter({"passed": good, "total": all}) }}
     {% if previous and (changes.new or changes.remaining or changes.fixed) %}<p class="changes">{% if changes.new %}<span class="FAIL"><b class="num">{{ changes.new|length }}</b> lỗi mới</span>{% endif %}{% if changes.remaining %}<span><b class="num">{{ changes.remaining|length }}</b> lỗi còn lại</span>{% endif %}{% if changes.fixed %}<span class="PASS"><b class="num">{{ changes.fixed|length }}</b> lỗi đã hết</span>{% endif %}</p>{% endif %}
     {% if proof and proof.auto %}<p class="muted">Ca kiểm thử do trợ lý tự duyệt, nên xem lại ảnh Figma.</p>{% endif %}
   </div>
@@ -23,7 +23,7 @@
   <details><summary>Xem danh sách</summary>{{ todo.rows(missing) }}</details></div>{% endif %}
 </section>{% endif %}
 {% if proof %}{% for s in screens %}<article class="panel shown" id="proof-{{ s.screen_id }}">
-  <div class="head" style="margin:0"><div class="row"><h2 class="mono">{{ s.screen_id }}</h2>{{ m.verdict(s.result) }}{% if s.proof and s.proof.new %}<span>Chưa có giao diện</span>{% elif s.score %}{{ m.meter(s.score, s.result == "PASS", s.pass_percent) }}<span class="num"><b>{{ s.score.percent }}%</b> <span class="muted">khớp Figma, cần {{ s.pass_percent }}%</span></span>{% endif %}</div>
+  <div class="head" style="margin:0"><div class="row"><h2 class="mono">{{ s.screen_id }}</h2>{{ m.verdict(s.result) }}{% if s.proof and s.proof.new %}<span>Chưa có giao diện</span>{% elif s.score %}{{ m.meter(s.score, s.pass_percent) }}<span class="num"><b>{{ s.score.percent }}%</b> <span class="muted">khớp Figma, cần {{ s.pass_percent }}%</span></span>{% endif %}</div>
   <div class="row">{% if s.verified %}<span class="small muted">Đã nghiệm thu bởi {{ s.verified.by }}</span>{% endif %}{% if not s.error %}<a class="button" href="{{ s.href }}">Xem chi tiết</a>{% endif %}</div></div>
   {% if s.error %}<p>{{ s.error|t }}</p>{% endif %}
   {% if s.proof %}{% for w in s.proof.alerts %}<p class="notice warn small">{{ w|t }}</p>{% endfor %}{% endif %}
