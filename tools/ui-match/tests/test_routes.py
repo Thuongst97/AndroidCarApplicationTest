@@ -281,3 +281,12 @@ def test_a_new_key_frame_is_not_asked_for_all_the_time():
     viewer.still, viewer.last_reset = True, 0.0
     Viewer.new_key_frame(viewer)
     assert asked == ["reset"], "the last picture again is enough"
+
+
+def test_a_bar_shows_the_share_that_passes(web):
+    from ui_match.i18n import environment
+    meter = environment("vi").get_template("_macros.html").module.meter
+    bar = meter({"passed": 3, "total": 4}, False, "92,5")
+    assert 'meter no"' in bar and "width:75.0%" in bar and "left:92.5%" in bar
+    assert 'meter ok"' in meter({"passed": 4, "total": 4}, True)
+    assert not str(meter({"passed": 0, "total": 0}, False)).strip()
