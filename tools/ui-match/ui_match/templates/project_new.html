@@ -3,7 +3,7 @@
 {% block width %}narrow{% endblock %}
 {% macro figma_fields(empty) %}<fieldset class="sources"><legend>Thiết kế Figma</legend>
 <label class="field">Liên kết Figma<textarea name="link" rows="3" placeholder="https://www.figma.com/design/…"></textarea><span class="hint">Mỗi dòng một liên kết. {{ empty }}</span></label>
-{% if not has_token %}<label class="field">Token Figma<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint">Trong Figma: Settings, Security, Personal access tokens. Quyền file_content:read và file_metadata:read.</span></label>{% endif %}
+{% if not has_token %}<label class="field">Token Figma<input type="password" name="token" autocomplete="off" placeholder="figd_…"><span class="hint"><a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">Tạo token trong Figma</a>, mục Security, với quyền file_content:read và file_metadata:read.</span></label>{% endif %}
 <details><summary>Có tệp từ tiện ích UI Match?</summary><div class="stack" style="gap:12px;margin-top:12px"><label class="drop" data-drop><b>Kéo tệp từ tiện ích UI Match vào đây, hoặc bấm để chọn</b><span class="hint" data-filename></span><input type="file" name="design" accept=".json,application/json"></label>
 {% include "_plugin.html" %}
 </div></details></fieldset>{% endmacro %}

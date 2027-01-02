@@ -5,8 +5,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 
 from .chat.agent import Chats
 from .i18n import LANGUAGES, current, t
@@ -64,6 +66,12 @@ def create_app(store: Store | None = None, *, list_devices=device_service.list_d
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         return response
+
+    @app.exception_handler(HTTPException)
+    async def missing(request: Request, error: HTTPException):
+        if error.status_code == 404 and request.method == "GET" and "text/html" in request.headers.get("accept", "") and "hx-request" not in request.headers:
+            return render(request, "error.html", {"title": "Không có trang này", "message": "", "back": "/"}, 404)
+        return await http_exception_handler(request, error)
 
     @app.exception_handler(UserError)
     @app.exception_handler(device_service.DeviceError)

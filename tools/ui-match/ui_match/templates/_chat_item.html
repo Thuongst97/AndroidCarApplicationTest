@@ -20,7 +20,7 @@
   <div class="review-note" hidden><textarea name="note" rows="2" maxlength="1000" placeholder="Sai chỗ nào, ví dụ: lấy nhầm màn hình cũ" aria-label="Góp ý"></textarea><button type="button" data-review-send>Gửi góp ý</button></div>
   <p class="chat-error" role="alert" hidden></p>{% endif %}</form>
 {%- elif x.status == "waiting" and v.need == "token" %}<form class="card" data-chat-form="token"><h2>Cần token Figma</h2>{% if v.problem %}<p class="notice bad">{{ v.problem|t }}</p>{% endif %}
-  <p class="muted">Trong Figma: Settings, Security, Personal access tokens. Quyền file_content:read và file_metadata:read.</p>
+  <p class="muted"><a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">Tạo token trong Figma</a>, mục Security, với quyền file_content:read và file_metadata:read.</p>
   <div class="row"><input type="password" name="token" required autocomplete="off" placeholder="figd_…" aria-label="Figma token"><button class="primary">Lưu và làm tiếp</button></div><p class="chat-error" role="alert" hidden></p></form>
 {%- elif x.status == "waiting" and v.need == "app" %}<form class="card" data-chat-form="app"><h2>Ứng dụng nằm ở thư mục nào?</h2>
   <div class="row"><input type="text" name="repo_dir" required placeholder="D:\duong-dan\app" aria-label="Thư mục ứng dụng"><button class="primary">Dùng ứng dụng này</button></div><p class="chat-error" role="alert" hidden></p></form>
@@ -36,7 +36,7 @@
   {% if v.violations %}<details open><summary>{{ v.violations|length }} kiểm thử chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
   {% if v.missing and (v.missing.tests or v.missing.cases) %}<div class="missing"><b>Kiểm thử còn thiếu</b>{% import "_missing.html" as todo %}{{ todo.rows(v.missing) }}<p>{% if llm_ready %}<button type="button" class="primary" data-say="{{ v.ask }}">Để trợ lý viết kiểm thử</button>{% else %}<button type="button" data-open="llm">Kết nối LLM để trợ lý viết kiểm thử</button>{% endif %}</p></div>{% endif %}
   <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và nghiệm thu" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
-{%- elif v.kind == "handoff" %}{{ act() }}{% if v.found %}<div class="card missing" data-handoff><b>Giao diện cần viết</b>{% import "_missing.html" as todo %}{{ todo.handoff(v.found, v.words) }}</div>{% endif %}
+{%- elif v.kind == "handoff" %}{{ act() }}{% if v.found %}<div class="card missing" data-handoff><b>Giao diện cần viết hoặc sửa</b>{% import "_missing.html" as todo %}{{ todo.handoff(v.found, v.words) }}</div>{% endif %}
 {%- elif v.kind == "diff" %}<details class="diff"><summary>{{ act(": " ~ v.path ~ " +" ~ v.added ~ " −" ~ v.removed) }}</summary><pre>{% for line in v.diff.splitlines() %}<span class="{{ 'add' if line[0:1] == '+' else 'del' if line[0:1] == '-' else 'at' if line[0:2] == '@@' else '' }}">{{ line }}
 </span>{% endfor %}</pre></details>
 {%- elif v.kind == "count" %}{{ act(": " ~ v.count) }}

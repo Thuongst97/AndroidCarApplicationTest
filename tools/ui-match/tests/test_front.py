@@ -1395,6 +1395,7 @@ def test_a_model_is_connected_and_can_be_stopped(site, tab, talk, monkeypatch):
     expect(tab.locator(".act", has_text="Tìm tệp: 1")).to_be_visible()
     tab.locator("[data-say=Xanh]").click()
     expect(tab.locator("[data-chat-now]")).to_contain_text("Đang nghĩ")
+    expect(tab.locator(".act.running:visible")).to_have_count(0)
     expect(tab.locator("[data-chat-send]")).to_be_hidden()
     tab.locator("[data-chat-stop]").click()
     expect(tab.locator("[data-say='tiếp tục']")).to_be_visible()  # although the model has not answered yet

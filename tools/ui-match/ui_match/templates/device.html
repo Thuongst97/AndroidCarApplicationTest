@@ -15,7 +15,7 @@
 <label class="field">Địa chỉ của thiết bị<input name="address" placeholder="192.168.1.50:5555" required autocomplete="off" spellcheck="false"></label>
 <button class="primary">Kết nối</button></form></details>
 <button type="button" data-open="manage">{{ m.sign("settings") }}Quản lý thiết bị</button>
-{% if project.compose %}<a class="button primary" href="/projects/{{ project.id }}/run?where=device">{{ m.sign("run") }}Chạy kiểm thử trên thiết bị này</a>{% endif %}</div></div>
+{% if project.compose and now %}<a class="button primary" href="/projects/{{ project.id }}/run?where=device">{{ m.sign("run") }}Chạy kiểm thử trên thiết bị này</a>{% endif %}</div></div>
 <div class="stack" style="--above:290px">
 <dialog class="working manage" id="manage" aria-labelledby="manage-title"><div class="row" style="justify-content:space-between"><h2 id="manage-title">Quản lý thiết bị</h2><button type="button" class="square" data-close aria-label="Đóng" title="Đóng">{{ m.sign("close") }}</button></div>
 <div class="stack" style="gap:10px" id="manage-list">

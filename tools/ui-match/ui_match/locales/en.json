@@ -713,7 +713,6 @@
   "aria-label=\"Token Figma\"": "aria-label=\"Figma token\"",
   "Token Figma<input": "Figma token<input",
   ">Chọn tệp<": ">Choose a file<",
-  "Giao diện cần viết": "UI to write",
   "Kiểm thử còn thiếu": "Missing tests",
   "Để trợ lý viết kiểm thử": "Let the agent write the tests",
   "Kết nối LLM để trợ lý viết kiểm thử": "Connect an LLM to let the agent write the tests",
@@ -765,7 +764,9 @@
   "Kiểm tra lần cuối để nghiệm thu": "Last check, for Verify",
   "Hiện {{ sure }} cặp chắc chắn": "Show {{ sure }} certain pairs",
   "Ẩn các cặp chắc chắn": "Hide the certain pairs",
-  "Mọi cặp đều chắc chắn, chỉ cần xác nhận.": "All pairs are certain, you only have to confirm."
+  "Mọi cặp đều chắc chắn, chỉ cần xác nhận.": "All pairs are certain, you only have to confirm.",
+  "Về trang chủ": "Go to the first page",
+  "</a>, mục Security, với quyền file_content:read và file_metadata:read.": "</a>, under Security, with the scopes file_content:read and file_metadata:read."
  },
  "messages": {
   "tải thiết kế từ Figma và ghi thông số vào kho mã": "download the designs from Figma and write the specs to the repository",
@@ -1371,6 +1372,7 @@
   "GitHub Copilot không trả lời trong {} giây.": "GitHub Copilot did not answer within {} seconds.",
   "Không dùng được GitHub Copilot. {}": "GitHub Copilot cannot be used. {}",
   "Không dùng được GitHub Copilot. {}\n\nMô hình dùng được: {}": "GitHub Copilot cannot be used. {}\n\nModels you can use: {}",
-  "Kiểm tra lần cuối có vấn đề, xem mục Việc cần làm.": "The last check found problems, see What to do."
+  "Kiểm tra lần cuối có vấn đề, xem mục Việc cần làm.": "The last check found problems, see What to do.",
+  "Không có trang này": "This page does not exist"
  }
 }

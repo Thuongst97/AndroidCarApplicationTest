@@ -38,10 +38,12 @@ def running(s, serial: str | None = None) -> list[Run]:
 @router.get("/running")
 def running_note(request: Request, s: S, skip: int = 0):
     """Part of every page. Runs of the CLI are here too, because both use one database."""
-    jobs, rows = request.app.state.jobs, []
+    jobs, rows, busy = request.app.state.jobs, [], running(s)
     recent = [r for r in s.exec(select(Run).where(Run.finished.is_not(None)).order_by(Run.id.desc()).limit(5))
               if (now() - (r.finished if r.finished.tzinfo else r.finished.replace(tzinfo=now().tzinfo))).total_seconds() < RECENT_S]
-    for run in [*running(s), *recent]:
+    seen = {r.project_id for r in busy}  # one result for each project, and none while it runs
+    newest = [r for r in recent if r.project_id not in seen and not seen.add(r.project_id)]
+    for run in [*busy, *newest]:
         if run.id == skip:
             continue
         screens = s.exec(select(RunScreen).where(RunScreen.run_id == run.id).order_by(RunScreen.id)).all()

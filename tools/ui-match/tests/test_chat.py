@@ -477,6 +477,9 @@ def test_an_agent_is_told_once_what_it_did_not_write():
     failed = [turn[0], ChatItem(id=2, chat_id=1, role="tool", name="run_tests", view={"kind": "run", "result": "FAIL"})]
     assert harness.unfinished(failed, [], True)[0] == "hand"
     assert harness.unfinished([*failed, ChatItem(id=3, chat_id=1, role="tool", name="hand_over")], [], True) is None
+    planned, left = [ChatItem(id=0, chat_id=1, role="tool", name="plan"), *failed], [{"text": "Kiểm tra lần cuối", "state": "todo"}]
+    assert harness.unfinished([*planned, ChatItem(id=3, chat_id=1, role="tool", name="hand_over", view={"found": []})], left, True)[0] == "plan"
+    assert harness.unfinished([*planned, ChatItem(id=3, chat_id=1, role="tool", name="hand_over", view={"found": [1]})], left, True) is None, "it is the turn of the person"
 
 
 def test_an_agent_that_approves_looks_first(store, tmp_path):
@@ -546,10 +549,14 @@ def test_the_flow_shows_what_really_ran():
     items += [tool("ask_review"), code(), tool("read_file")]
     assert states(items) == "done done done now todo todo todo todo"
     assert states([*items, tool("run_tests", "running")]) == "done done done done now todo todo todo"
+    items += [ChatItem(id=next(n), chat_id=1, role="tool", name="edit_file", status="done", args={"new": "source: assumed\n  test: a.B#c"}, view={"path": "ui-match/behaviour/a.yaml"})]
+    assert states(items) == "done done done now todo todo todo todo" and chart(Chat(state="idle"), items)[3]["note"] == "1 tệp", "the name of a test does not change the case"
     items += [run("run_tests", "PASS", "FAIL")]
     assert states(items) == "done done done done fail now todo todo" and chart(Chat(state="idle"), items)[4]["note"] == "1/2 đạt"
     listed = [*items, tool("hand_over", kind="handoff", found=[1])]
     assert states(listed) == states(listed, "idle") == "done done done done fail wait todo todo" and chart(Chat(state="idle"), listed)[5]["note"] == "1 màn hình"
+    again = [*listed, tool("run_tests", "running")]
+    assert states(again) == "done done done done now done todo todo" and not chart(Chat(state="working"), again)[4]["note"], "no numbers of the run before"
     assert states([*listed, run("run_tests", "PASS")]) == "done done done done done done now todo"
     items += [code()]
     assert states(items) == "done done done now old todo todo todo", "a run before a change says nothing any more"

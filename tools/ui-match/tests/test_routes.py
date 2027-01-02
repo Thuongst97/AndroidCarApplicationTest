@@ -289,3 +289,21 @@ def test_a_bar_shows_the_share_that_passes(web):
     bar = meter({"passed": 3, "total": 4}, "92,5")
     assert "width:75.0%" in bar and "left:92.5%" in bar
     assert not str(meter({"passed": 0, "total": 0})).strip()
+
+
+def test_a_missing_page_is_a_page(web):
+    for path in ("/projects/99/pipeline", "/nothing-here"):
+        r = web.get(path, headers={"accept": "text/html"})
+        assert r.status_code == 404 and "Về trang chủ" in r.text
+    assert web.get("/projects/99/pipeline", headers={"accept": "application/json"}).json()["detail"]
+
+
+def test_without_a_command_the_web_app_opens(monkeypatch):
+    from ui_match import cli
+    opened, served = [], []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli.review, "ask", lambda *a: {"app": "ui-match"})
+    assert cli.main([]) == 0 and opened == ["http://127.0.0.1:8000/"]  # it runs already
+    monkeypatch.setattr(cli, "serve", lambda a, page=None: served.append(page) or 0)
+    cli.main([]), cli.main(["serve"])
+    assert served == ["/", None]

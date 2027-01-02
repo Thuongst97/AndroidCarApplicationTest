@@ -9,7 +9,7 @@ import pytest
 from helpers import FakeDevice, make_repo
 
 from ui_match.main import create_app
-from ui_match.models import Run
+from ui_match.models import Run, now
 from ui_match.services import live
 from fastapi.testclient import TestClient
 
@@ -143,10 +143,15 @@ def test_nobody_touches_the_device_while_a_test_runs(web):
         assert "Trợ lý đang chạy" in note and f'href="/runs/{run.id}"' in note
         assert web.get(f"/running?skip={run.id}").text.strip() == ""
         with web.store.session() as s:
+            s.add_all(Run(project_id=p, source="compose", status="FAIL", finished=now()) for _ in range(2))
+            s.commit()
+        assert web.get("/running").text.count("run-note") == 1, "no old result while the project runs"
+        with web.store.session() as s:
             row = s.get(Run, run.id)
             row.status = "PASS"
             s.add(row)
             s.commit()
+        assert web.get("/running").text.count("run-note") == 1, "only the newest result"
         until(socket, lambda m: "locked" in m and not m["locked"])
         assert len(FakeScreen.sent) == sent
 
