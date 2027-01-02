@@ -25,6 +25,7 @@ from . import files, harness
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 GUIDES = {"workflow": "figma-to-compose/SKILL.md", "find-screens": "figma-to-compose/references/find-screens.md", "behaviour-tests": "figma-to-compose/references/behaviour-tests.md",
           "screens-yaml": "figma-to-compose/references/screens-yaml.md", "sync-design": "figma-sync-design/SKILL.md", "export-assets": "figma-export-assets/SKILL.md"}
+PAGE = 12_000  # characters of the frames in one result; notes and parts come on top, and a result that is too long would be cut
 OLD = re.compile(r"(?i)\b(old|deprecated|draft|obsolete|archive|not used|unused|wip)\b|không dùng|bản cũ")
 
 
@@ -203,8 +204,9 @@ class Toolbox:
     @_tool("First step for every Figma link. Reads the design and says which case it is. new: lists the frames that may be screens. known: the app has screens of this design already; "
            "says for each one whether the design changed, and lists new frames.",
            link=("string", "The Figma link as the person gave it"), size_=("string", "Size of the display, for example 1920x720, only when the found one is wrong"),
+           page_=("integer", "A large design has several pages, and the result says how many. The first when left out"),
            fresh_=("boolean", "Read Figma again although it was read before. Costs calls of a small monthly limit"))
-    def read_design(self, link: str, size: str = "", fresh: bool = False) -> Result:
+    def read_design(self, link: str, size: str = "", page: int = 1, fresh: bool = False) -> Result:
         link, root = self.link(link), self.root
         self.figma()
         if size:
@@ -214,11 +216,13 @@ class Toolbox:
             report, _ = self.command("updates", link=link)
             rows = [{k: v for k, v in r.items() if k in ("screen_id", "status", "do", "maybe")} | ({"changes": r["changes"][:20]} if r.get("changes") else {}) for r in report["screens"]]
             changed = [r["screen_id"] for r in rows if r["status"] != "same"]
-            return Result({"case": "known", "screens": rows, "new": [short(f) for f in report["new"][:60]],
+            new, where = part([short(f) for f in report["new"]], page)
+            return Result({"case": "known", **where, "screens": rows, "new": new,
                            "next": "update_screens for what changed, take_screens for the new frames that are screens, nothing for `same`."},
                           {"kind": "design", "known": len(rows), "changed": len(changed), "new": len(report["new"])})
         seen, _, _ = self.command("pick", link, size=self.size(), fresh=fresh)
-        return Result({"case": "new", "display": seen["display"], "sizes": seen["sizes"][:6], "screens": [short(f) for f in seen["screens"][:80]], "beside": [short(f) for f in seen["beside"][:40]],
+        found, where = part([short(f) for f in seen["screens"]], page)
+        return Result({"case": "new", **where, "display": seen["display"], "sizes": seen["sizes"][:6], "screens": found, "beside": [short(f) for f in seen["beside"][:40]],
                        "parts": [short(f) for f in seen["parts"][:40]], "next": "Decide which frames are screens or popups, then take_screens once with all of them. Guide: find-screens."},
                       {"kind": "design", "screens": len(seen["screens"]), "beside": len(seen["beside"]), "parts": len(seen["parts"]), "display": seen["display"]})
 
@@ -489,6 +493,21 @@ class Toolbox:
     def check_machine(self) -> Result:
         rows = [{**r, "detail": t(r["detail"])} for r in setup.doctor(self.root, self.outside["serials"], self.store)]
         return Result({"checks": rows}, {"kind": "text", "text": ""})
+
+
+def part(rows: list[dict], page: int) -> tuple[list[dict], dict]:
+    """One page of a long list, and what the model has to know about the others. Frames that were not taken do not come back later."""
+    pages, size = [[]], 0
+    for x in rows:
+        size += len(json.dumps(x, ensure_ascii=False))
+        if size > PAGE and pages[-1]:
+            pages.append([])
+            size = len(json.dumps(x, ensure_ascii=False))
+        pages[-1].append(x)
+    if len(pages) == 1:
+        return rows, {}
+    page = min(max(page, 1), len(pages))
+    return pages[page - 1], {"page": f"{page} of {len(pages)}, {len(rows)} frames in all. Read every page with read_design before you call take_screens: what you do not take then is not listed again."}
 
 
 def short(f: dict) -> dict:

@@ -25,7 +25,7 @@ from .tools import Need, Result, Toolbox, app_folder
 HERE = Path(__file__).resolve().parent
 STEPS = 250  # for one message of the person
 RESULT = 24_000  # characters of one result
-PICTURES = 4
+PICTURES = 4  # that the model sees at once, the newest ones
 log = logging.getLogger("ui_match.chat")
 
 
@@ -43,6 +43,7 @@ class Chats:
         self._runs: dict[int, list[int]] = {}
         self._lock = threading.RLock()
         self._room = harness.ROOM  # smaller once the model said that a request was too long
+        self._pictures = PICTURES  # so is this
 
     def recover(self) -> None:
         """After a restart of the web app: what was running is not running any more, what waits for the person still does."""
@@ -262,8 +263,11 @@ class Chats:
                 return self._answer(chat_id, llm, messages)
             except LLMError as e:
                 size = sum(len(m.text) + sum(len(json.dumps(c.args, ensure_ascii=False)) for c in m.tool_calls) for m in messages[1:])
-                if isinstance(llm, Guided) or not harness.about_context(e) or min(size, self._room) <= harness.SMALLEST:
+                seen = sum(len(m.images) for m in messages)
+                if isinstance(llm, Guided) or not harness.about_context(e) or min(size, self._room) <= harness.SMALLEST and seen <= 1:
                     raise
+                if seen > 1:
+                    self._pictures = min(seen, self._pictures) // 2
                 self._room = max(harness.SMALLEST, min(size, self._room) * 6 // 10)
 
     def _answer(self, chat_id: int, llm, messages: list[Message]) -> Reply:
@@ -317,6 +321,9 @@ class Chats:
         rows = [self._add(chat_id, role="tool", name=c.name, call_id=c.id, args=c.args, status="running") for c in calls]
         for n, row in enumerate(rows):
             self._check(chat_id)
+            if not isinstance(llm, Guided) and calls[n].name == "look_at" and sum(c.name == "look_at" for c in calls[:n]) >= self._pictures:
+                self._update(row, status="done", view={"kind": "hidden"}, text=f"Not shown: you can look at {self._pictures} pictures at a time. Say what you see in these, then ask for the next ones.")
+                continue
             if reply.cut and n == len(rows) - 1:
                 self._update(row, status="failed", view={"kind": "problem"}, text=f"{NOT_DONE} Your answer was too long and was cut off, so this call is not complete. Write a long file in pieces: write_file for the first part, edit_file for the rest.")
                 continue
@@ -486,10 +493,13 @@ class Chats:
                 found.append(Message(x.role, text, tool_call_id=x.call_id))
                 seen += map(Path, x.images)
         show()
-        room = PICTURES
+        room = self._pictures
         for m in reversed(found):
-            m.images = [p.read_bytes() for p in m.images if p.is_file()] if m.images and room > 0 else []
-            room -= len(m.images)
+            if m.images:
+                m.images, more = [p.read_bytes() for p in m.images[-room:] if p.is_file()] if room > 0 else [], len(m.images)
+                room -= len(m.images)
+                if len(m.images) < more:
+                    m.text = f"{more} pictures were here, and you see the last {len(m.images)} of them. Look again at one that you still need."
         if not plain and found:  # at the end: the beginning stays the same, which services keep ready
             found[-1].text += "\n\n" + self._state(chat, items, llm)
         return [Message("system", (HERE / "system.md").read_text(encoding="utf-8")), *found]
