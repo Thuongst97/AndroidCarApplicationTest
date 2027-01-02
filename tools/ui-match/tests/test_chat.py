@@ -9,7 +9,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from helpers import FakeDevice, FakeFigma, capture, fake_process, make_repo, png, without
+from helpers import FakeDevice, FakeFigma, capture, fake_process, layer, make_repo, png, without, words
 from test_exported import new_app
 from test_pick import LINK, sheet
 from test_robolectric import Done, gradle
@@ -413,6 +413,52 @@ def test_a_small_model_gets_less(store, tmp_path):
     assert "the first wish" in last[1].text and any("old result" in m.text or "Earlier steps are left out" in m.text for m in last)
     calls = [c.id for m in last for c in m.tool_calls]
     assert calls == [m.tool_call_id for m in last if m.role == "tool"]
+
+
+def many(n):
+    """A design with `n` screens, each with its own words."""
+    return sheet_of(*(layer(f"{100 + i}:1", f"Frame {i}", i % 10 * 2500, i // 10 * 1100, 1920, 720, *(words(f"{100 + i}:{k}", f"Screen {i} says {k} with some more words", i % 10 * 2500 + 50, i // 10 * 1100 + k * 60) for k in range(2, 8))) for i in range(n)))
+
+
+def sheet_of(*frames):
+    notes = [layer(f"{900 + i}:1", f"Note {i} of the designer", 30_000, i * 400, 400, 300, words(f"{900 + i}:2", f"Tap {i} opens the next page of the settings", 30_010, i * 400 + 20)) for i in range(60)]
+    return layer("5:0", "IVI", -100, -100, 31_000, 30_000, *frames, *notes)
+
+
+def test_pictures_come_a_few_at_a_time(store, tmp_path):
+    """A model that asks for all pictures at once gets the first ones, and one with little room gets fewer."""
+    token.save(store, "figd_x")
+    seen = []
+
+    def small(messages):
+        seen.append(sum(len(m.images) for m in messages))
+        if seen[-1] > 2:
+            model.steps.insert(0, small)
+            return LLMError("answered 400: the request exceeds the available context size", 400)
+        return [("look_at", {"what": "design", "id": f"s{i}"}) for i in range(7, 10)]
+    model = Model(("read_design", {"link": LINK}), ("take_screens", {"screens": [{"name": f"S{i}", "node": f"{100 + i}:1"} for i in range(10)]}),
+                  [("look_at", {"what": "design", "id": f"s{i}"}) for i in range(10)], small, "ok", "ok", "ok")
+    web = Web(store, FakeFigma({"5:0": many(10)}), model)
+    chat = web.say(LINK, new_app(tmp_path))
+    rows = results(web, chat, "look_at")
+    assert [bool(x.images) for x in rows] == [True] * 4 + [False] * 6 + [True] * 2 + [False] and "4 pictures at a time" in rows[4].text and "2 pictures at a time" in rows[-1].text
+    assert seen == [4, 2] and web.look(chat)["state"] == "idle"
+    last = model.seen[-1]
+    assert sum(len(m.images) for m in last) == 2 and any("4 pictures were here, and you see the last 0" in m.text for m in last)
+
+
+def test_a_large_design_has_pages(store, tmp_path):
+    token.save(store, "figd_x")
+    found = []
+
+    def read(messages):
+        found.append(json.loads(messages[-1].text.partition("\n\n<state>")[0]))
+        page, _, pages = found[-1]["page"].partition(",")[0].partition(" of ")
+        return ("read_design", {"link": LINK, "page": int(page) + 1}) if page != pages else "ok"
+    web = Web(store, FakeFigma({"5:0": many(150)}), Model(("read_design", {"link": LINK}), *[read] * 9))
+    web.say(LINK, new_app(tmp_path))
+    assert len(found) > 1 and "150 frames in all" in found[0]["page"]
+    assert len({f["node"] for r in found for f in r["screens"]}) == 150
 
 
 def test_broken_answers_of_a_model(store, tmp_path):

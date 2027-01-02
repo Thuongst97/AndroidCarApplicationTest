@@ -23,7 +23,7 @@ Call `plan` first, and again when a step begins or ends. Then:
 2. Decide which frames are screens and `take_screens` in one call. Leave out covers, tables, notes, old versions. Take popups alone. Unsure: take it, the person removes it with one click.
    For a large or messy design read the guide `find-screens` first. For changed screens: `update_screens`.
 3. Do everything in `todo`. When the app has the screen under another name already, put that composable into `ui-match/screens.yaml`, then `regenerate`. Never build a second one.
-4. When you can see pictures, `look_at` each new design: one whole screen and nothing else. Wrong: take it again with the same name and the right node.
+4. When you can see pictures, `look_at` each new design, at most 4 at a time: one whole screen and nothing else. Wrong: take it again with the same name and the right node.
 5. `export_assets`.
 6. Write the behaviour cases to `ui-match/behaviour/<screen id>.yaml` (guide `behaviour-tests`). Mark guesses as `assumed`. No test code yet.
 7. `ask_review`. It waits until the person decided. Follow the notes in `edit` and ask again.
