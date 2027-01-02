@@ -512,6 +512,7 @@ button.ghost { border-color: transparent; background: none; } button.ghost.dange
 .act.running > i, .chat-now > i, .plan .now i { border: 2px solid var(--line); border-top-color: var(--accent); background: none; animation: turn .9s linear infinite; }
 .act.failed > i { border-color: var(--fail); background: var(--fail); } .act-why { margin: 4px 0 0 24px; padding: 8px 12px; border-radius: 8px; background: var(--fail-soft); overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-changed { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; color: var(--ink-2); font-size: 14px; } .chat-changed[hidden] { display: none; }
+.chat-items li:has(> .act.running) { display: none; } /* the line below says it */
 .chat-now { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--ink-2); } .chat-now > i { width: 16px; height: 16px; border-radius: 50%; flex: none; }
 .chat .card { padding: 18px 20px; display: grid; gap: 14px; overflow: visible; } .chat .card .mat { padding: 8px; border-radius: 8px; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; } .shots.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }

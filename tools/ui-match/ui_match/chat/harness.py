@@ -100,6 +100,8 @@ def unfinished(turn: list[ChatItem], plan: list[dict], has_screens: bool, auto: 
         return "missing", f"Not written yet: {', '.join(what)}. Write what belongs to the wish of the person and is approved, then run again. Name the rest in your last message, with the reason."
     if "hand" not in said and runs and done[runs[-1]].view.get("result") == "FAIL" and not any(x.name == "hand_over" for x in done[runs[-1]:]):
         return "hand", "The last run does not pass. You do not write the UI: call hand_over now, so that the person gets the list for the agent that does."
+    if runs and any(x.name == "hand_over" and x.view.get("found") for x in done[runs[-1]:]):
+        return None  # the rest of the plan waits for the person, who has the UI corrected first
     left = [x["text"] for x in plan if x["state"] != "done"]
     if "plan" not in said and left and any(x.name == "plan" for x in done):
         return "plan", f"These steps of your plan are not done: {'; '.join(left)}. Go on with them. If they are done or cannot be done, correct the plan and tell the person."

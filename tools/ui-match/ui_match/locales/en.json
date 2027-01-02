@@ -713,7 +713,6 @@
   "aria-label=\"Token Figma\"": "aria-label=\"Figma token\"",
   "Token Figma<input": "Figma token<input",
   ">Chọn tệp<": ">Choose a file<",
-  "Giao diện cần viết": "UI to write",
   "Kiểm thử còn thiếu": "Missing tests",
   "Để trợ lý viết kiểm thử": "Let the agent write the tests",
   "Kết nối LLM để trợ lý viết kiểm thử": "Connect an LLM to let the agent write the tests",

@@ -324,7 +324,7 @@ def do_run(a, store, s, project, tools):
     if a.robolectric and (source != "compose" or getattr(a, "on_device", False) or a.device or a.all_devices):
         raise UserError("--robolectric không dùng chung với --device, --on-device, --all-devices hoặc ảnh đã chụp.")
     preview = source == "compose" and not wants_device
-    if preview:
+    if preview and not heard.get():  # a hint for who types commands
         note("Chạy trên máy này bằng Robolectric. Muốn chạy trên thiết bị thì thêm --on-device.")
     serials = [robolectric.SERIAL] if preview else pick_devices(a.device, a.all_devices, tools["serials"](), project.device) if source == "compose" else [None]
     runs = runner.create_batch(s, project, screens, serials, kind="verify" if verify else "compare", source=source,

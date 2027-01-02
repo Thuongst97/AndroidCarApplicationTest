@@ -36,7 +36,7 @@
   {% if v.violations %}<details open><summary>{{ v.violations|length }} kiểm thử chưa đạt</summary><ul class="cases">{% for y in v.violations %}<li>{{ y|t }}</li>{% endfor %}</ul></details>{% endif %}
   {% if v.missing and (v.missing.tests or v.missing.cases) %}<div class="missing"><b>Kiểm thử còn thiếu</b>{% import "_missing.html" as todo %}{{ todo.rows(v.missing) }}<p>{% if llm_ready %}<button type="button" class="primary" data-say="{{ v.ask }}">Để trợ lý viết kiểm thử</button>{% else %}<button type="button" data-open="llm">Kết nối LLM để trợ lý viết kiểm thử</button>{% endif %}</p></div>{% endif %}
   <p><a class="button" href="{{ v.url }}">{{ m.sign("reports") }}{{ "Xem báo cáo và nghiệm thu" if v.final and v.result == "PASS" else "Mở báo cáo" }}</a></p></div>
-{%- elif v.kind == "handoff" %}{{ act() }}{% if v.found %}<div class="card missing" data-handoff><b>Giao diện cần viết</b>{% import "_missing.html" as todo %}{{ todo.handoff(v.found, v.words) }}</div>{% endif %}
+{%- elif v.kind == "handoff" %}{{ act() }}{% if v.found %}<div class="card missing" data-handoff><b>Giao diện cần viết hoặc sửa</b>{% import "_missing.html" as todo %}{{ todo.handoff(v.found, v.words) }}</div>{% endif %}
 {%- elif v.kind == "diff" %}<details class="diff"><summary>{{ act(": " ~ v.path ~ " +" ~ v.added ~ " −" ~ v.removed) }}</summary><pre>{% for line in v.diff.splitlines() %}<span class="{{ 'add' if line[0:1] == '+' else 'del' if line[0:1] == '-' else 'at' if line[0:2] == '@@' else '' }}">{{ line }}
 </span>{% endfor %}</pre></details>
 {%- elif v.kind == "count" %}{{ act(": " ~ v.count) }}

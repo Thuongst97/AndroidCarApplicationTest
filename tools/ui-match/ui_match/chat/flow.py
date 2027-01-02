@@ -1,6 +1,8 @@
 """Where the agent is, as a flow chart. Worked out from what really ran, not from the plan that the model writes."""
 from __future__ import annotations
 
+import re
+
 from ..models import Chat, ChatItem
 
 # key, name, the tools that belong to it
@@ -22,7 +24,9 @@ def step_of(x: ChatItem) -> str | None:
     """None: looking around, which can belong to any step."""
     if x.name in WRITES:
         path = f"/{x.view.get('path') or x.args.get('path') or ''}".replace("\\", "/")
-        return "cases" if "/ui-match/behaviour/" in path else "code" if "/src/" in path else None
+        if "/ui-match/behaviour/" in path:  # the name of the test that was written for a case is no change of the case
+            return "code" if re.search(r"^\s*test:", str(x.args.get("new") or ""), re.M) else "cases"
+        return "code" if "/src/" in path else None
     return next((k for k, _, tools in STEPS if x.name in tools), None)
 
 
@@ -46,6 +50,10 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
         r["state"] = {"running": "now", "waiting": "wait", "failed": "fail"}.get(x.status, "done")
         if key == "ui" and x.view.get("kind") == "handoff":
             r["state"], r["note"] = ("wait", f"{len(x.view['found'])} màn hình") if x.view["found"] else ("done", "")
+        if key in ("run", "final") and x.status == "running":  # the numbers and the list are those of the run before
+            r["note"] = ""
+            if rows["ui"]["state"] == "wait":
+                rows["ui"].update(state="done", note="")
         if key == "run" and x.view.get("kind") == "run":
             r["rounds"] += 1
             if rows["ui"]["state"] == "wait":  # the list was made for the run before
@@ -63,7 +71,8 @@ def flow(chat: Chat, items: list[ChatItem]) -> list[dict]:
                 if rows[later]["state"] in ("done", "fail") and not (later == "code" and key == "cases"):
                     rows[later]["state"] = "old"
         if key == "code":
-            r["files"] = r.get("files", set()) | {x.view.get("path")} if x.status == "done" else r.get("files", set())
+            path = x.view.get("path") or ""
+            r["files"] = r.get("files", set()) | ({path} if x.status == "done" and "behaviour/" not in path else set())
             r["note"] = f"{len(r['files'])} tệp" if r["files"] else ""
         if key == "run" and x.status == "done":  # an older last check says nothing about this code
             rows["final"]["state"] = "old" if rows["final"]["state"] in ("done", "fail") else rows["final"]["state"]
